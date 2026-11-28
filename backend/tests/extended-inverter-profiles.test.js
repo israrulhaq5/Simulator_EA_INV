@@ -49,7 +49,7 @@ test('six extended inverter profiles are valid, unique and included in built-ins
 
     assert.ok(profile.metadata.source);
     assert.match(profile.metadata.sourceUrl, /^https:\/\/(?:drive|docs)\.google\.com\//);
-    assert.equal(profile.metadata.profileVersion, 2);
+    assert.equal(profile.metadata.profileVersion, 3);
     assert.equal(profile.metadata.simulator.genericInverter, true);
     assert.ok(profile.metadata.simulator.ratingKw > 0);
   }
@@ -111,6 +111,9 @@ test('all six profiles generate telemetry and serve FC03/FC04 reads by unit ID',
       assert.ok(holdingWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
 
       const input = activeRegisters.find((register) => register.registerType === 'INPUT_REGISTER');
+      const readFunctionCodes = profile.metadata.simulator.readFunctionCodes;
+      assert.ok(readFunctionCodes.includes(3), key + ' must support FC03');
+      assert.equal(Boolean(input), readFunctionCodes.includes(4), key + ' manual FC04 support');
       if (input) {
         const inputWords = vector.getMultipleInputRegisters(
           input.address,
@@ -119,6 +122,12 @@ test('all six profiles generate telemetry and serve FC03/FC04 reads by unit ID',
         );
         assert.equal(inputWords.length, input.length);
         assert.ok(inputWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
+      } else {
+        assert.throws(
+          () => vector.getMultipleInputRegisters(holding.address, 1, device.configuration.unitId),
+          (error) => error.modbusErrorCode === 0x01,
+          key + ' must reject FC04 when the manual does not define it',
+        );
       }
     }
 
@@ -181,6 +190,8 @@ test('FC16 control writes update each inverter model and remote stop commands', 
       device.model.startedAt = device.startedAt;
       const simulator = device.profile.metadata.simulator;
       const unitId = device.configuration.unitId;
+      assert.equal(device.model.powerControlEnabled, !simulator.powerControlEnableKey,
+        device.key + ' power control must start disabled when the manual requires an enable register');
 
       const powerRegister = device.profile.registers.find(
         (register) => register.key === simulator.powerControlKey,
@@ -193,6 +204,33 @@ test('FC16 control writes update each inverter model and remote stop commands', 
         assert.equal(device.model.fixedPowerLimitKw, 5);
       } else {
         assert.equal(device.model.deratingPct, 50);
+      }
+
+      const writeFunctionCodes = simulator.writeFunctionCodes;
+      assert.ok(writeFunctionCodes.includes(16), device.key + ' must support FC16 writes');
+      if (writeFunctionCodes.includes(6)) {
+        assert.equal(powerRegister.length, 1, device.key + ' FC06 power control must be one word');
+        const singleValue = simulator.powerControlMode === 'absolute-watts' ? 7000 : 40;
+        const singleEncoded = encodeRegister(powerRegister, singleValue);
+        vector.setRegister(powerRegister.address, singleEncoded.rawValues[0], unitId);
+        if (simulator.powerControlMode === 'absolute-watts') {
+          assert.equal(device.model.fixedPowerLimitKw, 7);
+        } else {
+          assert.equal(device.model.deratingPct, 40);
+        }
+      } else {
+        const beforeSingleWrite = simulator.powerControlMode === 'absolute-watts'
+          ? device.model.fixedPowerLimitKw
+          : device.model.deratingPct;
+        assert.throws(
+          () => vector.setRegister(powerRegister.address, encodedPower.rawValues[0], unitId),
+          (error) => error.modbusErrorCode === 0x01,
+          device.key + ' must reject FC06 when the manual only specifies FC16 writes',
+        );
+        assert.equal(
+          simulator.powerControlMode === 'absolute-watts' ? device.model.fixedPowerLimitKw : device.model.deratingPct,
+          beforeSingleWrite,
+        );
       }
 
       if (simulator.remoteOnOffKey) {
@@ -248,7 +286,7 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
     _id: 'sofar-id',
     identifier: 'sofar-110ktl',
     builtIn: true,
-    metadata: { profileVersion: 1 },
+    metadata: { profileVersion: 2 },
   };
   let updated = null;
   const createdDuringUpgrade = [];
@@ -259,6 +297,6 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
   };
   await seedBuiltinProfiles(upgradeRepository);
   assert.equal(updated.identifier, 'sofar-110ktl');
-  assert.equal(updated.metadata.profileVersion, 2);
+  assert.equal(updated.metadata.profileVersion, 3);
   assert.equal(createdDuringUpgrade.length, 9);
 });

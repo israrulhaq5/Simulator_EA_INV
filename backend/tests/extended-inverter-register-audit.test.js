@@ -18,11 +18,20 @@ const get = (profile, address, registerType) => {
 test('manual register counts and FC03/FC04 partitions are reconciled', () => {
   const expected = {
     'sofar-110ktl': { count: 1906, holding: 1906, input: 0 },
-    'growatt-max': { count: 1284, holding: 411, input: 873 },
+    'growatt-max': { count: 595, holding: 286, input: 309 },
     'deye-nitrox-50kw': { count: 254, holding: 254, input: 0 },
     'foxess-r-v-h3plus': { count: 559, holding: 559, input: 0 },
     'goodwe-hybrid': { count: 156, holding: 156, input: 0 },
     'esinv-33000id-hybrid': { count: 768, holding: 437, input: 331 },
+  };
+
+  const expectedFunctions = {
+    'sofar-110ktl': { read: [3], write: [16] },
+    'growatt-max': { read: [3, 4], write: [6, 16] },
+    'deye-nitrox-50kw': { read: [3], write: [16] },
+    'foxess-r-v-h3plus': { read: [3], write: [6, 16] },
+    'goodwe-hybrid': { read: [3], write: [16] },
+    'esinv-33000id-hybrid': { read: [3, 4], write: [6, 16] },
   };
 
   assert.equal(byId.size, 6);
@@ -33,6 +42,8 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     assert.equal(profile.metadata.registerCount, counts.count, identifier + ' metadata count');
     assert.equal(profile.registers.filter((r) => r.registerType === 'HOLDING_REGISTER').length, counts.holding);
     assert.equal(profile.registers.filter((r) => r.registerType === 'INPUT_REGISTER').length, counts.input);
+    assert.deepEqual(profile.metadata.simulator.readFunctionCodes, expectedFunctions[identifier].read);
+    assert.deepEqual(profile.metadata.simulator.writeFunctionCodes, expectedFunctions[identifier].write);
   }
 });
 
@@ -50,6 +61,12 @@ test('SOFAR and Deye manual exclusions are explicit rather than guessed', () => 
   assert.match(sofar, /1,954 named rows/);
   assert.match(sofar, /Forty-seven named rows have no data type/);
   assert.match(sofar, /0x102F/);
+  assert.match(sofar, /Production_Code at 0x0444.*no access mode.*excluded/i);
+  assert.match(sofar, /Four Root_Password words.*read-only zero placeholders/i);
+  const rootPasswordWords = byId.get('sofar-110ktl').registers.filter((register) => /root_password_word_[1-4]/.test(register.key));
+  assert.equal(rootPasswordWords.length, 4);
+  assert.ok(rootPasswordWords.every((register) => !register.writable && /zero-valued read-only placeholder/.test(register.description)));
+  assert.equal(byId.get('sofar-110ktl').registers.some((register) => register.address === 0x0444), false);
   const deye = byId.get('deye-nitrox-50kw').metadata.notes;
   assert.match(deye, /120–149/);
   assert.match(deye, /no per-word type or semantic mapping/);
@@ -70,23 +87,52 @@ test('SOFAR V1.13 separates the remote-enable bitfield, active-power limit and r
   assert.match(remoteSwitch.description, /0x0000: power off.*0x0001: power on/);
 });
 
-test('Growatt V1.13 current, voltage, timing and diagnostic scales are exact', () => {
+test('Growatt MAX V1.13 contains only MAX registers and preserves signed PID current semantics', () => {
   const growatt = byId.get('growatt-max');
+  assert.equal(growatt.registers.length, 595);
+  assert.ok(growatt.registers.every((register) => register.address <= 999), 'non-MAX register blocks must be excluded');
+  assert.ok(!growatt.registers.some((register) => /^reserved$/i.test(register.name.trim())));
+  for (const [registerType, addresses] of [
+    ['HOLDING_REGISTER', [125, 134, 135, 136, 234, 249, 385, 386, 387, 388, 389, 390, 394, 395, 396, 397, 398, 399, 400, 501, 502]],
+    ['INPUT_REGISTER', [108, 109, 116, 117, 118, 119, 120, 124, 374, 499, 800, 874, 999]],
+  ]) {
+    for (const address of addresses) {
+      assert.equal(growatt.registers.some((register) => register.registerType === registerType && register.address === address), false,
+        'Growatt MAX must exclude ' + registerType + ' ' + address);
+    }
+  }
+  for (const address of [112, 113, 114, 115]) get(growatt, address, 'INPUT_REGISTER');
+
   for (const address of [126, 128, 130, 132, 134, 136, 138, 140]) {
     const register = get(growatt, address, 'INPUT_REGISTER');
+    assert.equal(register.dataType, 'INT16', 'negative PID leakage current requires a signed word');
     assert.equal(register.scaleFactor, 0.1);
     assert.equal(register.unit, 'mA');
-    assert.deepEqual(encodeRegister(register, 500).rawValues, [5000]);
+    assert.deepEqual(encodeRegister(register, -0.7).rawValues, [0xfff9]);
   }
   for (const [address, scale, unit] of [
-    [1560, 10, 'mV'], [1561, 10, 'mA'], [1563, 10, 'mA'],
-    [3088, 0.1, 'mA'], [3089, 0.1, 'mA'], [3090, 0.1, 'mA'],
-    [3091, 1, 'mA'], [3162, 1, 'mV'], [279, 1, 'ms'], [283, 1, 'ms'], [751, 1, 'mA'],
+    [201, 0.1, 'mA'], [202, 0.1, 'mA'], [203, 0.1, 'mA'],
+    [204, 0.1, 'V'], [205, 1, 'mA'], [279, 1, 'ms'], [283, 1, 'ms'], [751, 1, 'mA'],
   ]) {
     const register = get(growatt, address, 'INPUT_REGISTER');
     assert.equal(register.scaleFactor, scale, 'Growatt ' + address + ' scale');
     assert.equal(register.unit, unit, 'Growatt ' + address + ' unit');
   }
+
+  const model = createGenericInverterModel(growatt);
+  const device = {
+    profile: growatt,
+    model,
+    configuration: { options: { ratingKw: 100, availabilityPct: 100, loadKw: 100 }, updateIntervalMs: 1000 },
+    controlValues: new Map(),
+    state: 'RUNNING',
+  };
+  const values = computeGenericInverter(device);
+  assert.equal(values[get(growatt, 141, 'INPUT_REGISTER').key], 2, 'running PID status must be Normal');
+  const pidCurrent = get(growatt, 126, 'INPUT_REGISTER');
+  assert.ok(values[pidCurrent.key] >= -10 && values[pidCurrent.key] <= 10, 'PID leakage current must stay in the documented range');
+  const dci = get(growatt, 201, 'INPUT_REGISTER');
+  assert.deepEqual(encodeRegister(dci, values[dci.key]).rawValues, [1500]);
 });
 
 test('Deye V1.34 apparent power, temperature offset and trip-time scales match the manual', () => {

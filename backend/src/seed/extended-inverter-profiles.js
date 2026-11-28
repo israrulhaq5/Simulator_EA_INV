@@ -38,7 +38,7 @@ function makeProfile(identifier, displayName, definition, controls = {}) {
     maxReadQuantity: definition.maxReadQuantity || 125,
     tags,
     metadata: Object.freeze({
-      profileVersion: 2,
+      profileVersion: 3,
       source: definition.source,
       ...(sourceUrl ? { sourceUrl } : {}),
       ...(addressing ? { addressing } : {}),
@@ -63,6 +63,8 @@ const SOFAR_110KTL_PROFILE = makeProfile(
   SOFAR_MAP,
   {
     sourceUrl: 'https://docs.google.com/spreadsheets/d/1w7n2BHKOBV-zs1enzNzO2Y86zRo8TqDp/edit',
+    readFunctionCodes: [3],
+    writeFunctionCodes: [16],
     powerControlKey: keyAt(SOFAR_MAP.registers, 2305),
     powerControlEnableKey: keyAt(SOFAR_MAP.registers, 2304),
     remoteOnOffKey: keyAt(SOFAR_MAP.registers, 0x1104),
@@ -76,6 +78,8 @@ const GROWATT_MAX_PROFILE = makeProfile(
   GROWATT_MAP,
   {
     sourceUrl: 'https://drive.google.com/file/d/1f_PtEQhFqvni5wYkYIZCzhN4pRkqdGj6/view',
+    readFunctionCodes: [3, 4],
+    writeFunctionCodes: [6, 16],
     powerControlKey: keyAt(GROWATT_MAP.registers, 3),
     remoteOnOffKey: keyAt(GROWATT_MAP.registers, 0),
     powerControlMode: 'percent-255-unlimited',
@@ -88,6 +92,8 @@ const DEYE_NITROX_50KW_PROFILE = makeProfile(
   DEYE_MAP,
   {
     sourceUrl: 'https://drive.google.com/file/d/10dOowgYYibYXr8Y5JM5qNniaxQfrzNv0/view',
+    readFunctionCodes: [3],
+    writeFunctionCodes: [16],
     powerControlKey: keyAt(DEYE_MAP.registers, 44),
     remoteOnOffKey: keyAt(DEYE_MAP.registers, 43),
   },
@@ -99,6 +105,8 @@ const FOXESS_RVH3_PROFILE = makeProfile(
   FOXESS_MAP,
   {
     sourceUrl: 'https://drive.google.com/file/d/1vRWJOxO-eS5ZzC83ZqLg_u3XVCKCNLXb/view',
+    readFunctionCodes: [3],
+    writeFunctionCodes: [6, 16],
     powerControlKey: keyAt(FOXESS_MAP.registers, 40300),
     powerControlEnableKey: keyAt(FOXESS_MAP.registers, 40299),
     addressOffset: -1,
@@ -112,6 +120,8 @@ const GOODWE_HYBRID_PROFILE = makeProfile(
   GOODWE_MAP,
   {
     sourceUrl: 'https://drive.google.com/file/d/1XvQqYtvcPU0xyzXfZY4IDWuNGokdcBi4/view',
+    readFunctionCodes: [3],
+    writeFunctionCodes: [16],
     powerControlKey: keyAt(GOODWE_MAP.registers, 0x0100),
   },
 );
@@ -122,6 +132,8 @@ const ESINV_HYBRID_PROFILE = makeProfile(
   ESINV_MAP,
   {
     sourceUrl: 'https://drive.google.com/file/d/128BIZGVoqwRNozznQOHcGiPUErooRHch/view',
+    readFunctionCodes: [3, 4],
+    writeFunctionCodes: [6, 16],
     powerControlKey: keyAt(ESINV_MAP.registers, 43128),
     powerControlEnableKey: keyAt(ESINV_MAP.registers, 43132),
     remoteOnOffKey: keyAt(ESINV_MAP.registers, 43007),

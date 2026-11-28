@@ -35306,5 +35306,5 @@
   ],
   "registerCount": 1906,
   "maxReadQuantity": 125,
-  "notes": "Includes named Address Description entries with explicit data type and access metadata; untyped and reserved rows are excluded. Four Super-admin password words are represented as read-only zero placeholders; no credential is simulated. Source reconciliation: the workbook contains 1,954 named rows; 1,906 typed definitions are modeled. Forty-seven named rows have no data type, Production_Code is reserved with no access mode, and one unnamed typed row at 0x102F has no semantic label. These are explicitly excluded rather than assigned invented types or access."
+  "notes": "The workbook contains 1,954 named rows: 1,907 have data types and 47 do not. Of the 1,907 typed named rows, 1,902 have explicit access metadata. Four Root_Password words have no access metadata and are represented as read-only zero placeholders; Production_Code at 0x0444 has a U16 type but no access mode and is excluded. The unnamed typed row at 0x102F is also excluded because it has no semantic label. The resulting 1,906 definitions reconcile without inventing access permissions or credentials."
 }

@@ -9,8 +9,6 @@ const { SimulatorDevice, waitForServer } = require('../src/simulator/simulator-d
 const { buildSharedVector } = require('../src/simulator');
 const { encodeRegister } = require('../src/modbus/register-encoder');
 
-const INPUT_REGISTER_PROFILE_IDS = new Set(['growatt-max', 'esinv-33000id-hybrid']);
-
 async function unusedTcpPort() {
   const probe = net.createServer();
   await new Promise((resolve, reject) => {
@@ -42,7 +40,7 @@ function closeServer(server) {
   });
 }
 
-test('six extended profiles route FC03/FC04 reads and FC16 control writes over TCP', async () => {
+test('six extended profiles enforce manual FC03/FC04/FC06/FC16 behavior over TCP', async () => {
   const port = await unusedTcpPort();
   const devices = EXTENDED_INVERTER_PROFILES.map((profile, index) => new SimulatorDevice({
     key: profile.identifier,
@@ -99,10 +97,16 @@ test('six extended profiles route FC03/FC04 reads and FC16 control writes over T
       const input = profile.registers.find(
         (register) => register.enabled !== false && register.registerType === 'INPUT_REGISTER',
       );
-      assert.equal(Boolean(input), INPUT_REGISTER_PROFILE_IDS.has(profile.identifier), profile.identifier + ' manual FC04 coverage');
-      if (input) {
+      assert.equal(Boolean(input), simulator.readFunctionCodes.includes(4), profile.identifier + ' manual FC04 coverage');
+      if (simulator.readFunctionCodes.includes(4)) {
         const inputRead = await client.readInputRegisters(input.address, input.length);
         assert.equal(inputRead.data.length, input.length, profile.identifier + ' FC04 read');
+      } else {
+        await assert.rejects(
+          client.readInputRegisters(holding.address, 1),
+          /exception|modbus/i,
+          profile.identifier + ' must reject unsupported FC04',
+        );
       }
 
       const control = profile.registers.find((register) => register.key === simulator.powerControlKey);
@@ -112,6 +116,7 @@ test('six extended profiles route FC03/FC04 reads and FC16 control writes over T
       await client.writeRegisters(control.address, encoded.rawValues);
       const controlReadback = await client.readHoldingRegisters(control.address, control.length);
       assert.deepEqual(controlReadback.data, encoded.rawValues, profile.identifier + ' FC16 control readback');
+      let appliedPowerValue = requested;
 
       if (simulator.powerControlMode === 'absolute-watts') {
         assert.equal(device.model.fixedPowerLimitKw, 5, profile.identifier + ' absolute power limit');
@@ -119,7 +124,41 @@ test('six extended profiles route FC03/FC04 reads and FC16 control writes over T
         assert.equal(device.model.deratingPct, 50, profile.identifier + ' derating write');
       }
 
+      assert.ok(simulator.writeFunctionCodes.includes(16), profile.identifier + ' manual FC16 support');
+      if (simulator.writeFunctionCodes.includes(6)) {
+        assert.equal(control.length, 1, profile.identifier + ' FC06 power control must be one word');
+        appliedPowerValue = simulator.powerControlMode === 'absolute-watts' ? 7000 : 40;
+        const singleEncoded = encodeRegister(control, appliedPowerValue);
+        await client.writeRegister(control.address, singleEncoded.rawValues[0]);
+        const singleReadback = await client.readHoldingRegisters(control.address, 1);
+        assert.deepEqual(singleReadback.data, singleEncoded.rawValues, profile.identifier + ' FC06 control readback');
+        if (simulator.powerControlMode === 'absolute-watts') {
+          assert.equal(device.model.fixedPowerLimitKw, 7, profile.identifier + ' FC06 absolute power limit');
+        } else {
+          assert.equal(device.model.deratingPct, 40, profile.identifier + ' FC06 derating write');
+        }
+      } else {
+        const beforeSingleWrite = simulator.powerControlMode === 'absolute-watts'
+          ? device.model.fixedPowerLimitKw
+          : device.model.deratingPct;
+        await assert.rejects(
+          client.writeRegister(control.address, encoded.rawValues[0]),
+          /exception|modbus/i,
+          profile.identifier + ' must reject unsupported FC06',
+        );
+        assert.equal(
+          simulator.powerControlMode === 'absolute-watts' ? device.model.fixedPowerLimitKw : device.model.deratingPct,
+          beforeSingleWrite,
+        );
+      }
+
       if (simulator.powerControlEnableKey && simulator.powerControlEnableKey !== simulator.remoteOnOffKey) {
+        const expectedCapKw = simulator.powerControlMode === 'absolute-watts'
+          ? appliedPowerValue / 1000
+          : device.configuration.options.ratingKw * 0.8 * appliedPowerValue / 100;
+        device.tick();
+        assert.ok(device.model.lastOutputKw > expectedCapKw * 1.5,
+          profile.identifier + ' must ignore a stored power limit until its enable command is written');
         const enable = profile.registers.find((register) => register.key === simulator.powerControlEnableKey);
         assert.ok(enable?.writable, profile.identifier + ' control enable must be writable');
         const enableValue = simulator.powerControlEnableValue ?? 1;
@@ -128,6 +167,9 @@ test('six extended profiles route FC03/FC04 reads and FC16 control writes over T
         const enableReadback = await client.readHoldingRegisters(enable.address, enable.length);
         assert.deepEqual(enableReadback.data, enableEncoded.rawValues, profile.identifier + ' FC16 enable readback');
         assert.equal(device.model.powerControlEnabled, true, profile.identifier + ' control enable');
+        device.tick();
+        assert.ok(device.model.lastOutputKw <= expectedCapKw * 1.05,
+          profile.identifier + ' must apply the power limit after the manual enable command');
       }
 
       if (simulator.remoteOnOffKey) {
@@ -143,6 +185,8 @@ test('six extended profiles route FC03/FC04 reads and FC16 control writes over T
         const remoteReadback = await client.readHoldingRegisters(remote.address, remote.length);
         assert.deepEqual(remoteReadback.data, stopEncoded.rawValues, profile.identifier + ' FC16 remote-stop readback');
         assert.equal(device.model.remoteOn, false, profile.identifier + ' remote stop');
+        device.tick();
+        assert.equal(device.model.lastOutputKw, 0, profile.identifier + ' remote stop must zero output');
       }
     }
 

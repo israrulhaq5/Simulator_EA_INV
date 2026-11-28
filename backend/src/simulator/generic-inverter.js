@@ -29,7 +29,7 @@ function createGenericInverterModel(profile) {
     serialNumber: 'SIM-' + String(profile.identifier || 'INV').toUpperCase() + '-000001',
     ratingKw: Number(simulator.ratingKw) || 100,
     deratingPct: 100,
-    powerControlEnabled: true,
+    powerControlEnabled: !simulator.powerControlEnableKey,
     remoteOn: true,
     fixedPowerLimitKw: 0,
     phaseVoltage: [230.2, 231.0, 229.6],
@@ -169,6 +169,7 @@ function valueForRegister(device, register, context) {
   if (/end.*model.*id/.test(label)) return 0xffff;
   if (/end.*model.*length/.test(label)) return 0;
   if (/system_state/.test(key)) return 2;
+  if (/pid_status/.test(key)) return context.running ? 2 : 1;
   if (/status|state|mode/.test(label)) return context.running ? 1 : 2;
   if (/model_id/.test(key)) {
     const modelId = description.match(/model\s+id[^0-9]*(\d+)/i);
@@ -178,18 +179,18 @@ function valueForRegister(device, register, context) {
   if (/aging_test_ok/.test(key)) return 1;
   if (/pviso/.test(key)) return 1200;
   if (/pid_bus/.test(key)) return context.pvVoltage * 1.4;
-  if (/ct_i_[rst]/.test(key)) return context.phaseCurrent;
-  if (/ct_har_i_[rst]|comp_har_i_[rst]/.test(key)) return context.phaseCurrent * 0.05;
-  if (/[rst]_dci/.test(key)) return 150;
+  if (/ct_i_[rst]/.test(key)) return unitValue(context.phaseCurrent, unit);
+  if (/ct_har_i_[rst]|comp_har_i_[rst]/.test(key)) return unitValue(context.phaseCurrent * 0.05, unit);
+  if (/(?:[rst]_dci|dci_[rst])/.test(key)) return 150;
   if (/power[_ ]factor|\bpf\b/.test(label)) return context.powerFactor;
   if (/frequency|freq/.test(label)) return context.frequency;
   if (/temperature|temp/.test(label)) return 42.3;
   if (/\bsoh\b|health/.test(label)) return Number(register.scaleFactor) === 0.001 ? model.batterySoh / 100 : model.batterySoh;
   if (/\bsoc\b|state_of_charge/.test(label)) return Number(register.scaleFactor) === 0.001 ? model.batterySoc / 100 : model.batterySoc;
-  if (/battery_voltage/.test(label)) return 520;
-  if (/battery_current/.test(label)) return -18.5;
-  if (/battery.*charge.*power|charge.*power/.test(label)) return 2.1;
-  if (/battery.*discharge.*power|discharge.*power/.test(label)) return 1.7;
+  if (/battery_voltage/.test(label)) return unitValue(520, unit);
+  if (/battery_current/.test(label)) return unitValue(-18.5, unit);
+  if (/battery.*charge.*power|charge.*power/.test(label)) return unitValue(2.1, unit);
+  if (/battery.*discharge.*power|discharge.*power/.test(label)) return unitValue(1.7, unit);
   if (/work_time|running_time|total.*hours/.test(label)) return model.runningHours;
 
   if (/energy|yield|kwh/.test(label)) {
@@ -206,22 +207,23 @@ function valueForRegister(device, register, context) {
   }
 
   if (/line|phase_ab|phase_bc|phase_ac|voltage.*(?:ab|bc|ac)|(?:ab|bc|ac).*voltage/.test(label)) {
-    return context.averageVoltage * Math.sqrt(3);
+    return unitValue(context.averageVoltage * Math.sqrt(3), unit);
   }
-  if (/battery.*voltage/.test(label)) return 520;
-  if (/pv|mppt|dc_voltage|bus_voltage/.test(label) && /voltage/.test(label)) return context.pvVoltage;
+  if (/battery.*voltage/.test(label)) return unitValue(520, unit);
+  if (/pv|mppt|dc_voltage|bus_voltage/.test(label) && /voltage/.test(label)) return unitValue(context.pvVoltage, unit);
   if (/phase[_ ]?[abc].*voltage|voltage.*phase|voltage_phase/.test(label)) {
     const phase = /phase[_ ]?b|phase l2|phase s/.test(label) ? 1
       : /phase[_ ]?c|phase l3|phase t/.test(label) ? 2 : 0;
-    return model.phaseVoltage[phase];
+    return unitValue(model.phaseVoltage[phase], unit);
   }
-  if (/grid[_ ]voltage|load[_ ]voltage|voltage[_ ]grid/.test(label)) return context.averageVoltage;
+  if (/grid[_ ]voltage|load[_ ]voltage|voltage[_ ]grid/.test(label)) return unitValue(context.averageVoltage, unit);
 
+  if (/pid.*current/.test(label)) return clamp(context.pvCurrent * 0.1, -10, 10);
   if (/pv|mppt|dc_current|string.*current/.test(label) && /current/.test(label)) {
-    return context.pvCurrent;
+    return unitValue(context.pvCurrent, unit);
   }
   if (/phase[_ ]?[abc].*current|grid[_ ]current|load[_ ]current|current.*phase|current.*ct/.test(label)) {
-    return context.phaseCurrent;
+    return unitValue(context.phaseCurrent, unit);
   }
 
   if (/(rated|nominal|max(?:imum)?)/.test(label) && /power/.test(label)) {
@@ -269,7 +271,7 @@ function computeGenericInverter(device) {
   let outputKw = running && model.remoteOn
     ? ratingKw * (availabilityPct / 100) * (deratingPct / 100) * (0.985 + Math.random() * 0.03)
     : 0;
-  if (model.fixedPowerLimitKw > 0) outputKw = Math.min(outputKw, model.fixedPowerLimitKw);
+  if (model.powerControlEnabled && model.fixedPowerLimitKw > 0) outputKw = Math.min(outputKw, model.fixedPowerLimitKw);
 
   model.phaseVoltage = model.phaseVoltage.map((value) =>
     clamp(value + (Math.random() - 0.5) * 0.3, 225, 240),

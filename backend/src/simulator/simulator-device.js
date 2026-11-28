@@ -357,16 +357,22 @@ class SimulatorDevice {
     return {
       getCoil: (address, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
       getDiscreteInput: (address, unitId) => this.unavailable(REGISTER_TYPES.DISCRETE_INPUT, address, unitId),
-      getHoldingRegister: (address, unitId) => this.read(REGISTER_TYPES.HOLDING, address, unitId),
-      getInputRegister: (address, unitId) => this.read(REGISTER_TYPES.INPUT, address, unitId),
-      getMultipleHoldingRegisters: (address, length, unitId) =>
-        this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId),
-      getMultipleInputRegisters: (address, length, unitId) =>
-        this.readMany(REGISTER_TYPES.INPUT, address, length, unitId),
+      getHoldingRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
+        ? this.read(REGISTER_TYPES.HOLDING, address, unitId)
+        : this.unsupportedFunction(3, unitId),
+      getInputRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
+        ? this.read(REGISTER_TYPES.INPUT, address, unitId)
+        : this.unsupportedFunction(4, unitId),
+      getMultipleHoldingRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
+        ? this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId)
+        : this.unsupportedFunction(3, unitId),
+      getMultipleInputRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
+        ? this.readMany(REGISTER_TYPES.INPUT, address, length, unitId)
+        : this.unsupportedFunction(4, unitId),
       setCoil: (address, _value, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
-      setRegister: (address, value, unitId) => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId),
+      setRegister: (address, value, unitId) => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId, 6),
       setRegisterArray: (address, values, unitId) =>
-        this.write(REGISTER_TYPES.HOLDING, address, values, unitId),
+        this.write(REGISTER_TYPES.HOLDING, address, values, unitId, 16),
       readDeviceIdentification: () => ({
         0x00: this.model?.manufacturer || 'Zero Export',
         0x01: this.deviceType,
@@ -374,6 +380,20 @@ class SimulatorDevice {
         0x03: 'Zero Export device simulator',
       }),
     };
+  }
+
+  supportsFunctionCode(metadataKey, functionCode) {
+    const supported = this.profile?.metadata?.simulator?.[metadataKey];
+    return !Array.isArray(supported) || supported.includes(functionCode);
+  }
+
+  unsupportedFunction(functionCode, unitId) {
+    this.assertUnitId(unitId);
+    this.lastRequestAt = new Date();
+    throw modbusError(
+      `Function code ${functionCode} is not supported by ${this.deviceType}.`,
+      0x01,
+    );
   }
 
   /** Per-profile FC03/FC04 batch limit (Huawei SUN2000: 15 registers).
@@ -420,7 +440,10 @@ class SimulatorDevice {
     return word;
   }
 
-  write(registerType, address, rawValues, unitId) {
+  write(registerType, address, rawValues, unitId, functionCode = 16) {
+    if (!this.supportsFunctionCode('writeFunctionCodes', functionCode)) {
+      return this.unsupportedFunction(functionCode, unitId);
+    }
     this.assertUnitId(unitId);
     this.lastRequestAt = new Date();
 
