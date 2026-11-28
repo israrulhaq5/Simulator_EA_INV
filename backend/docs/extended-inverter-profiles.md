@@ -6,7 +6,7 @@ Six generic Modbus TCP inverter profiles are seeded after the existing Unit IDs 
 
 | Profile | Source manual | Definitions | Holding (FC03) | Input (FC04) |
 |---|---|---:|---:|---:|
-| SOFAR 110KTL | [SOFAR register workbook](https://docs.google.com/spreadsheets/d/1w7n2BHKOBV-zs1enzNzO2Y86zRo8TqDp/edit) | 1,906 | 1,906 | — |
+| SOFAR 110KTL | [SOFAR register workbook](https://docs.google.com/spreadsheets/d/1w7n2BHKOBV-zs1enzNzO2Y86zRo8TqDp/edit) | 1,906 imported / 1,907 typed named source rows | 1,906 | — |
 | Growatt MAX | [Modbus V1.13](https://drive.google.com/file/d/1f_PtEQhFqvni5wYkYIZCzhN4pRkqdGj6/view) | 1,284 | 411 | 873 |
 | Deye / NITROX 50 kW | [Modbus V1.34](https://drive.google.com/file/d/10dOowgYYibYXr8Y5JM5qNniaxQfrzNv0/view) | 254 | 254 | — |
 | FoxESS R/V/H3Plus | [Modbus V1.07](https://drive.google.com/file/d/1vRWJOxO-eS5ZzC83ZqLg_u3XVCKCNLXb/view) | 559 | 559 | — |
@@ -17,7 +17,8 @@ A dash means that the supplied manual does not define that register table for th
 
 ## Register reconciliation and source caveats
 
-- **SOFAR 110KTL:** The workbook reports 1,954 named rows. The profile models 1,906 typed definitions. Forty-seven named rows have no data type, `Production_Code` is reserved with no access mode, and one additional typed row at `0x102F` has no semantic label. None are assigned invented types or access. Four super-admin password words remain read-only zero placeholders.
+- **SOFAR 110KTL:** The workbook has 1,954 named rows: 1,907 have a data type and 47 do not. The profile currently contains 1,906 entries, so one typed, named source row is still not accounted for and must be located before this map is accepted. A separate unnamed typed row at `0x102F` is intentionally excluded because it has no field name. Reserved entries and `Production_Code` without access metadata are not assigned invented semantics. Four super-admin password words remain read-only zero placeholders.
+- **SOFAR controls:** `0x0900` is the Remote Config bitfield (bit 0 enables active-power shedding; bit 1 enables remote on/off); `0x0901` is ActiveOutputLimit at 0.1%/count; `0x1104` is the direct remote switch command (0=off, 1=on). The simulator control mapping follows these distinct functions.
 - **Growatt MAX:** The V1.13 map is limited to the MAX profile; SPH/SPA-only storage blocks are not mixed into it. PID PV1–PV8 current scaling is 0.1 mA/count; StatusInfo voltage/current and maximum charge current are 10 mV/count or 10 mA/count; DCI_R/S/T are 0.1 mA/count; GFCI is 1 mA/count; DCV is 1 mV/count; timing values are 1 ms/count. The manual defines the register words as unsigned 16-bit values.
 - **Deye / NITROX:** The 32-bit active/apparent-power values are kept as separate UINT16 low-word then high-word registers, matching the manual's address order. Heatsink and IGBT temperatures at 90–91 decode as `(raw × 0.1) − 100 °C`. Tripping-time registers 308–319 use 10 ms/count. Debug block 120–149 is not exposed because the manual does not define per-word types or meanings.
 - **FoxESS:** Manual addresses are one-based; the map stores PDU offsets (manual address minus one). Numeric multipliers are represented in `scaleFactor`, not embedded in the unit label. The manual prints String 1/2/9 current units as `0 01A`, which is ambiguous; those three registers are disabled until FoxESS confirms the scale. Model 701 length is set to 153 from the next model start at 40226; the manual's printed length 31 conflicts with that contiguous block. Three overlapping Act Pt U32 / Dept Ref fields remain disabled. The SunSpec model chain and end marker are retained.
