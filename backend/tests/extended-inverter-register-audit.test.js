@@ -55,6 +55,21 @@ test('SOFAR and Deye manual exclusions are explicit rather than guessed', () => 
   assert.match(deye, /no per-word type or semantic mapping/);
 });
 
+test('SOFAR V1.13 separates the remote-enable bitfield, active-power limit and remote on/off command', () => {
+  const sofar = byId.get('sofar-110ktl');
+  const simulator = sofar.metadata.simulator;
+  const remoteConfig = get(sofar, 0x0900, 'HOLDING_REGISTER');
+  const activeLimit = get(sofar, 0x0901, 'HOLDING_REGISTER');
+  const remoteSwitch = get(sofar, 0x1104, 'HOLDING_REGISTER');
+  assert.equal(simulator.powerControlEnableKey, remoteConfig.key);
+  assert.equal(simulator.powerControlEnableValue, 3, 'enable both active-power shedding and remote switch bits');
+  assert.equal(simulator.remoteOnOffKey, remoteSwitch.key);
+  assert.equal(simulator.remoteControlBits, undefined, '0x1104 is a direct 0=off / 1=on command, not the 0x0900 bitfield');
+  assert.equal(activeLimit.writable, true);
+  assert.equal(activeLimit.scaleFactor, 0.1);
+  assert.match(remoteSwitch.description, /0x0000: power off.*0x0001: power on/);
+});
+
 test('Growatt V1.13 current, voltage, timing and diagnostic scales are exact', () => {
   const growatt = byId.get('growatt-max');
   for (const address of [126, 128, 130, 132, 134, 136, 138, 140]) {
