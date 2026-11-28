@@ -59,7 +59,7 @@ test('all catalogued registers carry explicit big-endian byte and word order', (
 test('SOFAR and Deye manual exclusions are explicit rather than guessed', () => {
   const sofar = byId.get('sofar-110ktl').metadata.notes;
   assert.match(sofar, /1,954 named rows/);
-  assert.match(sofar, /Forty-seven named rows have no data type/);
+  assert.match(sofar, /1,907 have data types and 47 do not/);
   assert.match(sofar, /0x102F/);
   assert.match(sofar, /Production_Code at 0x0444.*no access mode.*excluded/i);
   assert.match(sofar, /Four Root_Password words.*read-only zero placeholders/i);
