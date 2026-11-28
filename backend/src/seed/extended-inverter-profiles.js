@@ -65,8 +65,8 @@ const SOFAR_110KTL_PROFILE = makeProfile(
     sourceUrl: 'https://docs.google.com/spreadsheets/d/1w7n2BHKOBV-zs1enzNzO2Y86zRo8TqDp/edit',
     powerControlKey: keyAt(SOFAR_MAP.registers, 2305),
     powerControlEnableKey: keyAt(SOFAR_MAP.registers, 2304),
-    remoteOnOffKey: keyAt(SOFAR_MAP.registers, 2304),
-    remoteControlBits: true,
+    remoteOnOffKey: keyAt(SOFAR_MAP.registers, 0x1104),
+    powerControlEnableValue: 3,
   },
 );
 
