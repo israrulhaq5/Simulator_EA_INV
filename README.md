@@ -5,6 +5,10 @@ Modbus TCP and RTU telemetry. The implementation is being built in reviewed
 increments: each capability is isolated behind controller, service,
 repository/model, route, and validation boundaries.
 
+## 11-device simulator farm
+
+All simulators share one Modbus TCP listener (default `0.0.0.0:502`) and are routed by Unit ID: EM500 1, Huawei 2, Solis 3, Sungrow 4, SOFAR 5, Growatt 6, Deye/NITROX 7, FoxESS 8, GoodWe 9, ESINV 10, Knox 11. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for environment variables, port-502 privileges, startup and rollback.
+
 ## Completed backend increments
 
 ### Step 1 — secure application foundation
@@ -184,7 +188,7 @@ repository/model, route, and validation boundaries.
 - `GET /api/v1/simulator`, `PUT /api/v1/simulator`, `POST /api/v1/simulator/
   start|stop`, and `GET /api/v1/simulator/values` manage the simulator and
   expose its current values. The `/simulator` React page starts/stops it,
-  edits the endpoint (default `0.0.0.0:15020`, unit 1), and shows a live
+  edits the endpoint (default `0.0.0.0:502`, unit 1), and shows a live
   values table grouped by Measurements/Energy.
 - The page can **Add simulator device** (creates a TCP device pointed at
   `127.0.0.1:<simulator port>` with the built-in EM500 profile and 5-second
@@ -203,7 +207,7 @@ repository/model, route, and validation boundaries.
   grid phase/line voltages, phase currents, total active/reactive power,
   power factor, grid frequency, work state). Addresses are used directly as
   wire addresses; `maxReadQuantity: 50`.
-- The simulator farm gains a **Sungrow inverter** (port `15023`, unit 4) that
+- The simulator farm gains a **Sungrow inverter** (shared TCP `502`, unit 4) that
   runs at rating × availability; the EM500 meter couples to **all three
   inverters** (grid = load − huawei − solis − sungrow). E2E verified:
   inverters ≈ 78/81/79 kW → meter −138 kW with a 100 kW load. No writable
@@ -222,7 +226,7 @@ repository/model, route, and validation boundaries.
   limit** holding register (3051, 0–10000 = 0–1000.0% in 0.1% steps,
   FC03/FC06/FC16). `maxReadQuantity: 50` matches the protocol's 100-byte
   frame recommendation.
-- The simulator farm gains a **Solis inverter** (port `15022`, unit 3) with
+- The simulator farm gains a **Solis inverter** (shared TCP `502`, unit 3) with
   solar rating/availability, a derating model driven by the 3050 limit, an
   external-meter view coupled to the site load, and full FC04 value
   generation (verified over real TCP: limit 10000→5000 drops output 80→41 kW
@@ -253,8 +257,8 @@ repository/model, route, and validation boundaries.
   strict exception behavior.
 - The simulator now runs **two devices side by side**, each with its own TCP
   port and a **configurable slave unit ID**: an EM500 grid meter
-  (`0.0.0.0:15020`, unit 1) and a Huawei SUN2000 inverter
-  (`0.0.0.0:15021`, unit 2). The inverter simulator models solar rating and
+  (`0.0.0.0:502`, unit 1) and a Huawei SUN2000 inverter
+  (`0.0.0.0:502`, unit 2). The inverter simulator models solar rating and
   availability, applies FC06/FC16 derating writes to its output power, and
   exposes the derating read-back on 40125.
 - The EM500 meter simulator is **grid-point coupled**: configure a site load
