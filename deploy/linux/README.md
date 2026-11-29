@@ -84,13 +84,17 @@ All 20 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 15 | GoodWe XS G3 |
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
-| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
+| 18 | SMA CORE1 STP 50-40 |
+| 19 | AOTAI ASP-500KTL / ASP-630KTL |
+| 20 | KLEA 220P / POWYS 3121 / 3122 |
+| 19 | AOTAI ASP-500KTL / ASP-630KTL |
+| 20 | KLEA 220P / POWYS 3121 / 3122 |
 
 The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–20.
 
 ## Acceptance and operations
 
-The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, performs a real Modbus TCP read against each of the 18 simulated slaves, restarts the service, then repeats acceptance.
+The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, performs a real Modbus TCP read against each of the 20 simulated slaves, restarts the service, then repeats acceptance.
 
 Useful checks:
 
@@ -101,10 +105,10 @@ curl -fsS http://127.0.0.1:8080/ready
 sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 ```
 
-For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 18 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
+For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 20 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
 
 Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 
 ## Device documentation boundary
 
-The 20 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the existing 18-device software package.
+The 20 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 20-device software package.
