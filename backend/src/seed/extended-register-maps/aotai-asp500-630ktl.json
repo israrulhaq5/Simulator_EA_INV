@@ -1,11 +1,11 @@
 {
   "manufacturer": "Shandong AOTAI",
-  "model": "ASP-500KTL / ASP-630KTL",
+  "model": "ASP-500KTL",
   "source": "AOTAI Inverter Communication Protocol 1.5.8.1, data division (FC03), pages 2–16",
   "registerCount": 36,
   "maxReadQuantity": 125,
   "ratingKw": 500,
-  "notes": "FC03 read-only data profile. The protocol explicitly describes ASP-500K/TL and ASP-630K/KTL high-power data scales. Only entries whose model-specific scaling is stated for ASP-500/630KTL are included. FC06 controls at 0x29, 0x2A and 0x31 are deliberately not exposed or enabled: the data and control sections overlap register numbers, and live-control validation is outside this simulator profile.",
+  "notes": "FC03 read-only data profile for ASP-500KTL. The protocol explicitly describes this model's high-power data scales. MPPT power is 20 W per raw count. The daily generating capacity scale is not stated for the high-power family and is excluded. FC06 controls at 0x29, 0x2A and 0x31 are deliberately not exposed or enabled.",
   "registers": [
     {
       "key": "operation_status",
