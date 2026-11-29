@@ -174,6 +174,6 @@ bash "$app/deploy/pi/acceptance.sh"
 systemctl enable "$service"
 systemctl --no-pager status "$service"
 trap - ERR
-echo "INSTALL PASS — regression suite, UI, four simulators, SQLite integrity and service restart verified."
+echo "INSTALL PASS — regression suite, UI, all 18 simulator profiles, SQLite integrity and service restart verified."
 echo "UI port 8080; allow-list: $lan. Do not port-forward this unauthenticated industrial test UI."
 hostname -I
