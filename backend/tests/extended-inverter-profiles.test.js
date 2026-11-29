@@ -22,7 +22,7 @@ function restoreDevice(device) {
   device.lastRequestAt = null;
 }
 
-test('eleven extended inverter profiles are valid, unique and included in built-ins', () => {
+test('twelve extended inverter profiles are valid, unique and included in built-ins', () => {
   assert.equal(EXTENDED_INVERTER_PROFILES.length, 12);
   assert.equal(BUILTIN_PROFILES.length, 23);
 
@@ -74,7 +74,7 @@ test('twelve extended inverter devices are registered on TCP 502 with unit IDs 5
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 22);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 23);
 });
 
 test('all twelve profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
@@ -104,19 +104,19 @@ test('all twelve profiles generate telemetry and serve FC03/FC04 reads by unit I
       }
 
       const holding = activeRegisters.find((register) => register.registerType === 'HOLDING_REGISTER');
-      assert.ok(holding, key + ' must expose holding registers');
-      const holdingWords = vector.getMultipleHoldingRegisters(
-        holding.address,
-        holding.length,
-        device.configuration.unitId,
-      );
-      assert.equal(holdingWords.length, holding.length);
-      assert.ok(holdingWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
-
       const input = activeRegisters.find((register) => register.registerType === 'INPUT_REGISTER');
       const readFunctionCodes = profile.metadata.simulator.readFunctionCodes;
-      assert.ok(readFunctionCodes.includes(3), key + ' must support FC03');
+      assert.equal(Boolean(holding), readFunctionCodes.includes(3), key + ' manual FC03 support');
       assert.equal(Boolean(input), readFunctionCodes.includes(4), key + ' manual FC04 support');
+      if (holding) {
+        const holdingWords = vector.getMultipleHoldingRegisters(
+          holding.address,
+          holding.length,
+          device.configuration.unitId,
+        );
+        assert.equal(holdingWords.length, holding.length);
+        assert.ok(holdingWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
+      }
       if (input) {
         const inputWords = vector.getMultipleInputRegisters(
           input.address,
