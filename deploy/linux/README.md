@@ -88,14 +88,13 @@ All 21 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
-| 19 | AOTAI ASP-500KTL / ASP-630KTL |
-| 20 | KLEA 220P / POWYS 3121 / 3122 |
+
 
 The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–21.
 
 ## Acceptance and operations
 
-The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, performs a real Modbus TCP read against each of the 20 simulated slaves, restarts the service, then repeats acceptance.
+The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, performs a real Modbus TCP read against each of the 21 simulated slaves, restarts the service, then repeats acceptance.
 
 Useful checks:
 
