@@ -6,7 +6,8 @@ function createGenericMeterModel(profile){
  ratedVoltageV:230,ratedCurrentA:100,ratedFrequencyHz:50,energyCounter1:123.45,energyCounter2:67.89,energyCounter3:45.67,energyCounter4:12.34,activeTariff:1,
  voltageDecimalPoint:3,currentDecimalPoint:3,powerDecimalPoint:4,temperature:36.5,brokenWireDetection:0,
  totalPositiveActiveEnergyWh:1234567,totalReverseActiveEnergyWh:321,voltageTransformationRatio:1,primaryRatedCurrent:100,
- switchIoStatusWord:0,alarmStatusWord:0,phaseVoltageUnbalancePct:0.5,lineVoltageUnbalancePct:0.4,currentUnbalancePct:1.1,\n thdVoltageA:1.4,thdVoltageB:1.3,thdVoltageC:1.5,thdCurrentA:2.1,thdCurrentB:2.0,thdCurrentC:2.2,totalCurrentA:136.9,neutralCurrentA:0.18,
+ switchIoStatusWord:0,alarmStatusWord:0,phaseVoltageUnbalancePct:0.5,lineVoltageUnbalancePct:0.4,currentUnbalancePct:1.1,
+ thdVoltageA:1.4,thdVoltageB:1.3,thdVoltageC:1.5,thdCurrentA:2.1,thdCurrentB:2.0,thdCurrentC:2.2,totalCurrentA:136.9,neutralCurrentA:0.18,
  zeroSequenceVoltage:0.2,zeroSequenceCurrent:0.18,phaseSequence:0,powerFactorA:0.95,powerFactorB:0.95,powerFactorC:0.95,
  systemPowerFactor:0.95,energyTotalPositiveKwh:12345.6,energyTotalNegativeKwh:321.4,
  energyTotalPositiveKvarh:5678.9,energyTotalNegativeKvarh:98.7,energyTotalApparentKvah:18888.8};
@@ -24,7 +25,9 @@ function computeGenericMeter(device){
   m.lineVoltageAB=(m.phaseVoltageA+m.phaseVoltageB)/2*Math.sqrt(3);m.lineVoltageBC=(m.phaseVoltageB+m.phaseVoltageC)/2*Math.sqrt(3);m.lineVoltageCA=(m.phaseVoltageC+m.phaseVoltageA)/2*Math.sqrt(3);
   m.averageLineVoltage=(m.lineVoltageAB+m.lineVoltageBC+m.lineVoltageCA)/3;
   m.phaseCurrentA=Math.abs(phaseW)/(m.phaseVoltageA*pf);m.phaseCurrentB=Math.abs(phaseW)/(m.phaseVoltageB*pf);m.phaseCurrentC=Math.abs(phaseW)/(m.phaseVoltageC*pf);
-  m.averageCurrent=(m.phaseCurrentA+m.phaseCurrentB+m.phaseCurrentC)/3;\n  m.totalCurrentA=m.phaseCurrentA+m.phaseCurrentB+m.phaseCurrentC;\n  m.neutralCurrentA=m.zeroSequenceCurrent;
+  m.averageCurrent=(m.phaseCurrentA+m.phaseCurrentB+m.phaseCurrentC)/3;
+  m.totalCurrentA=m.phaseCurrentA+m.phaseCurrentB+m.phaseCurrentC;
+  m.neutralCurrentA=m.zeroSequenceCurrent;
   m.phaseActivePowerAW=phaseW;m.phaseActivePowerBW=phaseW;m.phaseActivePowerCW=phaseW;
   m.phaseActivePowerAKw=phaseW/1000;m.phaseActivePowerBKw=phaseW/1000;m.phaseActivePowerCKw=phaseW/1000;
   m.phaseReactivePowerAVar=q;m.phaseReactivePowerBVar=q;m.phaseReactivePowerCVar=q;
