@@ -157,19 +157,28 @@ function valueForRegister(device, register, context) {
     return 0;
   }
 
+  // Enumerated status words whose descriptions list a "Fault" option must be
+  // resolved before the generic fault/alarm zeroing below.
+  if (/system_state/.test(key)) return 2;
+  if (/pid_status/.test(key)) return context.running ? 2 : 1;
   if (/fault|alarm|warning|error|trip|diagnostic|debug/.test(label)) return 0;
+  // SunSpec model-chain IDs must be resolved before the generic "SunSpec ID"
+  // marker, otherwise "SunSpec Model ID 707" would be served as the magic word.
+  if (/model_id/.test(key) && !/end_model/.test(key)) {
+    const modelId = description.match(/model\s+id[^0-9]*(\d+)/i);
+    return modelId ? Number(modelId[1]) : 1;
+  }
   if (/sunspec.*id/.test(label)) {
     const magic = description.match(/0x([0-9a-f]+)/i);
     return magic ? Number.parseInt(magic[1], 16) : 0x53756e53;
   }
-  if (/number of the following modbus registers|model length|sunspec.*length/.test(label)) {
+  // Tolerate PDF-extraction word splits such as "followi ng" in the manual text.
+  if (/number of the follow\s*i\s*ng modbus registers|model length|sunspec.*length/.test(label)) {
     const length = description.match(/\(l\)\s*:\s*(\d+)/i);
     return length ? Number(length[1]) : 0;
   }
   if (/end.*model.*id/.test(label)) return 0xffff;
   if (/end.*model.*length/.test(label)) return 0;
-  if (/system_state/.test(key)) return 2;
-  if (/pid_status/.test(key)) return context.running ? 2 : 1;
   if (/status|state|mode/.test(label)) return context.running ? 1 : 2;
   if (/model_id/.test(key)) {
     const modelId = description.match(/model\s+id[^0-9]*(\d+)/i);

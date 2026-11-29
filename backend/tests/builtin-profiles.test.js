@@ -393,7 +393,7 @@ test('RegisterProfileService.restoreBuiltIns reports profiles that already exist
   assert.equal(result.total, BUILTIN_PROFILES.length);
   assert.deepEqual(
     created.map((profile) => profile.identifier),
-    ['huawei-sun2000', 'solis-inverter', 'sungrow-inverter'],
+    BUILTIN_PROFILES.filter((profile) => profile.identifier !== 'em500').map((profile) => profile.identifier),
   );
 });
 

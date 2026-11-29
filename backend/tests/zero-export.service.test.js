@@ -41,13 +41,6 @@ function inverterDevice(writeFunctionCodes = null) {
     _id: PROFILE_ID,
     identifier: 'huawei-sun2000',
     registers: [
-    _id: INVERTER_ID,
-    identifier: 'inverter',
-    name: 'Inverter',
-    registerProfile: {
-      _id: PROFILE_ID,
-      identifier: 'huawei-sun2000',
-      registers: [
         {
           key: 'active_power',
           name: 'Active power',
@@ -74,7 +67,7 @@ function inverterDevice(writeFunctionCodes = null) {
           writable: true,
           enabled: true,
         },
-      ],
+    ],
   };
   if (writeFunctionCodes) {
     registerProfile.metadata = { simulator: { writeFunctionCodes } };

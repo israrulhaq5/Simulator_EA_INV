@@ -71,7 +71,8 @@ test('six extended inverter devices are registered on TCP 502 with unit IDs 5-10
     ['em500', 'huawei', 'solis', 'sungrow'].map((key) => simulatorDevices[key].configuration.unitId),
     [1, 2, 3, 4],
   );
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 10);
+  assert.equal(simulatorDevices.knox.configuration.unitId, 11);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 11);
 });
 
 test('all six profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
@@ -141,8 +142,8 @@ test('all six profiles generate telemetry and serve FC03/FC04 reads by unit ID',
     const model708Length = foxess.profile.registers.find((register) => register.address === 40593);
     const endModelId = foxess.profile.registers.find((register) => register.address === 40958);
     const endModelLength = foxess.profile.registers.find((register) => register.address === 40959);
-    const model703 = foxess.profile.registers.find((register) => register.key.includes('model_id_703'));
-    const model704 = foxess.profile.registers.find((register) => register.key.includes('model_id_704'));
+    const model703 = foxess.profile.registers.find((register) => /model_id(?:_id)?_703_/.test(register.key));
+    const model704 = foxess.profile.registers.find((register) => /model_id(?:_id)?_704_/.test(register.key));
     assert.equal(foxess.values.get(sunSpecId.key).value, 0x53756e53);
     assert.equal(foxess.values.get(commonLength.key).value, 66);
     assert.equal(foxess.values.get(model701Length.key).value, 153);
@@ -298,5 +299,5 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
   await seedBuiltinProfiles(upgradeRepository);
   assert.equal(updated.identifier, 'sofar-110ktl');
   assert.equal(updated.metadata.profileVersion, 3);
-  assert.equal(createdDuringUpgrade.length, 9);
+  assert.equal(createdDuringUpgrade.length, 10);
 });

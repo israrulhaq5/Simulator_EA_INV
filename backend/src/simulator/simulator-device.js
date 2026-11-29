@@ -140,7 +140,7 @@ class SimulatorDevice {
     this.startedAt = null;
 
     for (const register of profile.registers) {
-      if (register.enabled === false) continue;
+      if (!this.servesRegister(register)) continue;
       this.definitionsByAddress.set(this.addressKey(register.registerType, register.address), register);
       if (register.writable) {
         this.writableDefinitions.set(this.addressKey(register.registerType, register.address), register);
@@ -556,7 +556,7 @@ class SimulatorDevice {
             : this.computeEm500();
 
     for (const register of this.profile.registers) {
-      if (register.enabled === false) continue;
+      if (!this.servesRegister(register)) continue;
       let engineeringValue = values[register.key];
 
       if (engineeringValue === undefined) {
@@ -1108,12 +1108,23 @@ class SimulatorDevice {
     };
   }
 
+  /** Whether the simulated device answers for this register.
+   *  For the generic manual-derived inverter maps, `enabled: false` marks rows
+   *  that are ambiguous or overlapping in the vendor manual, so they are not
+   *  served. For the legacy built-ins (EM500, Huawei, Solis, Sungrow, Knox),
+   *  `enabled` only controls whether the EMS polls the register; the physical
+   *  device still implements it, so the simulator keeps serving it. */
+  servesRegister(register) {
+    if (register.enabled !== false) return true;
+    return this.profile?.metadata?.simulator?.genericInverter !== true;
+  }
+
   /** Contiguous defined blocks per area; crossing between blocks returns
    *  exception 02 on the real device and the simulator alike. */
   readBlocks() {
     const byType = new Map();
     for (const register of this.profile.registers) {
-      if (register.enabled === false) continue;
+      if (!this.servesRegister(register)) continue;
       const list = byType.get(register.registerType) || [];
       list.push(register);
       byType.set(register.registerType, list);
