@@ -22,8 +22,9 @@ All devices share TCP port 502 by default and use distinct Unit IDs.
 | 14 | DJSF1352-RN DC meter — FC03; high-word-first 32-bit energy |
 | 15 | GoodWe XS G3 / DNS G3 / MS G3 / SDT G3 — customer protocol V1.3 |
 | 16 | Growatt Modbus RTU Protocol II V1.05 — separate legacy profile |
+| 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers |
 
-CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The three added meter profiles are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
+CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The four added meter profiles (CN310, WM15, DJSF1352-RN and Iskra MC3x0x) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
 ## Manuals not promoted to production profiles yet
 
@@ -44,6 +45,10 @@ CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The three a
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
 
+
+## Iskra MC3x0x mapping boundary
+
+The Iskra profile implements the manual's normalized measurement table at 30801–30880 (73 listed registers). The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
 
 ## External-source review and remaining evidence needed
 

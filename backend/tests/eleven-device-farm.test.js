@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Regression coverage for the integrated 16-device simulator farm:
+ * Regression coverage for the integrated 17-device simulator farm:
  * Unit ID allocation, legacy Knox migration, shared-listener routing of every
  * device over real Modbus TCP, meter coupling and inverter-before-meter start.
  */
@@ -24,7 +24,7 @@ const { decodeRegister } = require('../src/modbus/register-decoder');
 
 const EXPECTED_UNIT_IDS = Object.freeze({
   em500:1,huawei:2,solis:3,sungrow:4,sofar:5,growatt:6,deye:7,foxess:8,goodwe:9,esinv:10,knox:11,
-  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,
+  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,'iskra-mc3x0x':17,
 });
 
 function snapshot() {
@@ -85,7 +85,7 @@ function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
   };
 }
 
-test('all 16 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
+test('all 17 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(simulatorDevices).map(([key, device]) => [key, device.configuration.unitId])),
     EXPECTED_UNIT_IDS,
@@ -94,7 +94,7 @@ test('all 16 devices default to shared TCP 502 with the agreed unique Unit IDs',
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
   }
   assert.deepEqual(findUnitConflicts(), []);
-  assert.equal(BUILTIN_PROFILES.length, 16);
+  assert.equal(BUILTIN_PROFILES.length, 17);
 });
 
 test('API validator and settings model accept every runtime simulator device', () => {
@@ -254,7 +254,7 @@ test('meter coupling sums Knox and all eight generic inverters; meters start las
     simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
     await startAll();
     assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
-    assert.equal(startOrder.length, 16);
+    assert.equal(startOrder.length, 17);
 
     const meter = simulatorDevices.em500;
     const all = meter.defaultCoupledInverterKw();
@@ -283,7 +283,7 @@ test('operator power control uses each profile\'s documented registers and funct
       device.model.startedAt = new Date();
       device.tick();
     }
-    for (const key of ['em500', 'cn310', 'wm15', 'djsf1352rn']) {
+    for (const key of ['em500', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x']) {
       assert.equal(simulatorDevices[key].capabilities().powerControl, null, key + ' meter has no power control');
       assert.throws(() => simulatorDevices[key].applyControl({ limitPercent: 50 }));
     }
