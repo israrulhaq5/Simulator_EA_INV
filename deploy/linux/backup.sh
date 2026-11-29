@@ -7,7 +7,14 @@ SQLITE_PATH=${SQLITE_PATH:-$STATE_DIR/zero-export.sqlite}
 BACKUP_DIR=${BACKUP_DIR:-/var/backups/automatrix-simulator}
 
 [[ -f "$SQLITE_PATH" ]] || { echo "SQLite database not found: $SQLITE_PATH" >&2; exit 1; }
-[[ "$BACKUP_DIR" == /* && "$BACKUP_DIR" != *$'\\n'* ]] || { echo "BACKUP_DIR must be an absolute path." >&2; exit 1; }
+python3 - "$BACKUP_DIR" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+if not path.is_absolute() or ".." in path.parts or any(ord(char) < 32 for char in str(path)):
+    sys.exit("BACKUP_DIR must be a safe absolute path.")
+PY
 install -d -m 0700 "$BACKUP_DIR"
 destination="$(mktemp --suffix=.sqlite "$BACKUP_DIR/zero-export-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
 trap 'rm -f "$destination"' ERR
