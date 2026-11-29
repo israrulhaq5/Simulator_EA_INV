@@ -8,6 +8,7 @@ const GOODWE_MAP = require('./extended-register-maps/goodwe-hybrid.json');
 const ESINV_MAP = require('./extended-register-maps/esinv-33000id-hybrid.json');
 const GOODWE_XS_G3_MAP = require('./extended-register-maps/goodwe-xs-g3-grid.json');
 const GROWATT_RTU_II_MAP = require('./extended-register-maps/growatt-rtu-ii-v105.json');
+const SMA_CORE1_MAP = require('./extended-register-maps/sma-core1-stp50-40.json');
 
 function keyAt(registers, address, registerType = 'HOLDING_REGISTER') {
   return registers.find(
@@ -169,6 +170,27 @@ const GROWATT_RTU_II_PROFILE = makeProfile(
   },
 );
 
+
+const SMA_CORE1_PROFILE = makeProfile(
+  'sma-core1-stp50-40',
+  'SMA Sunny Tripower CORE1 STP 50-40 inverter',
+  SMA_CORE1_MAP,
+  {
+    sourceUrl: 'https://drive.google.com/file/d/1haLLnMlIIAjVD0R17F-OlyVpOZd8jD7e/view?usp=drivesdk',
+    addressing: 'SMA Modbus addresses are used as listed: 30xxx Input Registers (FC04), 40xxx Holding Registers (FC03/FC06/FC16). SunSpec addresses in the source list require a -1 PDU offset and are not used by this profile.',
+    readFunctionCodes: [3, 4],
+    writeFunctionCodes: [6, 16],
+    powerControlKey: keyAt(SMA_CORE1_MAP.registers, 41255),
+    powerControlAbsoluteKey: keyAt(SMA_CORE1_MAP.registers, 40915),
+    powerControlMode: 'percent',
+    maxPowerControlPercent: 100,
+    defaultPowerLimitKw: 50,
+    statusValues: { running: 295, stopped: 381 },
+    deviceKey: 'sma-core1',
+    unitId: 18,
+  },
+);
+
 const EXTENDED_INVERTER_PROFILES = Object.freeze([
   SOFAR_110KTL_PROFILE,
   GROWATT_MAX_PROFILE,
@@ -178,6 +200,7 @@ const EXTENDED_INVERTER_PROFILES = Object.freeze([
   ESINV_HYBRID_PROFILE,
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
+  SMA_CORE1_PROFILE,
 ]);
 
 module.exports = {
@@ -190,4 +213,5 @@ module.exports = {
   SOFAR_110KTL_PROFILE,
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
+  SMA_CORE1_PROFILE,
 };

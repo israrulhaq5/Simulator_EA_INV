@@ -8,7 +8,7 @@ const { BUILTIN_PROFILES, seedBuiltinProfiles } = require('../src/seed/builtin-p
 const { buildSharedVector, simulatorDevices } = require('../src/simulator');
 const { encodeRegister } = require('../src/modbus/register-encoder');
 
-const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu'];
+const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu', 'sma-core1'];
 
 function restoreDevice(device) {
   device.state = 'STOPPED';
@@ -22,9 +22,9 @@ function restoreDevice(device) {
   device.lastRequestAt = null;
 }
 
-test('eight extended inverter profiles are valid, unique and included in built-ins', () => {
-  assert.equal(EXTENDED_INVERTER_PROFILES.length, 8);
-  assert.equal(BUILTIN_PROFILES.length, 17);
+test('nine extended inverter profiles are valid, unique and included in built-ins', () => {
+  assert.equal(EXTENDED_INVERTER_PROFILES.length, 9);
+  assert.equal(BUILTIN_PROFILES.length, 18);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -63,9 +63,9 @@ test('eight extended inverter profiles are valid, unique and included in built-i
   assert.equal(foxess.registers.filter((register) => register.enabled === false && register.dataType === 'UINT32').length, 3);
 });
 
-test('eight extended inverter devices are registered on TCP 502 with unit IDs 5-10 and 15-16', () => {
+test('nine extended inverter devices are registered on TCP 502 with unit IDs 5-10, 15-16 and 18', () => {
   const units = EXTENDED_KEYS.map((key) => simulatorDevices[key].configuration.unitId);
-  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16]);
+  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16, 18]);
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].configuration.port === 502));
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].model.genericInverter === true));
 
@@ -74,10 +74,10 @@ test('eight extended inverter devices are registered on TCP 502 with unit IDs 5-
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 17);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 18);
 });
 
-test('all eight profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
+test('all nine profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
   const devices = Object.values(simulatorDevices);
   const vector = buildSharedVector(devices);
 
@@ -274,7 +274,49 @@ test('FC16 control writes update each inverter model and remote stop commands', 
   }
 });
 
-test('built-in seeding creates all 17 profiles and upgrades older built-in versions', async () => {
+
+test('SMA CORE1 STP 50-40 uses the exact SMA map and enforces the absolute active-power cap', () => {
+  const device = simulatorDevices['sma-core1'];
+  const profile = device.profile;
+  const byKey = new Map(profile.registers.map((register) => [register.key, register]));
+  const simulator = profile.metadata.simulator;
+
+  assert.equal(device.configuration.port, 502);
+  assert.equal(device.configuration.unitId, 18);
+  assert.equal(simulator.ratingKw, 50);
+  assert.equal(simulator.defaultPowerLimitKw, 50);
+  assert.equal(device.model.fixedPowerLimitKw, 50);
+  assert.equal(byKey.get('grid_active_power_w').address, 30775);
+  assert.equal(byKey.get('grid_active_power_w').registerType, 'INPUT_REGISTER');
+  assert.equal(byKey.get('grid_active_power_w').dataType, 'INT32');
+  assert.equal(byKey.get('grid_frequency_hz').address, 30803);
+  assert.equal(byKey.get('grid_frequency_hz').scaleFactor, 0.01);
+  assert.equal(byKey.get('active_power_limit_pct').address, 41255);
+  assert.equal(byKey.get('active_power_limit_w').address, 40915);
+  assert.equal(byKey.get('power_control_activation').enabled, false);
+  assert.match(profile.metadata.addressing, /SunSpec.*-1 PDU offset/);
+
+  const vector = buildSharedVector(Object.values(simulatorDevices));
+  try {
+    device.state = 'RUNNING';
+    device.startedAt = new Date();
+    device.model.startedAt = device.startedAt;
+    device.tick();
+
+    const limitRegister = byKey.get('active_power_limit_w');
+    const encoded = encodeRegister(limitRegister, 25000);
+    vector.setRegisterArray(limitRegister.address, encoded.rawValues, 18);
+    assert.equal(device.model.fixedPowerLimitKw, 25);
+
+    device.tick();
+    assert.ok(device.model.lastOutputKw <= 25);
+    assert.equal(device.values.get('active_power_limit_w').value, 25000);
+  } finally {
+    restoreDevice(device);
+  }
+});
+
+test('built-in seeding creates all 18 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,

@@ -27,7 +27,7 @@ const LEGACY_DEFAULT_PORTS = Object.freeze({
  *  distinguished by unique unit IDs: EM500 (1), Huawei SUN2000 (2), Solis (3),
  *  Sungrow (4), SOFAR 110KTL (5), Growatt MAX (6), Deye/NITROX (7), FoxESS (8),
  *  GoodWe Hybrid (9), ESINV (10), Knox/AISWEI (11), CN310 (12), WM15 (13),
- *  DJSF1352-RN (14), GoodWe XS G3 (15), Growatt RTU II V1.05 (16), Iskra MC3x0x (17).
+ *  DJSF1352-RN (14), GoodWe XS G3 (15), Growatt RTU II V1.05 (16), Iskra MC3x0x (17), SMA CORE1 STP 50-40 (18).
  */
 const baseSimulatorDevices = {
   em500: new SimulatorDevice({
@@ -162,7 +162,7 @@ const simulatorDevices = Object.freeze({
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
   'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
-  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'em500',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'em500', 'sma-core1',
 ]);
 
 // host:port -> { server, devices: Set }

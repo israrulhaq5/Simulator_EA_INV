@@ -182,12 +182,13 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
 
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
-  assert.deepEqual(Object.keys(status.devices).sort(), ['cn310', 'deye', 'djsf1352rn', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'knox', 'sofar', 'solis', 'sungrow', 'wm15']);
+  assert.deepEqual(Object.keys(status.devices).sort(), ['cn310', 'deye', 'djsf1352rn', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'knox', 'sma-core1', 'sofar', 'solis', 'sungrow', 'wm15']);
   // Stopped devices serve no values until started and ticked.
   assert.equal(getValues('em500').length, 0);
   assert.equal(getValues('huawei').length, 0);
   assert.equal(getValues('solis').length, 0);
   assert.equal(getValues('knox').length, 0);
+  assert.equal(getValues('sma-core1').length, 0);
   assert.equal(getValues('unknown').length, 0);
   for (const key of ['em500', 'huawei', 'solis', 'sungrow']) {
     assert.equal(simulatorDevices[key].getStatus().port, 502, `${key} uses the shared Modbus TCP port`);
@@ -202,6 +203,9 @@ test('simulator manager exposes every device and their values', async () => {
   assert.equal(simulatorDevices.knox.getStatus().port, 502);
   assert.equal(simulatorDevices.knox.getStatus().unitId, 11);
   assert.equal(simulatorDevices.knox.getStatus().deviceType, 'Knox 110 kW inverter');
+  assert.equal(simulatorDevices['sma-core1'].getStatus().port, 502);
+  assert.equal(simulatorDevices['sma-core1'].getStatus().unitId, 18);
+  assert.equal(simulatorDevices['sma-core1'].getStatus().deviceType, 'SMA Sunny Tripower CORE1 STP 50-40 inverter');
 });
 
 test('shared-group duplicate IDs are rejected before stopping a live device', async () => {

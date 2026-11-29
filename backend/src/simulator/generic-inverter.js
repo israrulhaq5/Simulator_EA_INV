@@ -31,7 +31,7 @@ function createGenericInverterModel(profile) {
     deratingPct: 100,
     powerControlEnabled: !simulator.powerControlEnableKey,
     remoteOn: true,
-    fixedPowerLimitKw: 0,
+    fixedPowerLimitKw: clamp(simulator.defaultPowerLimitKw ?? 0, 0, Number(simulator.ratingKw) || 100),
     phaseVoltage: [230.2, 231.0, 229.6],
     frequency: 50.01,
     totalYieldKwh: 12345.6,
@@ -81,6 +81,10 @@ function applyGenericInverterWrite(device, definition, value) {
       const maxPercent = Number(simulator.maxPowerControlPercent ?? 110);
       model.deratingPct = clamp(numeric, 0, maxPercent);
     }
+  }
+
+  if (definition.key === simulator.powerControlAbsoluteKey) {
+    model.fixedPowerLimitKw = clamp(Math.abs(numeric) / 1000, 0, model.ratingKw);
   }
 }
 
@@ -141,6 +145,9 @@ function valueForRegister(device, register, context) {
       return simulator.powerControlMode === 'absolute-watts'
         ? model.fixedPowerLimitKw * 1000
         : model.deratingPct;
+    }
+    if (register.key === simulator.powerControlAbsoluteKey) {
+      return model.fixedPowerLimitKw * 1000;
     }
     if (register.key === simulator.powerControlEnableKey) {
       if (simulator.remoteControlBits === true) {
