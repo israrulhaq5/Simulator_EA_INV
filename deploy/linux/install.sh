@@ -51,11 +51,12 @@ done
 }
 python3 - "$APP_DIR" "$STATE_DIR" "$RUNTIME_DIR" "$ENV_FILE" "$NGINX_CONF" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 paths = [Path(value) for value in sys.argv[1:]]
 for path in paths:
-    if not path.is_absolute() or ".." in path.parts or any(char in str(path) for char in (" ", "\\n", "\\r", ";", "'", '"')):
+    if not path.is_absolute() or ".." in path.parts or not re.fullmatch(r"/[A-Za-z0-9._/-]+", str(path)):
         sys.exit(f"Unsafe installation path: {path}")
 if len({str(path) for path in paths}) != len(paths):
     sys.exit("APP_DIR, STATE_DIR, RUNTIME_DIR, ENV_FILE and NGINX_CONF must be distinct.")
