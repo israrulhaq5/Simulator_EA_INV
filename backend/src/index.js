@@ -9,6 +9,11 @@ const { modbusGatewayRuntime } = require('./gateway/modbus-gateway-runtime');
 const { modbusConnectionManager } = require('./modbus/connection-manager');
 const { pollingScheduler } = require('./jobs/polling-scheduler');
 const { gatewayService } = require('./services/gateway.service');
+const { zeroExportService } = require('./services/zero-export.service');
+const { ensureBuiltinProfiles } = require('./seed/builtin-profiles');
+const { startAll, stopAll, applyPersistedSettings } = require('./simulator');
+const SimulatorSettingsRepository = require('./repositories/simulator-settings.repository');
+const DeviceRepository = require('./repositories/device.repository');
 
 let server;
 let shuttingDown = false;
@@ -33,6 +38,8 @@ async function shutdown(reason, exitCode = 0) {
 
     try {
       await pollingScheduler.stop();
+      await zeroExportService.stop();
+      await stopAll();
       await modbusGatewayRuntime.stop();
       await modbusConnectionManager.shutdown();
       await disconnectDatabase();
@@ -58,8 +65,42 @@ async function shutdown(reason, exitCode = 0) {
 async function bootstrap() {
   await connectDatabase();
 
+  if (config.seeding.builtinProfiles) {
+    await ensureBuiltinProfiles();
+  }
+
+  if (config.simulator.autoStart) {
+    try {
+      // Persisted simulator settings (port, unit ID, options) win over defaults.
+      const settingsResults = await applyPersistedSettings(new SimulatorSettingsRepository(), new DeviceRepository());
+      for (const result of settingsResults) {
+        if (result.migratedPort || result.migratedUnitId) {
+          logger.info('Migrated legacy simulator settings', result);
+        }
+        if (result.error) {
+          logger.warn('Simulator settings need operator attention', result);
+        }
+      }
+      const status = await startAll();
+      logger.info(
+        'Device simulators started',
+        Object.fromEntries(Object.entries(status.devices).map(([key, device]) => [key, `${device.state} unit ${device.unitId} port ${device.port}`])),
+      );
+    } catch (error) {
+      logger.error('Unable to start the device simulators', {
+        error: error.stack || error.message,
+      });
+    }
+  }
+
   await gatewayService.initialize().catch((error) => {
     logger.error('Unable to initialize the Modbus forwarding gateway', {
+      error: error.stack || error.message,
+    });
+  });
+
+  await zeroExportService.initialize().catch((error) => {
+    logger.error('Unable to initialize the zero-export controller', {
       error: error.stack || error.message,
     });
   });

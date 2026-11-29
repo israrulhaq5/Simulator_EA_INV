@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
 import {
+  ArrowRightLeft,
   CirclePlus,
   Download,
   LoaderCircle,
   Pencil,
+  RotateCcw,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -25,10 +27,27 @@ export function ProfilesView({
   onDelete,
   onImport,
   onExport,
+  onRestoreBuiltins,
+  onForward,
+  forwardCounts = new Map(),
 }) {
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState("");
+  const [restoring, setRestoring] = useState(false);
+
+  const builtInMissing = !profiles.some((profile) => profile.builtIn);
+
+  const restoreBuiltIns = async () => {
+    setRestoring(true);
+    try {
+      await onRestoreBuiltins();
+    } catch {
+      // The application-level handler displays the restore error.
+    } finally {
+      setRestoring(false);
+    }
+  };
 
   const importFile = async (event) => {
     const file = event.target.files?.[0];
@@ -91,6 +110,20 @@ export function ProfilesView({
             )}
             Import JSON
           </Button>
+          {builtInMissing && onRestoreBuiltins && (
+            <Button
+              variant="outline"
+              onClick={restoreBuiltIns}
+              disabled={restoring || importing || Boolean(exporting)}
+            >
+              {restoring ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+              ) : (
+                <RotateCcw className="h-4 w-4" />
+              )}
+              Restore built-ins
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={() => exportFile()}
@@ -133,16 +166,26 @@ export function ProfilesView({
                       {profile.identifier}
                     </CardDescription>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className={
-                      profile.isActive
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-slate-200 bg-slate-100 text-slate-600"
-                    }
-                  >
-                    {profile.isActive ? "Active" : "Inactive"}
-                  </Badge>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    {profile.builtIn && (
+                      <Badge
+                        variant="outline"
+                        className="border-indigo-200 bg-indigo-50 text-indigo-700"
+                      >
+                        Built-in
+                      </Badge>
+                    )}
+                    <Badge
+                      variant="outline"
+                      className={
+                        profile.isActive
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : "border-slate-200 bg-slate-100 text-slate-600"
+                      }
+                    >
+                      {profile.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col">
@@ -158,6 +201,23 @@ export function ProfilesView({
                   <KeyValue label="Model" value={profile.model || "—"} />
                 </div>
                 <div className="mt-5 flex gap-2">
+                  {onForward && (
+                    <Button
+                      className="flex-1"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onForward(profile)}
+                      disabled={!forwardCounts.has(String(profile._id))}
+                      title={
+                        forwardCounts.has(String(profile._id))
+                          ? "Add this profile's registers to the gateway forwarding map at the same addresses."
+                          : "Assign this profile to a device before forwarding it."
+                      }
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" />
+                      Forward
+                    </Button>
+                  )}
                   <Button
                     className="flex-1"
                     variant="outline"

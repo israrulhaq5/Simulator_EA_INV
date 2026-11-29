@@ -5,6 +5,10 @@ Modbus TCP and RTU telemetry. The implementation is being built in reviewed
 increments: each capability is isolated behind controller, service,
 repository/model, route, and validation boundaries.
 
+## 18-device simulator farm
+
+All simulators share one Modbus TCP listener (default `0.0.0.0:502`) and are routed by Unit ID: EM500 1, Huawei 2, Solis 3, Sungrow 4, SOFAR 5, Growatt MAX 6, Deye/NITROX 7, FoxESS 8, GoodWe Hybrid 9, ESINV 10, Knox 11, CN310 12, Carlo Gavazzi WM15 13, DJSF1352-RN 14, GoodWe XS G3 15, Growatt RTU II V1.05 16, Iskra MC3x0x 17, SMA CORE1 STP 50-40 18. See [docs/manual-device-coverage.md](docs/manual-device-coverage.md) for manual coverage and remaining evidence gaps, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deployment instructions.
+
 ## Completed backend increments
 
 ### Step 1 — secure application foundation
@@ -27,8 +31,9 @@ repository/model, route, and validation boundaries.
 - Mongoose **RegisterProfile** model containing a validated, reusable Modbus
   register map.
 - Register definition validation for holding/input/coils/discrete inputs;
-  `INT16`, `UINT16`, `INT32`, `UINT32`, `FLOAT32`, `FLOAT64`, `STRING`, and
-  `BIT`; byte/word ordering; scaling; bit extraction; and address ranges.
+  `INT16`, `UINT16`, `INT32`, `UINT32`, `INT64`, `UINT64`, `FLOAT32`,
+  `FLOAT64`, `STRING`, and `BIT`; byte/word ordering; scaling; bit extraction;
+  and address ranges.
 - Repository, service, controller, route, and Zod validator layers for both
   resources.
 - Referential checks: only active register profiles may be assigned to a
@@ -54,9 +59,9 @@ repository/model, route, and validation boundaries.
 
 ### Step 4 — decoding, durable monitoring, and scheduled polling
 
-- Register decoder for `INT16`, `UINT16`, `INT32`, `UINT32`, `FLOAT32`,
-  `FLOAT64`, `STRING`, and `BIT`, including byte order, word order, scaling,
-  offset, and bit extraction.
+- Register decoder for `INT16`, `UINT16`, `INT32`, `UINT32`, `INT64`, `UINT64`,
+  `FLOAT32`, `FLOAT64`, `STRING`, and `BIT`, including byte order, word order,
+  scaling, offset, and bit extraction.
 - Register-read planner that combines contiguous/overlapping profile entries
   safely within Modbus function-code quantity limits.
 - `LatestValue` persistence with one upserted current value per device/register.
@@ -119,6 +124,180 @@ repository/model, route, and validation boundaries.
   temperature, full storage, down configured links, and high V8 heap use.
 - The routed `/system` page refreshes live data every three seconds. System
   samples are not stored in MongoDB or written to monitoring files.
+
+### Step 8 — built-in EM500 profile and same-address gateway forwarding
+
+- A built-in **Eastron EM500** register profile ships with the backend
+  (`backend/src/seed/em500.profile.js`) and is seeded once on startup when its
+  `em500` identifier is missing. Existing profiles are never overwritten; set
+  `SEED_BUILTIN_PROFILES=false` to disable seeding entirely.
+- The profile mirrors the EM500 register data manual: 33 instantaneous
+  measurements (2-word `UINT32`/`INT32`) and 35 energy counters (4-word
+  64-bit values), all served as **holding registers (FC03)** per the site's
+  wiring, with the manual's scaling
+  (V/100, A/10000, W/100, var/100, VA/100, Hz/1000, PF/10000, %/100,
+  kWh/kvarh/kVAh per 100). **Energy counters ship disabled**: polls read only
+  the real-time area (addresses `0x0002`–`0x0048`) because many EM500 units
+  reject reads above it. Enable the counters per site once the meter confirms
+  those addresses respond.
+- The **tariff control register** (decimal `8448` / `0x2100`) is included as
+  a writable holding register (`tariff_enable`, UINT16, 0 = tariff off,
+  1 = tariff on). The simulator serves and accepts writes on it, and the
+  simulator page has a **Tariff** switch that writes it like an external
+  master.
+- Built-in profiles are versioned (`metadata.profileVersion`); a stale
+  built-in profile is upgraded to the shipped definition at startup, while
+  operator-created profiles and current-version built-ins are never touched.
+- New **`INT64`/`UINT64`** register data types decode and encode 64-bit
+  counters across four Modbus words (big-endian by default, byte/word order
+  configurable) for the EM500's 4-word energy registers.
+- Built-in profiles are flagged `builtIn: true` in the API and UI; the flag is
+  server-managed and excluded from portable import/export files.
+- `POST /api/v1/register-profiles/restore-builtins` re-creates any deleted
+  built-in profiles without a restart; the Profiles page shows a **Restore
+  built-ins** button whenever a built-in profile is missing.
+- Each profile card has a **Forward** action: it adds every enabled register
+  of that profile to the gateway forwarding map at the meter's own addresses
+  (via the same mapping generator used by the Gateway page). It requires at
+  least one device assigned to the profile; existing mapping keys are kept,
+  so repeated forwards never duplicate entries.
+- `POST /api/v1/gateway/mappings/generate` builds one forwarding mapping per
+  enabled profile register using the meter's **same addresses** (same Modbus
+  area by default, or a chosen area such as holding registers with the same
+  address numbers, plus an optional address offset). Nothing is persisted by
+  this endpoint: the generated rows are returned for review and saved with the
+  regular `PUT /api/v1/gateway` update.
+- The Gateway page gains **Mirror device profile**: pick a device (e.g. the
+  EM500 meter), optionally choose the slave area and offset, and the full
+  register map is added to the forwarding table at the meter's own addresses —
+  a downstream controller can then read the gateway exactly like the physical
+  meter.
+
+### Step 9 — EM500 meter simulator
+
+- A process-local **Modbus TCP meter simulator** (`backend/src/simulator/`)
+  serves the built-in Eastron EM500 register map with live, realistic values:
+  drifting phase voltages/currents/power factors, computed active/reactive/
+  apparent powers, frequency, asymmetries, and slowly accumulating 64-bit
+  energy counters.
+- Every register is encoded through the same encoder the gateway uses, so the
+  wire format (addresses, byte/word order, scaling, raw words) matches the
+  EM500 profile exactly — polling it exercises the exact same decode path as a
+  physical meter. Unmapped addresses and wrong unit IDs return proper Modbus
+  exception responses.
+- `GET /api/v1/simulator`, `PUT /api/v1/simulator`, `POST /api/v1/simulator/
+  start|stop`, and `GET /api/v1/simulator/values` manage the simulator and
+  expose its current values. The `/simulator` React page starts/stops it,
+  edits the endpoint (default `0.0.0.0:502`, unit 1), and shows a live
+  values table grouped by Measurements/Energy.
+- The page can **Add simulator device** (creates a TCP device pointed at
+  `127.0.0.1:<simulator port>` with the built-in EM500 profile and 5-second
+  polling) and **Forward EM500 profile** to the forwarding gateway, so the
+  simulated meter flows through the exact poll → forward → downstream path as
+  a real meter.
+
+### Step 12 — Sungrow inverter profile and simulator
+
+- A built-in **Sungrow inverter** register profile ships with the backend
+  (`backend/src/seed/sungrow-inverter.profile.js`, 41 registers): protocol/
+  identity (FC03 holding — protocol number/version, ARM/DSP software
+  versions, serial number, device type code, nominal power, grid type) and
+  live telemetry (FC04 input — daily/total yield, running time, internal
+  temperature, apparent power, MPPT 1-8 DC voltage/current, total DC power,
+  grid phase/line voltages, phase currents, total active/reactive power,
+  power factor, grid frequency, work state). Addresses are used directly as
+  wire addresses; `maxReadQuantity: 50`.
+- The simulator farm gains a **Sungrow inverter** (shared TCP `502`, unit 4) that
+  runs at rating × availability; the EM500 meter couples to **all three
+  inverters** (grid = load − huawei − solis − sungrow). E2E verified:
+  inverters ≈ 78/81/79 kW → meter −138 kW with a 100 kW load. No writable
+  power control register was provided yet; add the site's control map when
+  available and the Power control card will pick it up automatically.
+
+### Step 11 — Solis inverter profile and simulator
+
+- A built-in **Solis (Ginlong) inverter** register profile ships with the
+  backend (`backend/src/seed/solis-inverter.profile.js`): the Modbus RTU map
+  with **wire address = document register − 1** — grid voltages/currents/
+  frequency, active/apparent/reactive power (W/VA/VAr), power factor, daily/
+  monthly/yesterday generation, inverter status and fault codes, external
+  meter grid power (3205, signed import/export), 15 MPPT channels and 32 DC
+  string channels (FC04 input registers), and the writable **active power
+  limit** holding register (3051, 0–10000 = 0–1000.0% in 0.1% steps,
+  FC03/FC06/FC16). `maxReadQuantity: 50` matches the protocol's 100-byte
+  frame recommendation.
+- The simulator farm gains a **Solis inverter** (shared TCP `502`, unit 3) with
+  solar rating/availability, a derating model driven by the 3050 limit, an
+  external-meter view coupled to the site load, and full FC04 value
+  generation (verified over real TCP: limit 10000→5000 drops output 80→41 kW
+  with read-back). The EM500 grid meter now couples to **both** inverters
+  (grid = load − huawei − solis), so multi-inverter zero-export scenarios can
+  be tested end-to-end.
+
+### Step 10 — Huawei inverter profile, dual-device simulator, and zero-export control
+
+- A built-in **Huawei SUN2000** register profile ships with the backend
+  (`backend/src/seed/huawei-sun2000.profile.js`): the full V3.0 map — model
+  name/serial/PN (STRING), model ID, PV strings, MPPT count, rated/max power,
+  states and alarm bitfields, PV string voltages/currents, AC line/phase
+  voltages, currents, active/reactive power, power factor, grid frequency,
+  efficiency, cabinet temperature, insulation resistance, device status,
+  daily/total yield, battery registers, external-meter registers
+  (37100–37121, import/export energy), and writable control registers:
+  `40125` derating (0–1000, 0.1% steps), `40126` fixed limit (W),
+  `40200` remote control enable, `40208` PF command, `40212` zero-export
+  mode, `40213` max feed-in (W), and battery control (47075/47077/47086).
+- The profile declares **`maxReadQuantity: 15`** — the SUN2000 rejects FC03
+  reads of more than 15 registers per request. The polling planner splits
+  reads into ≤15-register batches automatically, and the Huawei simulator
+  enforces the same quantity limit (Modbus exception 0x03 for larger
+  batches). Reserved/gap addresses inside a range read as **0** instead of
+  raising exception 02 (`options.zeroFillGaps`, default on) so raw-read
+  testing can cross the map freely; set `zeroFillGaps: false` to restore the
+  strict exception behavior.
+- The simulator now runs **two devices side by side**, each with its own TCP
+  port and a **configurable slave unit ID**: an EM500 grid meter
+  (`0.0.0.0:502`, unit 1) and a Huawei SUN2000 inverter
+  (`0.0.0.0:502`, unit 2). The inverter simulator models solar rating and
+  availability, applies FC06/FC16 derating writes to its output power, and
+  exposes the derating read-back on 40125.
+- The EM500 meter simulator is **grid-point coupled**: configure a site load
+  (default 100 kW) and the meter's grid power follows `load − inverter
+  output`, exactly like a real grid connection. Limiting the inverter (from
+  the master, the controller, or the UI) immediately raises the meter's
+  import reading; when the inverter exceeds the load, the meter shows export.
+  Without a site load the meter falls back to independent values.
+- **Zero-export controller** (`/api/v1/zero-export`): every cycle it reads the
+  grid power from the meter's latest polled value (positive = import) and
+  steps the inverter derating register toward the target grid power — import
+  above target raises solar output, export lowers it. Deadband, step size,
+  min/max derating, interval, and a failsafe derating (written after repeated
+  stale meter readings) are configurable and persisted in MongoDB.
+- **Simulation mode** replaces the meter reading with
+  `gridPower = plannedLoad − inverterOutput`, so the complete scenario
+  (100 kW load, inverter at 50% → grid supplies the rest) can be exercised
+  end-to-end with the simulators: meter on unit 1, inverter on unit 2, and
+  the controller closing the loop.
+- **External master → gateway write-through**: forwarding the Huawei profile
+  into the gateway makes the inverter registers available on the slave
+  endpoint at their same addresses (32066–32114 read, 40125/40126 writable).
+  An external master/PLC can then write the derating percentage to the
+  gateway (e.g. FC06 `40125 = 500` for 50%) and the gateway's write-through
+  converts and forwards it to the real inverter over the connection manager;
+  the inverter then raises/lowers its output, and the read-back on 40125 and
+  the power on 32080 stay visible through the gateway. The integration test
+  `master-write-through.integration.test.js` proves the full chain against
+  the simulated inverter (write 50% → output ~halves → restore → output
+  returns), and the simulator page has a **Set derating %** control that
+  performs the same write like an external master.
+- New `/simulator` page manages both simulated devices (unit IDs, ports,
+  solar rating/availability, live values) and can create simulator devices
+  and forward either profile; the `/zero-export` page configures and runs the
+  controller, shows its recent control actions, and has a live **Power flow**
+  panel that answers "how much load is on the grid vs the inverter" in one
+  place: site load (grid + inverter), inverter output with current derating,
+  grid import/export with direction, and a stacked share bar — refreshed
+  every three seconds from the latest polled values.
 
 ## Prerequisites
 
@@ -524,6 +703,8 @@ settings are:
   lease duration.
 - `COMMUNICATION_LOG_RETENTION_DAYS` — MongoDB TTL retention for high-volume
   durable communication metadata.
+- `SEED_BUILTIN_PROFILES` — seeds the built-in Eastron EM500 register profile
+  once when its identifier is missing; existing profiles are never overwritten.
 
 Never commit `.env` files or Modbus gateway credentials.
 
@@ -582,11 +763,14 @@ endpoint. It provides an operations dashboard for:
 - Backend/MongoDB health and polling-scheduler state.
 - Device and Register Profile CRUD, including TCP/RTU transport settings,
   polling/retry policy, editable register definitions, and portable JSON profile
-  import/export.
+  import/export. The Eastron EM500 profile is seeded automatically and shown
+  with a **Built-in** badge.
 - Device connection control, manual decoded polls, raw Modbus read/write tools,
   latest decoded values, and retained communication history.
 - A dedicated forwarding-gateway page for TCP/RTU slave endpoints, mirrored or
   custom output mappings, function-code visibility, and guarded write-through.
+  **Mirror device profile** adds the full register map of a device (such as the
+  EM500) at the meter's own addresses with one click.
 - An in-memory inverter request analyzer with live traffic, request patterns,
   address heat map, sessions, raw frame inspection, mapping suggestions, and
   candidate data-type/order previews.

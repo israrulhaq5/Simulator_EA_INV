@@ -19,7 +19,9 @@ import { DevicesPage } from "@/pages/DevicesPage";
 import { GatewayPage } from "@/pages/GatewayPage";
 import { GatewayTrafficPage } from "@/pages/GatewayTrafficPage";
 import { ProfilesPage } from "@/pages/ProfilesPage";
+import { SimulatorPage } from "@/pages/SimulatorPage";
 import { SystemPage } from "@/pages/SystemPage";
+import { ZeroExportPage } from "@/pages/ZeroExportPage";
 
 function App() {
   const navigate = useNavigate();
@@ -141,6 +143,103 @@ function App() {
     );
   };
 
+  const restoreBuiltinProfiles = async () => {
+    try {
+      const response = await api.restoreBuiltinProfiles();
+      const { restored, alreadyPresent } = response.data;
+      await data.refresh();
+      data.notify(
+        restored.length > 0
+          ? `Restored built-in profile(s): ${restored.join(", ")}.`
+          : "Built-in profile already present.",
+      );
+      return response.data;
+    } catch (restoreError) {
+      data.notify(getErrorMessage(restoreError), "error");
+      throw restoreError;
+    }
+  };
+
+  const GATEWAY_MAPPING_FIELDS = [
+    "key",
+    "name",
+    "sourceDeviceId",
+    "sourceRegisterKey",
+    "registerType",
+    "address",
+    "dataType",
+    "length",
+    "byteOrder",
+    "wordOrder",
+    "bitIndex",
+    "scaleFactor",
+    "offset",
+    "unit",
+    "writable",
+    "enabled",
+  ];
+
+  /** GET /gateway enriches mappings with readFunctionCode/writeFunctionCodes; the PUT schema is strict, so strip server-managed fields. */
+  const sanitizeMapping = (mapping) => {
+    const clean = {};
+    for (const field of GATEWAY_MAPPING_FIELDS) {
+      if (mapping[field] !== undefined) clean[field] = mapping[field];
+    }
+    return clean;
+  };
+
+  const forwardProfileToGateway = async (profile) => {
+    try {
+      const device = data.devices.find(
+        (item) => String(item.registerProfile?._id) === String(profile._id),
+      );
+      if (!device) {
+        data.notify(
+          `Assign “${profile.name}” to a device before forwarding its registers.`,
+          "error",
+        );
+        return;
+      }
+
+      const gateway = await api.getGateway();
+      const current = gateway.data.configuration;
+      const generated = await api.generateGatewayMappings({
+        sourceDeviceId: device._id,
+      });
+      const existingKeys = new Set(
+        (current.mappings || []).map((mapping) => mapping.key),
+      );
+      const fresh = (generated.data.mappings || []).filter(
+        (mapping) => !existingKeys.has(mapping.key),
+      );
+
+      if (fresh.length === 0) {
+        data.notify(
+          `All registers of “${profile.name}” are already in the forwarding map.`,
+          "error",
+        );
+        return;
+      }
+
+      await api.updateGateway({
+        enabled: current.enabled,
+        unitId: current.unitId,
+        tcp: current.tcp,
+        rtu: current.rtu,
+        mappings: [
+          ...(current.mappings || []).map(sanitizeMapping),
+          ...fresh.map(sanitizeMapping),
+        ],
+      });
+      data.notify(
+        `${fresh.length} register(s) from “${profile.name}” added to the forwarding map at the same addresses. Review and start it in the Gateway page.`,
+      );
+    } catch (forwardError) {
+      data.notify(getErrorMessage(forwardError), "error");
+      throw forwardError;
+    }
+  };
+
   return (
     <AppShell
       health={data.health}
@@ -188,6 +287,8 @@ function App() {
                 onDeleteProfile={deleteProfile}
                 onImportProfiles={importProfiles}
                 onExportProfiles={exportProfiles}
+                onRestoreBuiltins={restoreBuiltinProfiles}
+                onForwardProfile={forwardProfileToGateway}
               />
             }
           />
@@ -196,6 +297,8 @@ function App() {
             path="/gateway/traffic"
             element={<GatewayTrafficPage data={data} />}
           />
+          <Route path="/simulator" element={<SimulatorPage data={data} onForwardProfile={forwardProfileToGateway} />} />
+          <Route path="/zero-export" element={<ZeroExportPage data={data} />} />
           <Route path="/system" element={<SystemPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

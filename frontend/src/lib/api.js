@@ -70,8 +70,27 @@ export const api = {
   getPollingStatus: () => request('/polling/status'),
   getSystemUsage: () => request('/system'),
 
+  getSimulator: () => request('/simulator'),
+  updateSimulatorDevice: (deviceKey, payload) =>
+    request(`/simulator/devices/${deviceKey}`, { method: 'PUT', body: payload }),
+  startSimulatorDevice: (deviceKey) =>
+    request(`/simulator/devices/${deviceKey}/start`, { method: 'POST' }),
+  stopSimulatorDevice: (deviceKey) =>
+    request(`/simulator/devices/${deviceKey}/stop`, { method: 'POST' }),
+  controlSimulatorDevice: (deviceKey, payload) =>
+    request(`/simulator/devices/${deviceKey}/control`, { method: 'POST', body: payload }),
+  getSimulatorValues: (deviceKey) =>
+    request(`/simulator/values${toQueryString({ device: deviceKey })}`),
+
+  getZeroExport: () => request('/zero-export'),
+  updateZeroExport: (payload) => request('/zero-export', { method: 'PUT', body: payload }),
+  startZeroExport: () => request('/zero-export/start', { method: 'POST' }),
+  stopZeroExport: () => request('/zero-export/stop', { method: 'POST' }),
+
   getGateway: () => request('/gateway'),
   updateGateway: (payload) => request('/gateway', { method: 'PUT', body: payload }),
+  generateGatewayMappings: (payload) =>
+    request('/gateway/mappings/generate', { method: 'POST', body: payload }),
   startGateway: () => request('/gateway/start', { method: 'POST' }),
   stopGateway: () => request('/gateway/stop', { method: 'POST' }),
   listGatewayTraffic: (query) => request(`/gateway/traffic${toQueryString(query)}`),
@@ -115,6 +134,8 @@ export const api = {
   },
   importRegisterProfiles: (payload) =>
     request('/register-profiles/import', { method: 'POST', body: payload }),
+  restoreBuiltinProfiles: () =>
+    request('/register-profiles/restore-builtins', { method: 'POST' }),
   createRegisterProfile: (payload) => request('/register-profiles', { method: 'POST', body: payload }),
   updateRegisterProfile: (profileId, payload) => request(`/register-profiles/${profileId}`, { method: 'PATCH', body: payload }),
   deleteRegisterProfile: (profileId) => request(`/register-profiles/${profileId}`, { method: 'DELETE' }),
