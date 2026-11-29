@@ -111,4 +111,4 @@ Fresh-install only: the installer refuses to overwrite an existing app, state di
 
 ## Device documentation boundary
 
-The 21 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 20-device software package.
+The 21 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 21-device software package.
