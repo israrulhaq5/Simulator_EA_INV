@@ -25,7 +25,7 @@ function knox() {
 test('Knox profile passes the same schema as physical inverter maps', () => {
   const parsed = createRegisterProfileBodySchema.parse(KNOX_ASW110_PROFILE);
   assert.equal(parsed.identifier, 'knox-asw110');
-  assert.equal(parsed.registers.length, 64);
+  assert.equal(parsed.registers.length, 105);
 });
 
 test('Knox manual references resolve to zero-based FC04/FC03 wire addresses', () => {
@@ -326,4 +326,39 @@ test('Knox shares one Modbus TCP listener with existing and extended unit IDs', 
       device.configure({ host: original.host, port: original.port, unitId: original.unitId, updateIntervalMs: original.updateIntervalMs, options: original.options });
     }
   }
+});
+
+
+test('Knox V2.1.5 profile covers base identity, PV strings, AC telemetry and omits storage-only ranges', () => {
+  const byKey = new Map(KNOX_ASW110_PROFILE.registers.map((register) => [register.key, register]));
+  assert.equal(KNOX_ASW110_PROFILE.metadata.profileVersion, 3);
+  assert.equal(KNOX_ASW110_PROFILE.metadata.registerCount, 105);
+  assert.deepEqual(KNOX_ASW110_PROFILE.metadata.simulator.writeFunctionCodes, [6, 16]);
+  assert.equal(byKey.get('master_software_version').address, 1029);
+  assert.equal(byKey.get('hardware_version').address, 1075);
+  assert.equal(byKey.get('pv10_voltage').address, 1336);
+  assert.equal(byKey.get('string_20_current').address, 1357);
+  assert.equal(byKey.get('ios_measure_value').address, 1388);
+  assert.equal(byKey.get('pv_total_power'), undefined, '31601 is storage-inverter-only');
+  assert.equal(byKey.get('smart_meter_status'), undefined, '41108 is storage-inverter-only');
+  assert.ok(KNOX_ASW110_PROFILE.metadata.optionalRegisterKeys.includes('string_20_current'));
+});
+
+test('Knox exposes configured MPPT/string counts and keeps optional channels zero when absent', () => {
+  const sim = knox();
+  sim.tick();
+  assert.equal(sim.values.get('mppt_count').value, 4);
+  assert.equal(sim.values.get('string_count').value, 4);
+  assert.equal(sim.values.get('pv1_4_string_count').value, 4);
+  assert.equal(sim.values.get('pv5_8_string_count').value, 0);
+  assert.equal(sim.values.get('pv5_voltage').value, 0);
+  assert.equal(sim.values.get('string_20_current').value, 0);
+
+  const expanded = knox();
+  expanded.configure({ options: { mpptCount: 10, stringCount: 20 } });
+  expanded.tick();
+  assert.equal(expanded.values.get('mppt_count').value, 10);
+  assert.equal(expanded.values.get('string_count').value, 20);
+  assert.ok(expanded.values.get('pv10_voltage').value > 0);
+  assert.ok(expanded.values.get('string_20_current').value > 0);
 });

@@ -39,10 +39,20 @@ function computeKnox(device) {
   const voltage = model.phaseVoltage;
   const pf = 0.99;
   const acCurrent = outputKw * 1000 / (3 * (voltage.reduce((a, b) => a + b, 0) / 3) * pf);
-  const pvVoltage = [620, 615, 625, 610];
+  const mpptCount = Math.max(0, Math.min(10, Math.floor(Number(opts.mpptCount ?? 4))));
+  const stringCount = Math.max(0, Math.min(32, Math.floor(Number(opts.stringCount ?? 4))));
+  const pvVoltage = [620, 615, 625, 610, 618, 622, 617, 613, 621, 616];
   const dcPowerW = outputKw * 1000 / 0.984;
-  const pvCurrent = pvVoltage.map(v => dcPowerW / (pvVoltage.length * v));
-  const gridW = (opts.loadKw ?? 100) * 1000 - outputKw * 1000;
+  const pvCurrent = pvVoltage.map((voltage, index) =>
+    index < mpptCount && mpptCount > 0 ? dcPowerW / (mpptCount * voltage) : 0);
+  const stringsPerMppt = mpptCount > 0 ? Math.max(1, Math.ceil(stringCount / mpptCount)) : 1;
+  const stringCurrent = Array.from({ length: 20 }, (_, index) => {
+    if (index >= stringCount || mpptCount === 0) return 0;
+    const mpptIndex = Math.floor(index / stringsPerMppt);
+    return (pvCurrent[mpptIndex] || 0) / stringsPerMppt;
+  });
+  const stringCounts = Array.from({ length: 8 }, (_, group) =>
+    Math.max(0, Math.min(4, stringCount - group * 4)));
   const control = (key, fallback) => device.controlValues.get(key) ?? fallback;
   const values = {
     device_type: '3',
@@ -57,8 +67,22 @@ function computeKnox(device) {
     // AISWEI V2.1.5 does not define a 110 kW enum for 31073;
     // leave unclassified rather than falsely claiming 50–60 kW model (5).
     inverter_model_code: 0,
-    mppt_count: 4,
-    string_count: 4,
+    mppt_count: mpptCount,
+    string_count: stringCount,
+    hardware_version: '1.0',
+    master_software_version: '2.1.5',
+    slave_software_version: '2.1.5',
+    safety_version: '2.1.5',
+    master_cpu_sub_version: '1.0.0',
+    slave_cpu_version: '1.0.0',
+    pv1_4_string_count: stringCounts[0],
+    pv5_8_string_count: stringCounts[1],
+    pv9_12_string_count: stringCounts[2],
+    pv13_16_string_count: stringCounts[3],
+    pv17_20_string_count: stringCounts[4],
+    pv21_24_string_count: stringCounts[5],
+    pv25_28_string_count: stringCounts[6],
+    pv29_32_string_count: stringCounts[7],
     grid_rated_voltage: 230,
     grid_rated_frequency: 50,
     daily_yield: model.dailyYieldKwh,
@@ -70,6 +94,8 @@ function computeKnox(device) {
     inverter_u_temperature: 42,
     inverter_v_temperature: 41.5,
     inverter_w_temperature: 41.8,
+    boost_temperature: 42.2,
+    bidirectional_dc_dc_temperature: 41.7,
     dc_bus_voltage: 635,
     pv1_voltage: pvVoltage[0],
     pv1_current: pvCurrent[0],
@@ -79,6 +105,19 @@ function computeKnox(device) {
     pv3_current: pvCurrent[2],
     pv4_voltage: pvVoltage[3],
     pv4_current: pvCurrent[3],
+    pv5_voltage: pvVoltage[4],
+    pv5_current: pvCurrent[4],
+    pv6_voltage: pvVoltage[5],
+    pv6_current: pvCurrent[5],
+    pv7_voltage: pvVoltage[6],
+    pv7_current: pvCurrent[6],
+    pv8_voltage: pvVoltage[7],
+    pv8_current: pvCurrent[7],
+    pv9_voltage: pvVoltage[8],
+    pv9_current: pvCurrent[8],
+    pv10_voltage: pvVoltage[9],
+    pv10_current: pvCurrent[9],
+    ...Object.fromEntries(stringCurrent.map((value, index) => ['string_' + (index + 1) + '_current', value])),
     phase_l1_voltage: voltage[0],
     phase_l2_voltage: voltage[1],
     phase_l3_voltage: voltage[2],
@@ -97,17 +136,10 @@ function computeKnox(device) {
     inverter_fault_state: 0,
     inverter_error_code: 0,
     inverter_warning_code: 0,
+    ios_measure_value: 0,
     power_limit_role: model.activePowerControlEnabled ? 1 : 0,
     grid_connection_status: model.remotePowerSwitch === 0 ? 0 : 1,
-    pv_total_power: dcPowerW,
-    pv_daily_yield: model.dailyYieldKwh,
-    pv_total_yield: model.totalYieldKwh,
     remote_switch_command: model.remotePowerSwitch,
-    smart_meter_status: control('smart_meter_status', 0x000a),
-    smart_meter_adjustment: control('smart_meter_adjustment', 0x000a),
-    target_meter_power: control('target_meter_power', 0),
-    current_meter_power: control('current_meter_power', gridW),
-    anti_reverse_current_flag: control('anti_reverse_current_flag', 0x0005),
     active_power_control_enable: model.activePowerControlEnabled,
     active_power_set: model.deratingRaw * 0.01,
     active_power_increase_rate: control('active_power_increase_rate', 100),

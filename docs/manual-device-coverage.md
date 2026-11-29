@@ -16,7 +16,7 @@ All devices share TCP port 502 by default and use distinct Unit IDs.
 | 8 | FoxESS R / V / H3plus |
 | 9 | GoodWe Hybrid EN / 3EM |
 | 10 | ESINV-33000ID |
-| 11 | Knox 110 kW / AISWEI ASW GEN |
+| 11 | Knox 110 kW / AISWEI ASW GEN — 105 mapped base registers |
 | 12 | CN310 Series meter — FC03 measurement block, 34 measurements at addresses 0x0042–0x0080 |
 | 13 | Carlo Gavazzi WM15 — FC04 physical-address map; 32-bit LSW-first word order |
 | 14 | DJSF1352-RN DC meter — FC03; high-word-first 32-bit energy |
@@ -25,6 +25,10 @@ All devices share TCP port 502 by default and use distinct Unit IDs.
 | 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers; manual references 30801–30880 map to PDU offsets 801–880 |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The four added meter profiles (CN310, WM15, DJSF1352-RN and Iskra MC3x0x) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
+
+## Knox/AISWEI scope
+
+The Knox profile now includes 105 base identity, PV-string, AC, energy and status/control registers. The AISWEI V2.1.5 manual marks 31601–31681 and 41102–41156 as storage-inverter-only; these are intentionally not exposed in the grid-tied Knox profile. Optional PV3–PV10 and String1–String20 channels are included but default to zero unless MPPT/string counts are configured.
 
 ## Manuals not promoted to production profiles yet
 

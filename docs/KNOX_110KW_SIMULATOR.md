@@ -7,10 +7,7 @@ as the requested reference. This does **not** prove that every Knox hardware
 revision uses this exact map. Compare against the installed inverter firmware
 before using any real inverter control or gateway write-through.
 
-The built-in `knox-asw110` profile implements **64 key registers**, including
-identity, AC/DC live values, kWh, status, grid-meter input and writable power
-controls. It is a selected operational subset of the much larger manual,
-not an exhaustive register database.
+The built-in `knox-asw110` profile implements **105 mapped registers** covering identity/software versions, configurable MPPT and string counts, PV1–PV10 voltage/current, String1–String20 current, temperatures, AC power, energy, status and the core grid-tied control registers. Optional PV/DC-DC/string channels are present but return zero unless enabled by mpptCount/stringCount options. The manual's storage-only ranges 31601–31681 and 41102–41156 are deliberately excluded. The malformed 31104~31016 sub-version range is not guessed.
 
 ## Default TCP settings
 
@@ -51,8 +48,8 @@ Do **not** send the displayed 3xxxx or 4xxxx number directly.
 | Grid frequency | 31368 | 1367 | 04 | U16 × 0.01 Hz |
 | Active-power control enable | 44001 | 4000 | 03/06 | U16 0/1 |
 | AC power setpoint | 45403 | 5402 | 03/06 | U16 × 0.01% Pn |
-| Increase rate | 45404 | 5403 | 03/06 | U16 × 0.01% Pn/min |
-| Decrease rate | 45405 | 5404 | 03/06 | U16 × 0.01% Pn/min |
+| Increase rate | 45404 | 5403 | 03/06/16 | U16 × 0.01% Pn/min |
+| Decrease rate | 45405 | 5404 | 03/06/16 | U16 × 0.01% Pn/min |
 | Remote on/off | 40201 | 200 | 03/06 | U16 0/1 |
 
 Example: FC06 write **5000** at holding wire address **5402** gives
@@ -98,3 +95,16 @@ npm run build
 
 **Isolation:** Use a dedicated test LAN or localhost; do not connect the
 test slave on the same address/port as a real inverter.
+
+
+## Extended telemetry coverage
+
+The profile includes the manual's base read-only blocks:
+- Identity and software/hardware version fields from 31001–31124 (excluding the malformed 31104~31016 manual row)
+- PV and string telemetry 31315–31358, including optional PV3–PV10 and String1–String20 channels
+- AC telemetry and status 31359–31391
+- Base grid-tied controls 40201, 44001 and 45403–45405
+
+Default simulated configuration is four MPPTs and four strings. To model a larger array, set \`mpptCount\` (1–10) and \`stringCount\` (1–32) in the Knox simulator options. The optional rows remain in the map but inactive channels return zero.
+
+The manual explicitly labels 31601–31681 and 41102–41156 as special for storage inverters. They are excluded from this grid-tied 110 kW profile; do not interpret them as generic Knox grid-inverter telemetry.
