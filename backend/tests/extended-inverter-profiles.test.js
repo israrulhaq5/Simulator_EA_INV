@@ -8,7 +8,7 @@ const { BUILTIN_PROFILES, seedBuiltinProfiles } = require('../src/seed/builtin-p
 const { buildSharedVector, simulatorDevices } = require('../src/simulator');
 const { encodeRegister } = require('../src/modbus/register-encoder');
 
-const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu', 'sma-core1', 'aotai-asp500'];
+const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu', 'sma-core1', 'aotai-asp500', 'aotai-asp630'];
 
 function restoreDevice(device) {
   device.state = 'STOPPED';
@@ -22,9 +22,9 @@ function restoreDevice(device) {
   device.lastRequestAt = null;
 }
 
-test('ten extended inverter profiles are valid, unique and included in built-ins', () => {
-  assert.equal(EXTENDED_INVERTER_PROFILES.length, 10);
-  assert.equal(BUILTIN_PROFILES.length, 20);
+test('eleven extended inverter profiles are valid, unique and included in built-ins', () => {
+  assert.equal(EXTENDED_INVERTER_PROFILES.length, 11);
+  assert.equal(BUILTIN_PROFILES.length, 21);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -63,9 +63,9 @@ test('ten extended inverter profiles are valid, unique and included in built-ins
   assert.equal(foxess.registers.filter((register) => register.enabled === false && register.dataType === 'UINT32').length, 3);
 });
 
-test('ten extended inverter devices are registered on TCP 502 with unit IDs 5-10, 15-16 and 18-19', () => {
+test('eleven extended inverter devices are registered on TCP 502 with unit IDs 5-10, 15-16 and 18-20', () => {
   const units = EXTENDED_KEYS.map((key) => simulatorDevices[key].configuration.unitId);
-  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16, 18, 19]);
+  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16, 18, 19, 20]);
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].configuration.port === 502));
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].model.genericInverter === true));
 
@@ -74,7 +74,7 @@ test('ten extended inverter devices are registered on TCP 502 with unit IDs 5-10
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 20);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 21);
 });
 
 test('all nine profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
