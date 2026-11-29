@@ -2,10 +2,10 @@
   "manufacturer": "Shandong AOTAI",
   "model": "ASP-500KTL / ASP-630KTL",
   "source": "AOTAI Inverter Communication Protocol 1.5.8.1, data division (FC03), pages 2–16",
-  "registerCount": 37,
+  "registerCount": 36,
   "maxReadQuantity": 125,
   "ratingKw": 500,
-  "notes": "FC03 read-only data profile. The protocol explicitly describes ASP-500K/TL and ASP-630K/KTL high-power data scales. Only entries whose model-specific scaling is stated for ASP-500/630KTL are included. The 32-bit daily energy field uses the manual's upper/lower 16-bit order. FC06 controls at 0x29, 0x2A and 0x31 are deliberately not exposed or enabled: the data and control sections overlap register numbers, and live-control validation is outside this simulator profile.",
+  "notes": "FC03 read-only data profile. The protocol explicitly describes ASP-500K/TL and ASP-630K/KTL high-power data scales. Only entries whose model-specific scaling is stated for ASP-500/630KTL are included. FC06 controls at 0x29, 0x2A and 0x31 are deliberately not exposed or enabled: the data and control sections overlap register numbers, and live-control validation is outside this simulator profile.",
   "registers": [
     {
       "key": "operation_status",
@@ -376,24 +376,6 @@
       "writable": false,
       "enabled": true,
       "sortOrder": 21
-    },
-    {
-      "key": "daily_energy",
-      "name": "Daily generating capacity",
-      "description": "AOTAI protocol 1.5.8.1 register 22; Daily generating capacity.",
-      "address": 22,
-      "dataType": "UINT32",
-      "length": 2,
-      "byteOrder": "BIG_ENDIAN",
-      "wordOrder": "BIG_ENDIAN",
-      "scaleFactor": 0.01,
-      "offset": 0,
-      "unit": "kWh",
-      "group": "Energy",
-      "registerType": "HOLDING_REGISTER",
-      "writable": false,
-      "enabled": true,
-      "sortOrder": 22
     },
     {
       "key": "total_energy",
