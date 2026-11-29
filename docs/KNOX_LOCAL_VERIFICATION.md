@@ -52,7 +52,7 @@ The runner executes these steps sequentially and stops on the first failure:
 4. Zero-export controller tests, including failsafe behavior
 5. Full backend ESLint and Node test suite
 6. Vite production frontend build
-7. Localhost-only TCP port 502 acceptance with test Slave ID 3:
+7. Localhost-only TCP port 502 acceptance with test Slave ID 11:
    - FC04 31371/31372 (wire offset 1370) reads 88,000 W
    - FC06 45403 (wire offset 5402) writes 5000 = 50%
    - FC03 readback is 5000 and FC04 output becomes 44,000 W
@@ -116,7 +116,7 @@ The launcher starts:
 
 - Backend API: `http://localhost:3001`
 - Frontend UI: `http://localhost:5173/simulator`
-- Modbus TCP simulator: port `502`, Knox default Slave ID `3` unless saved settings override it
+- Modbus TCP simulator: port `502`, Knox default Slave ID `11` unless saved settings override it
 
 The launcher may create `backend/.env` from `.env.example` if the file is absent. Preserve any existing `.env`, database, and saved operator configuration. MongoDB is not installed or started automatically. Press Ctrl+C to stop the local app.
 
