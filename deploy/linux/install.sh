@@ -30,11 +30,15 @@ export POLLING_CONCURRENCY COMMUNICATION_LOG_RETENTION_DAYS NODE_VERSION
 
 [[ "$SERVICE_NAME" =~ ^[a-z][a-z0-9-]{1,30}$ ]] || { echo "Invalid SERVICE_NAME." >&2; exit 1; }
 for value in "$HTTP_PORT" "$API_PORT" "$SIMULATOR_TCP_PORT"; do
-  [[ "$value" =~ ^[0-9]+$ ]] && (( value >= 1 && value <= 65535 )) || {
-    echo "HTTP_PORT, API_PORT and SIMULATOR_TCP_PORT must be in 1..65535." >&2
+  [[ "$value" =~ ^[1-9][0-9]{0,4}$ ]] && (( value <= 65535 )) || {
+    echo "HTTP_PORT, API_PORT and SIMULATOR_TCP_PORT must be decimal ports in 1..65535." >&2
     exit 1
   }
 done
+[[ "$NODE_VERSION" =~ ^v22\.[0-9]+\.[0-9]+$ ]] || {
+  echo "NODE_VERSION must be a pinned Node.js 22.x.y release." >&2
+  exit 1
+}
 [[ "$HTTP_PORT" != "$API_PORT" && "$HTTP_PORT" != "$SIMULATOR_TCP_PORT" && "$API_PORT" != "$SIMULATOR_TCP_PORT" ]] || {
   echo "HTTP_PORT, API_PORT and SIMULATOR_TCP_PORT must be different." >&2
   exit 1
@@ -45,12 +49,21 @@ done
 [[ "$COMMUNICATION_LOG_RETENTION_DAYS" =~ ^[0-9]+$ ]] && (( COMMUNICATION_LOG_RETENTION_DAYS >= 1 && COMMUNICATION_LOG_RETENTION_DAYS <= 3650 )) || {
   echo "COMMUNICATION_LOG_RETENTION_DAYS must be in 1..3650." >&2; exit 1;
 }
-for path in "$APP_DIR" "$STATE_DIR" "$RUNTIME_DIR" "$ENV_FILE" "$NGINX_CONF"; do
-  [[ "$path" == /* && "$path" != *" "* && "$path" != *$'\n'* ]] || {
-    echo "Installation paths must be absolute and contain no spaces or newlines: $path" >&2
-    exit 1
-  }
-done
+python3 - "$APP_DIR" "$STATE_DIR" "$RUNTIME_DIR" "$ENV_FILE" "$NGINX_CONF" <<'PY'
+from pathlib import Path
+import sys
+
+paths = [Path(value) for value in sys.argv[1:]]
+for path in paths:
+    if not path.is_absolute() or ".." in path.parts or any(char in str(path) for char in (" ", "\\n", "\\r", ";", "'", '"')):
+        sys.exit(f"Unsafe installation path: {path}")
+if len({str(path) for path in paths}) != len(paths):
+    sys.exit("APP_DIR, STATE_DIR, RUNTIME_DIR, ENV_FILE and NGINX_CONF must be distinct.")
+for index, left in enumerate(paths):
+    for right in paths[index + 1:]:
+        if left in right.parents or right in left.parents:
+            sys.exit(f"Installation paths must not contain one another: {left} / {right}")
+PY
 
 python3 - "$SIMULATOR_BIND_ADDRESS" "$SIMULATOR_LAN_CIDR" <<'PY'
 import ipaddress
@@ -68,7 +81,7 @@ if not (bind.is_loopback or bind.is_private):
     sys.exit("SIMULATOR_BIND_ADDRESS must be loopback or a private IPv4 address.")
 if not (network.is_loopback or network.is_private):
     sys.exit("SIMULATOR_LAN_CIDR must be loopback or a private IPv4 network.")
-if not bind.is_loopback and bind not in network:
+if bind not in network:
     sys.exit("SIMULATOR_BIND_ADDRESS must belong to SIMULATOR_LAN_CIDR.")
 PY
 
