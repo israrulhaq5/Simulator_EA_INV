@@ -33,7 +33,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 15 | GoodWe XS G3 |
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
-| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
+| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
 
 All devices share the configured simulator TCP port and have distinct Unit IDs. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
