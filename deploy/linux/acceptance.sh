@@ -31,7 +31,7 @@ assert payload["profileCount"] >= 18, payload.get("profileCount")
 curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | SIMULATOR_TCP_PORT="$SIMULATOR_TCP_PORT" python3 -c '
 import json, os, sys
 devices = json.load(sys.stdin)["data"]["devices"]
-assert len(devices) == 18, len(devices)
+assert len(devices) == 20, len(devices)
 expected_port = int(os.environ["SIMULATOR_TCP_PORT"])
 unit_ids = []
 for key, device in devices.items():
@@ -62,4 +62,4 @@ sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
   "$NODE_BIN" scripts/verify-simulator-farm.js
 )
 
-echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 18 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
+echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 20 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
