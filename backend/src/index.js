@@ -72,15 +72,20 @@ async function bootstrap() {
   if (config.simulator.autoStart) {
     try {
       // Persisted simulator settings (port, unit ID, options) win over defaults.
-      await applyPersistedSettings(new SimulatorSettingsRepository(), new DeviceRepository());
+      const settingsResults = await applyPersistedSettings(new SimulatorSettingsRepository(), new DeviceRepository());
+      for (const result of settingsResults) {
+        if (result.migratedPort || result.migratedUnitId) {
+          logger.info('Migrated legacy simulator settings', result);
+        }
+        if (result.error) {
+          logger.warn('Simulator settings need operator attention', result);
+        }
+      }
       const status = await startAll();
-      logger.info('Device simulators started', {
-        em500: status.devices.em500.state,
-        huawei: status.devices.huawei.state,
-        solis: status.devices.solis.state,
-        sungrow: status.devices.sungrow.state,
-        knox: status.devices.knox.state,
-      });
+      logger.info(
+        'Device simulators started',
+        Object.fromEntries(Object.entries(status.devices).map(([key, device]) => [key, `${device.state} unit ${device.unitId} port ${device.port}`])),
+      );
     } catch (error) {
       logger.error('Unable to start the device simulators', {
         error: error.stack || error.message,

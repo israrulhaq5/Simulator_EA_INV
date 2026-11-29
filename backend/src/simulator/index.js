@@ -127,6 +127,18 @@ const extendedSimulatorDevices = Object.fromEntries(
   }),
 );
 
+const LEGACY_KNOX_UNIT_ID = 3;
+const KNOX_UNIT_ID = 11;
+const WILDCARD_HOSTS = Object.freeze(['0.0.0.0', '::']);
+
+function endpointsOverlap(left, right) {
+  return left.port === right.port && (
+    left.host === right.host
+    || WILDCARD_HOSTS.includes(left.host)
+    || WILDCARD_HOSTS.includes(right.host)
+  );
+}
+
 const simulatorDevices = Object.freeze({
   ...baseSimulatorDevices,
   ...extendedSimulatorDevices,
@@ -310,6 +322,7 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
   for (const key of Object.keys(simulatorDevices)) {
     let applied = false;
     let migratedPort = false;
+    let migratedUnitId = false;
     let linkedDeviceSynced = false;
     let errorMessage = null;
 
@@ -326,10 +339,25 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
           migratedPort = true;
         }
 
+        // Knox previously defaulted to Unit ID 3, which now collides with Solis
+        // on the shared listener. Move only that legacy default, and only when
+        // the collision is real and Unit ID 11 is free on the same endpoint.
+        if (key === 'knox' && settings.unitId === LEGACY_KNOX_UNIT_ID) {
+          const candidate = { ...simulatorDevices.knox.getStatus(), ...settings };
+          const holderOf = (unitId) => Object.entries(simulatorDevices).find(
+            ([otherKey, other]) => otherKey !== 'knox' && endpointsOverlap(other.getStatus(), candidate)
+              && other.getStatus().unitId === unitId,
+          );
+          if (holderOf(LEGACY_KNOX_UNIT_ID) && !holderOf(KNOX_UNIT_ID)) {
+            settings.unitId = KNOX_UNIT_ID;
+            migratedUnitId = true;
+          }
+        }
+
         simulatorDevices[key].configure(settings);
         applied = true;
 
-        if (migratedPort) {
+        if (migratedPort || migratedUnitId) {
           await settingsRepository.save(key, settings);
         }
       }
@@ -374,11 +402,41 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
       key,
       applied,
       ...(migratedPort ? { migratedPort: true } : {}),
+      ...(migratedUnitId ? { migratedUnitId: true } : {}),
       ...(linkedDeviceSynced ? { linkedDeviceSynced: true } : {}),
       ...(errorMessage ? { error: errorMessage } : {}),
     });
   }
+
+  // Custom operator settings are never rewritten, but conflicting ones are
+  // reported so startup and the UI can surface them instead of hiding them.
+  for (const conflict of findUnitConflicts()) {
+    for (const key of conflict.keys) {
+      const result = results.find((entry) => entry.key === key);
+      const message = `Duplicate Unit ID ${conflict.unitId} on ${conflict.endpoint} (${conflict.keys.join(', ')}).`;
+      result.conflict = message;
+      result.error = result.error ? `${result.error}; ${message}` : message;
+    }
+  }
   return results;
+}
+
+/** Report every Unit ID claimed by more than one device on one TCP endpoint. */
+function findUnitConflicts() {
+  const entries = Object.entries(simulatorDevices).map(([key, device]) => [key, device.getStatus()]);
+  const conflicts = [];
+  const seen = new Set();
+  for (const [key, status] of entries) {
+    if (seen.has(key)) continue;
+    const keys = entries
+      .filter(([, other]) => other.unitId === status.unitId && endpointsOverlap(other, status))
+      .map(([otherKey]) => otherKey);
+    if (keys.length > 1) {
+      keys.forEach((otherKey) => seen.add(otherKey));
+      conflicts.push({ unitId: status.unitId, endpoint: `${status.host}:${status.port}`, keys });
+    }
+  }
+  return conflicts;
 }
 
 function getStatus() {
@@ -402,6 +460,7 @@ function getValues(key) {
 module.exports = {
   applyPersistedSettings,
   buildSharedVector,
+  findUnitConflicts,
   getDevice,
   getStatus,
   getValues,

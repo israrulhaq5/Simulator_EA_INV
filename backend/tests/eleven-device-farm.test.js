@@ -1,0 +1,279 @@
+'use strict';
+
+/**
+ * Regression coverage for the integrated 11-device simulator farm:
+ * Unit ID allocation, legacy Knox migration, shared-listener routing of every
+ * device over real Modbus TCP, meter coupling and inverter-before-meter start.
+ */
+
+const assert = require('node:assert/strict');
+const net = require('node:net');
+const test = require('node:test');
+const ModbusRTU = require('modbus-serial');
+const {
+  applyPersistedSettings,
+  findUnitConflicts,
+  simulatorDevices,
+  startAll,
+  stopAll,
+  stopDevice,
+} = require('../src/simulator');
+const { SIMULATOR_DEVICE_KEYS } = require('../src/validators/simulator.validator');
+const { BUILTIN_PROFILES } = require('../src/seed/builtin-profiles');
+const { decodeRegister } = require('../src/modbus/register-decoder');
+
+const EXPECTED_UNIT_IDS = Object.freeze({
+  em500: 1,
+  huawei: 2,
+  solis: 3,
+  sungrow: 4,
+  sofar: 5,
+  growatt: 6,
+  deye: 7,
+  foxess: 8,
+  goodwe: 9,
+  esinv: 10,
+  knox: 11,
+});
+
+function snapshot() {
+  return Object.fromEntries(
+    Object.entries(simulatorDevices).map(([key, device]) => {
+      const status = device.getStatus();
+      return [key, {
+        host: status.host,
+        port: status.port,
+        unitId: status.unitId,
+        updateIntervalMs: status.updateIntervalMs,
+        options: { ...status.options },
+      }];
+    }),
+  );
+}
+
+function restore(saved) {
+  for (const [key, settings] of Object.entries(saved)) {
+    const device = simulatorDevices[key];
+    device.state = 'STOPPED';
+    device.configure(settings);
+  }
+}
+
+async function unusedTcpPort() {
+  const probe = net.createServer();
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
+  const settingsWrites = {};
+  const linkedWrites = {};
+  return {
+    settingsWrites,
+    linkedWrites,
+    settingsRepository: {
+      get: async (key) => savedSettings[key] || null,
+      save: async (key, settings) => {
+        settingsWrites[key] = { ...settings };
+        savedSettings[key] = settings;
+        return settings;
+      },
+    },
+    deviceRepository: {
+      findOne: async ({ identifier }) => linkedDevices[identifier] || null,
+      updateById: async (id, patch) => {
+        linkedWrites[id] = patch;
+        return { _id: id, identifier: `${id}-simulator`, ...patch };
+      },
+    },
+  };
+}
+
+test('all 11 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(simulatorDevices).map(([key, device]) => [key, device.configuration.unitId])),
+    EXPECTED_UNIT_IDS,
+  );
+  for (const device of Object.values(simulatorDevices)) {
+    assert.equal(device.configuration.port, 502, `${device.key} default port`);
+  }
+  assert.deepEqual(findUnitConflicts(), []);
+  assert.equal(BUILTIN_PROFILES.length, 11);
+});
+
+test('API validator and settings model accept every runtime simulator device', () => {
+  assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(), Object.keys(simulatorDevices).sort());
+  const SimulatorDeviceSettings = require('../src/models/simulator-device-settings.model');
+  const keyEnum = SimulatorDeviceSettings.schema.path('key').enumValues;
+  assert.deepEqual([...keyEnum].sort(), Object.keys(simulatorDevices).sort());
+});
+
+test('legacy Knox Unit ID 3 migrates to 11 when it collides with Solis, and EMS record follows', async () => {
+  const saved = snapshot();
+  const knox = saved.knox;
+  const repos = memoryRepositories(
+    { knox: { ...knox, unitId: 3 } },
+    {
+      'knox-simulator': {
+        _id: 'knox',
+        identifier: 'knox-simulator',
+        unitId: 3,
+        connection: { protocol: 'TCP', host: '127.0.0.1', port: 502 },
+      },
+    },
+  );
+  try {
+    const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
+    const knoxResult = results.find((result) => result.key === 'knox');
+    assert.equal(knoxResult.migratedUnitId, true);
+    assert.equal(knoxResult.conflict, undefined);
+    assert.equal(simulatorDevices.knox.getStatus().unitId, 11);
+    assert.equal(repos.settingsWrites.knox.unitId, 11, 'migrated Unit ID persisted');
+    assert.equal(repos.linkedWrites.knox.unitId, 11, 'linked EMS polling device synchronized');
+    assert.deepEqual(findUnitConflicts(), []);
+  } finally {
+    restore(saved);
+  }
+});
+
+test('Knox Unit ID 3 is preserved when Solis was deliberately moved off Unit ID 3', async () => {
+  const saved = snapshot();
+  const repos = memoryRepositories({
+    solis: { ...saved.solis, unitId: 30 },
+    knox: { ...saved.knox, unitId: 3 },
+  });
+  try {
+    const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
+    assert.equal(results.find((result) => result.key === 'knox').migratedUnitId, undefined);
+    assert.equal(simulatorDevices.knox.getStatus().unitId, 3);
+    assert.equal(simulatorDevices.solis.getStatus().unitId, 30);
+    assert.equal(repos.settingsWrites.knox, undefined, 'custom setting is not rewritten');
+    assert.deepEqual(findUnitConflicts(), []);
+  } finally {
+    restore(saved);
+  }
+});
+
+test('Knox on a different TCP port keeps legacy Unit ID 3 (no collision there)', async () => {
+  const saved = snapshot();
+  const repos = memoryRepositories({ knox: { ...saved.knox, port: 1502, unitId: 3 } });
+  try {
+    await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
+    assert.equal(simulatorDevices.knox.getStatus().unitId, 3);
+    assert.equal(simulatorDevices.knox.getStatus().port, 1502);
+  } finally {
+    restore(saved);
+  }
+});
+
+test('conflicting custom Unit IDs are reported, never silently overwritten', async () => {
+  const saved = snapshot();
+  const repos = memoryRepositories({ knox: { ...saved.knox, unitId: 4 } });
+  try {
+    const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
+    assert.equal(simulatorDevices.knox.getStatus().unitId, 4, 'custom value kept as configured');
+    assert.equal(repos.settingsWrites.knox, undefined);
+    for (const key of ['sungrow', 'knox']) {
+      assert.match(results.find((result) => result.key === key).conflict, /Duplicate Unit ID 4/);
+    }
+    assert.deepEqual(findUnitConflicts().map((conflict) => conflict.keys.sort()), [['knox', 'sungrow']]);
+    await assert.rejects(startAll(), /Duplicate unit ID 4/);
+  } finally {
+    await stopAll();
+    restore(saved);
+  }
+});
+
+test('every device answers on its own Unit ID through one shared Modbus TCP listener', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const client = new ModbusRTU();
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
+    }
+    await startAll();
+    await client.connectTCP('127.0.0.1', { port });
+    client.setTimeout(3000);
+
+    for (const [key, unitId] of Object.entries(EXPECTED_UNIT_IDS)) {
+      const device = simulatorDevices[key];
+      assert.equal(device.getStatus().state, 'RUNNING', `${key} running`);
+      const register = device.profile.registers.find(
+        (candidate) => device.servesRegister(candidate)
+          && candidate.registerType === 'HOLDING_REGISTER'
+          && candidate.dataType !== 'STRING'
+          && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
+      );
+      assert.ok(register, `${key} has a served numeric holding register`);
+      client.setID(unitId);
+      const response = await client.readHoldingRegisters(register.address, register.length);
+      const expectedWords = device.createVector().getMultipleHoldingRegisters(register.address, register.length, unitId);
+      assert.deepEqual(response.data, expectedWords, `${key} FC03 on unit ${unitId} returns its own words`);
+      const decoded = decodeRegister(register, response.data);
+      assert.ok(decoded.value !== undefined, `${key} words decode with its profile`);
+    }
+
+    // An unallocated unit must not reach another device's registers.
+    client.setID(200);
+    await assert.rejects(client.readHoldingRegisters(0, 1), (error) => error.modbusCode === 0x0b);
+
+    // A stopped device stops answering while the rest of the farm keeps serving.
+    await stopDevice('knox');
+    client.setID(11);
+    await assert.rejects(client.readInputRegisters(1370, 2), (error) => error.modbusCode === 0x0b);
+    client.setID(3);
+    const solis = await client.readInputRegisters(3033, 1);
+    assert.equal(solis.data.length, 1, 'Solis still served after Knox stopped');
+  } finally {
+    await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
+    await stopAll();
+    restore(saved);
+  }
+});
+
+test('meter coupling sums Knox and all six generic inverters; meter is started last', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const startOrder = [];
+  const originals = new Map();
+  for (const device of Object.values(simulatorDevices)) {
+    originals.set(device, device.attachSharedServer);
+    device.attachSharedServer = function attach(server) {
+      startOrder.push(this.key);
+      return originals.get(this).call(this, server);
+    };
+  }
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
+    }
+    simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
+    await startAll();
+    assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
+    assert.equal(startOrder.length, 11);
+
+    const meter = simulatorDevices.em500;
+    const all = meter.defaultCoupledInverterKw();
+    assert.ok(all > 0);
+
+    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv']) {
+      const device = simulatorDevices[key];
+      device.state = 'STOPPED';
+      const without = meter.defaultCoupledInverterKw();
+      device.state = 'RUNNING';
+      assert.ok(all - without > 1, `${key} output contributes to the meter's grid balance`);
+    }
+  } finally {
+    for (const [device, original] of originals) device.attachSharedServer = original;
+    await stopAll();
+    restore(saved);
+  }
+});
