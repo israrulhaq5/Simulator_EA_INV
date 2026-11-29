@@ -10,7 +10,7 @@ The installer downloads the matching official Node.js 22.23.5 binary and verifie
 
 ## Supported deployment boundary
 
-The managed installer requires Linux, systemd, apt-get, Nginx-compatible Debian packages and at least 1.8 GB free disk. It is designed for Debian/Ubuntu and compatible distributions. Other operating systems can run the application manually anywhere Node.js 22.13+ with built-in SQLite is available, but this installer does not configure Windows, macOS, Alpine, Fedora, Kubernetes or cloud-specific services.
+The managed installer requires Linux, systemd, apt-get, Nginx-compatible Debian packages and at least 1.8 GB free disk. It is designed for Debian/Ubuntu and compatible distributions. Other operating systems can run the application manually anywhere Node.js 22.13+ with built-in SQLite is available; see [the cross-platform manual run guide](../manual/README.md). This installer does not configure Windows, macOS, Alpine, Fedora, Kubernetes or cloud-specific services.
 
 ## Fresh install
 
