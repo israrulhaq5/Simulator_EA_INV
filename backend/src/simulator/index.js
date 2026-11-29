@@ -128,7 +128,12 @@ const meterSimulatorDevices = Object.fromEntries(
       key, deviceType: profile.name, profile,
       defaultConfiguration: {
         host: '0.0.0.0', port: MODBUS_TCP_PORT, unitId: Number(simulator.unitId),
-        updateIntervalMs: 1000, options: { loadKw: 100, zeroFillGaps: false },
+        updateIntervalMs: 1000,
+        options: {
+          loadKw: 100,
+          zeroFillGaps: false,
+          ...(simulator.deviceKey === 'iskra-mc3x0x' ? { ratedCurrentA: 1000, ratedVoltageV: 230, ratedFrequencyHz: 50 } : {}),
+        },
       },
     })];
   }),

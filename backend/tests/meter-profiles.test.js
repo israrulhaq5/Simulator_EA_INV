@@ -32,6 +32,7 @@ test('new meter simulators produce values and correct meter roles',()=>{
  const cn=new Map(simulatorDevices.cn310.getValues().map(x=>[x.registerKey,x.value]));assert.ok(cn.get('phase_a_voltage')>220&&cn.get('phase_a_voltage')<245);
  const wm=new Map(simulatorDevices.wm15.getValues().map(x=>[x.registerKey,x.value]));assert.ok(wm.get('voltage_l1_n')>220&&wm.get('voltage_l1_n')<245);
  const dj=new Map(simulatorDevices.djsf1352rn.getValues().map(x=>[x.registerKey,x.value]));assert.equal(dj.get('dc_voltage_value'),750);assert.equal(dj.get('power_value'),63750);assert.equal(dj.get('power_decimal_point'),4);
+ assert.equal(simulatorDevices['iskra-mc3x0x'].configuration.options.ratedCurrentA,1000);
  const iskra=new Map(simulatorDevices['iskra-mc3x0x'].getValues().map(x=>[x.registerKey,x.value]));assert.ok(iskra.get('voltage_u1')>95&&iskra.get('voltage_u1')<105);assert.equal(iskra.get('power_factor_total'),95);assert.equal(iskra.get('internal_temperature'),36.5);
 });
 test('simulator key validator and runtime registry contain the same 17 devices',()=>{

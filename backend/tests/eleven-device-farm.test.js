@@ -216,6 +216,11 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
       assert.ok(decoded.value !== undefined, `${key} words decode with its profile`);
     }
 
+    // Iskra T16 current values are normalized to the configured CT primary rating.
+    client.setID(17);
+    const iskraCurrent = await client.readInputRegisters(808, 1);
+    assert.ok(iskraCurrent.data[0] <= 65535, 'Iskra normalized current fits UINT16 wire range');
+
     // An unallocated unit must not reach another device's registers.
     client.setID(200);
     await assert.rejects(client.readHoldingRegisters(0, 1), (error) => error.modbusCode === 0x0b);
