@@ -14,7 +14,7 @@ Default access is loopback only; for a trusted LAN explicitly set the CIDR above
 
 The persistent database is /var/lib/zero-export-pi/zero-export.sqlite. Configuration is /etc/zero-export-pi.env. Default polling concurrency is 2 and communication log retention 7 days. Temporary build swap is cleaned up; no permanent swap is configured. Existing MongoDB data is not imported. Node runtime is pinned for reproducibility; review security updates separately.
 
-## Device allocation\n\n| Unit ID | Profile |\n|---:|---|\n| 1 | EM500 |\n| 2 | Huawei SUN2000 |\n| 3 | Solis |\n| 4 | Sungrow |\n| 5 | SOFAR 110KTL |\n| 6 | Growatt MAX |\n| 7 | Deye / NITROX |\n| 8 | FoxESS |\n| 9 | GoodWe Hybrid |\n| 10 | ESINV-33000ID |\n| 11 | Knox / AISWEI |\n| 12 | CN310 |\n| 13 | Carlo Gavazzi WM15 |\n| 14 | DJSF1352-RN |\n| 15 | GoodWe XS G3 |\n| 16 | Growatt RTU II V1.05 |\n| 17 | Iskra MC3x0x |\n| 18 | SMA CORE1 STP 50-40 |\n\nAll devices share one listener. Unit IDs must remain unique. The acceptance command reads one documented register block from every profile and fails on missing devices, wrong Unit IDs, wrong port, stopped state or Modbus exceptions.\n\n## Device allocation
+## Device allocation
 
 | Unit ID | Profile |
 |---:|---|
@@ -50,6 +50,7 @@ free -h
 ```
 
 Use SQLite's online backup rather than copying its live WAL database file:
+
 ```bash
 umask 077
 sqlite3 /var/lib/zero-export-pi/zero-export.sqlite ".backup '/root/zero-export-pi-backup.sqlite'"
