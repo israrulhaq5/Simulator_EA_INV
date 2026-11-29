@@ -73,9 +73,15 @@ test('all twelve extended profiles enforce documented FC03/FC04 and only support
       const holding = profile.registers.find(
         (register) => register.enabled !== false && register.registerType === 'HOLDING_REGISTER',
       );
-      assert.ok(holding, profile.identifier + ' must expose an FC03 register');
-      const holdingRead = await client.readHoldingRegisters(holding.address, holding.length);
-      assert.equal(holdingRead.data.length, holding.length, profile.identifier + ' FC03 read');
+      if (simulator.readFunctionCodes.includes(3)) {
+        assert.ok(holding, profile.identifier + ' must expose an FC03 register');
+        const holdingRead = await client.readHoldingRegisters(holding.address, holding.length);
+        assert.equal(holdingRead.data.length, holding.length, profile.identifier + ' FC03 read');
+      } else {
+        assert.equal(Boolean(holding), false, profile.identifier + ' must not invent FC03 holding registers');
+        await assert.rejects(client.readHoldingRegisters(profile.registers[0].address, 1), /exception|modbus/i,
+          profile.identifier + ' must reject unsupported FC03');
+      }
 
       const stringRegister = profile.registers.find(
         (register) => register.enabled !== false && register.registerType === 'HOLDING_REGISTER' && register.dataType === 'STRING',
