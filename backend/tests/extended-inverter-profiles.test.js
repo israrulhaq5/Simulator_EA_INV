@@ -316,7 +316,7 @@ test('SMA CORE1 STP 50-40 uses the exact SMA map and enforces the absolute activ
   }
 });
 
-test('built-in seeding creates all 18 profiles and upgrades older built-in versions', async () => {
+test('built-in seeding creates all 20 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,
