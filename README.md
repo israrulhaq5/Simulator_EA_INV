@@ -10,6 +10,8 @@ This branch retains the Node.js 22.13+ / SQLite runtime qualified for Orange Pi 
 
 Use [the Orange Pi deployment guide](deploy/pi/README.md) for the package build and deployment procedure. Installation and physical commissioning are intentionally separate; keep gateway and zero-export outputs disabled until the site-specific commissioning and safety checks are complete.
 
+> Architecture note: the inherited backend feature descriptions below document the upstream MongoDB edition. For this Orange Pi package, follow the SQLite-specific setup and acceptance instructions in `deploy/pi/README.md`; do not provision MongoDB.
+
 # Zero Export — Energy Monitoring System
 
 A production-oriented Energy Monitoring System (EMS) backend for collecting
