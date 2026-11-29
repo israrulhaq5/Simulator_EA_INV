@@ -187,8 +187,8 @@ const SICES_MC200_PROFILE = {
       sortOrder: 13
     },
     {
-      key: "mains_export_active_energy",
-      name: "Mains exported active energy total",
+      key: "mains_energy_active_counter_86",
+      name: "Mains active energy counter 86 (source EN/IT labels differ)",
       description: "SICES MC200 Modbus Manual, INPUT REGISTERS, register 00086; two-register value.",
       address: 86,
       dataType: "UINT32",
@@ -205,8 +205,8 @@ const SICES_MC200_PROFILE = {
       sortOrder: 86
     },
     {
-      key: "mains_export_reactive_energy",
-      name: "Mains exported reactive energy total",
+      key: "mains_energy_reactive_counter_88",
+      name: "Mains reactive energy counter 88",
       description: "SICES MC200 Modbus Manual, INPUT REGISTERS, register 00088; two-register value.",
       address: 88,
       dataType: "UINT32",
@@ -223,8 +223,8 @@ const SICES_MC200_PROFILE = {
       sortOrder: 88
     },
     {
-      key: "mains_import_active_energy",
-      name: "Mains imported active energy total",
+      key: "mains_energy_active_counter_90",
+      name: "Mains active energy counter 90",
       description: "SICES MC200 Modbus Manual, INPUT REGISTERS, register 00090; two-register value.",
       address: 90,
       dataType: "UINT32",
@@ -241,8 +241,8 @@ const SICES_MC200_PROFILE = {
       sortOrder: 90
     },
     {
-      key: "mains_import_reactive_energy",
-      name: "Mains imported reactive energy total",
+      key: "mains_energy_reactive_counter_92",
+      name: "Mains reactive energy counter 92",
       description: "SICES MC200 Modbus Manual, INPUT REGISTERS, register 00092; two-register value.",
       address: 92,
       dataType: "UINT32",
@@ -1177,7 +1177,7 @@ const SICES_MC200_PROFILE = {
     profileVersion: 1,
     source: "Modbus Manual MC200.pdf, revision 00.06 (09/2022), valid from controller software 01.21; input-register sections, pages 3–5.",
     registerCount: 65,
-    notes: "Only documented INPUT REGISTERS are included. UL_08/SL_08 use two 16-bit words and scale 1/256; US_08/SS_08 use one word and scale 1/256; UL_00 uses two words with scale 1. All registers are read-only in this simulator profile. The manual defines UL_08/SL_08 as two-word values and US_08/SS_08 as one-word values; big-endian word order is provisional and requires physical confirmation. No holding-register password, breaker, emergency-stop, governor, voltage-regulator, or configuration writes are exposed.",
+    notes: "Only documented INPUT REGISTERS are included. UL_08/SL_08 use two 16-bit words and scale 1/256; US_08/SS_08 use one word and scale 1/256; UL_00 uses two words with scale 1. Registers 86/88 have a source-language export/import label conflict, so the simulator keeps neutral counter names. All registers are read-only in this simulator profile. The manual defines UL_08/SL_08 as two-word values and US_08/SS_08 as one-word values; big-endian word order is provisional and requires physical confirmation. No holding-register password, breaker, emergency-stop, governor, voltage-regulator, or configuration writes are exposed.",
     simulator: {
       genericController: true,
       deviceKey: "sices-mc200",
@@ -1198,10 +1198,10 @@ const SICES_MC200_PROFILE = {
         mains_voltage_l3_n: "phaseVoltageC",
         mains_voltage_n_ground: "zeroSequenceVoltage",
         mains_phase_sequence: "phaseSequence",
-        mains_export_active_energy: "energyTotalPositiveKwh",
-        mains_export_reactive_energy: "energyTotalPositiveKvarh",
-        mains_import_active_energy: "energyTotalNegativeKwh",
-        mains_import_reactive_energy: "energyTotalNegativeKvarh",
+        mains_energy_active_counter_86: "energyTotalPositiveKwh",
+        mains_energy_reactive_counter_88: "energyTotalPositiveKvarh",
+        mains_energy_active_counter_90: "energyTotalNegativeKwh",
+        mains_energy_reactive_counter_92: "energyTotalNegativeKvarh",
         mains_status: "mainsStatus",
         mains_status_new_style: "mainsStatusNewStyle",
         mains_time_to_next_status: "mainsTimeToNextStatus",
