@@ -1,116 +1,133 @@
-# Knox simulator — Windows local acceptance (no CI)
+# Knox simulator — local verification (macOS and Windows, no CI)
 
-This is a **local test**, not a deployment. No database or running Zero-Export
-application is needed for these isolated automated tests. The verification
-runner installs the locked npm dependencies in `backend` and `frontend`.
+This is a **local automated acceptance test**, not a deployment. It does not require a running MongoDB instance and does not contact a physical inverter. The TCP port test binds only to `127.0.0.1`.
 
 ## Prerequisites
 
-- Windows 10/11 with Git and Node.js 22.10+ (22 LTS recommended), npm 10+.
-- Run commands from a PowerShell terminal in the repository root.
-- No other Modbus simulator/server may already be listening on
-  **127.0.0.1:502** when the port 502 test runs.
-- The test server binds **localhost only**, not an external IP; it does not
-  contact any physical Knox inverter.
+- Repository: `israrulhaq5/Simulator_EA_INV`
+- Node.js 22.10+ (Node 22 LTS recommended) and npm 10+
+- Git
+- macOS (Apple Silicon or Intel) or Windows 10/11
+- No other local Modbus server listening on `127.0.0.1:502` during the port-502 test
 
 ## 1. Update an existing checkout
 
-```powershell
-git status
+Run from the repository root:
+
+```sh
+git status --short
 git fetch origin
 git switch feat/knox-asw110-simulator-502-20261122
 git pull --ff-only
-npm.cmd run verify:knox
+npm run verify:knox
 ```
 
-If the branch does not exist locally yet, use
-`git switch --track origin/feat/knox-asw110-simulator-502-20261122`
-instead of the first `git switch`. Preserve/commit any local changes before
-switching branches.
+If the branch does not exist locally yet:
 
-## 2. Or clone a fresh checkout
-
-```powershell
-git clone --branch feat/knox-asw110-simulator-502-20261122 https://github.com/israrulhaq5/Zero-Export.git
-cd Zero-Export
-npm.cmd run verify:knox
+```sh
+git switch --track origin/feat/knox-asw110-simulator-502-20261122
+npm run verify:knox
 ```
 
-## What the one-command verification does
+Commit or safely preserve any local changes before switching branches. Do not discard uncommitted work.
 
-1. npm ci on the backend lockfile
-2. npm ci on the frontend lockfile
-3. Knox unit tests plus dynamic-port real Modbus TCP FC03/04/06 checks
-4. Zero-Export controller unit tests including failsafe
-5. Full backend lint and Node test suite
-6. Vite production build
-7. **Actual localhost port 502** test, with a local test Slave ID 3:
-   - FC04 31371/31372 (wire 1370) reads 88,000 W
-   - FC06 45403 (wire 5402) writes 5000 = 50%
-   - FC03 readback is 5000 and FC04 becomes 44,000 W
+## 2. Fresh checkout
+
+```sh
+git clone https://github.com/israrulhaq5/Simulator_EA_INV.git
+cd Simulator_EA_INV
+git switch --track origin/feat/knox-asw110-simulator-502-20261122
+npm run verify:knox
+```
+
+On Windows PowerShell, use `npm.cmd` in place of `npm`.
+
+## What the one-command verification runs
+
+The runner executes these steps sequentially and stops on the first failure:
+
+1. `npm ci` for the backend lockfile
+2. `npm ci` for the frontend lockfile
+3. Knox unit tests and dynamic-port Modbus TCP FC03/FC04/FC06 checks
+4. Zero-export controller tests, including failsafe behavior
+5. Full backend ESLint and Node test suite
+6. Vite production frontend build
+7. Localhost-only TCP port 502 acceptance with test Slave ID 3:
+   - FC04 31371/31372 (wire offset 1370) reads 88,000 W
+   - FC06 45403 (wire offset 5402) writes 5000 = 50%
+   - FC03 readback is 5000 and FC04 output becomes 44,000 W
    - Remote OFF/ON changes output
-   - Stop and restart on a second local port and unit ID 17
-   - FC06 25% becomes 22,000 W
+   - Restart on a dynamically selected local port with Slave ID 17
+   - FC06 25% command produces 22,000 W
 
-Every step is sequential: if a step fails, the runner exits nonzero and
-does not falsely report success.
+The report is written to `knox-verification.log` in the repository root.
 
-## Rerun after a fix
+## macOS note: privileged port 502
 
-If `npm ci` has already installed both sets of dependencies, update the
-feature branch and use the fast path (no repeated dependency download):
+On macOS, binding a port below 1024 may require administrator privileges. **Do not run the entire npm verification runner with sudo.** First run the full test suite and frontend build without elevated privileges:
 
-```cmd
-git pull --ff-only
-npm.cmd run verify:knox -- --skip-install
+```sh
+npm run verify:knox -- --skip-port502
 ```
 
-The first full run's PASS logs remain useful evidence; this command reruns
-the tests and build after fixes, overwriting `knox-verification.log` with
-the latest acceptance result.
+This result is explicitly **PARTIAL PASS** and does not prove port 502 availability.
 
+If the owner explicitly authorizes an elevated localhost-only port check, and no other service owns port 502, run only the final check with the Node executable already selected by the current shell:
 
-## Run the live simulator — one CMD window
+```sh
+sudo "$(command -v node)" backend/scripts/verify-knox-port502.js
+```
 
-Once local MongoDB is installed and running, open CMD in the project root:
+Do not use sudo for npm install, the backend test suite, or the frontend build. If permission is denied, stop and request authorization rather than changing system port-range settings. If port 502 is occupied, inspect it with:
 
-\`\`\`cmd
-git pull --ff-only
-npm.cmd run dev
-\`\`\`
+```sh
+lsof -nP -iTCP:502 -sTCP:LISTEN
+```
 
-On later launches, just \`npm.cmd run dev\` is needed. This starts both
-the backend API on **http://localhost:3001** and the frontend on
-**http://localhost:5173/simulator**; no second terminal or root \`npm ci\`
-is required. The launcher creates \`backend/.env\` from \`.env.example\` if
-missing and installs backend/frontend dependencies if needed.
+Do not terminate an unknown process or an existing simulator to make the test pass. Identify the owner and obtain approval first.
 
-The default database is \`mongodb://127.0.0.1:27017/zero_export\`. MongoDB
-is an external prerequisite and is **not automatically installed or
-started** by this command. If its connection fails, check that MongoDB is
-running and the connection URI in \`backend/.env\` is correct.
+## Rerun after a code fix
 
-The Knox simulator auto-starts in development mode on Modbus TCP **502**,
-unit ID **3** (unless saved settings override these defaults). If port 502
-is already in use, stop the other Modbus server or adjust the simulator's
-port in the UI. Press **Ctrl+C** in the CMD window to stop both servers.
+If dependencies are already installed:
 
-## Test report
+```sh
+npm run verify:knox -- --skip-install
+```
 
-Terminal output is copied to **`knox-verification.log`** in the repo root.
-Upload that file to ChatGPT for failure diagnosis and final acceptance.
-The last line indicates the result:
+For a rerun that intentionally skips the privileged port check:
+
+```sh
+npm run verify:knox -- --skip-install --skip-port502
+```
+
+A skipped port check is never a full port-502 acceptance.
+
+## Run the local application
+
+A live local UI/API run is separate from the automated acceptance suite. MongoDB must already be installed and running; the default URI is `mongodb://127.0.0.1:27017/zero_export`.
+
+From the repository root:
+
+```sh
+npm run dev
+```
+
+The launcher starts:
+
+- Backend API: `http://localhost:3001`
+- Frontend UI: `http://localhost:5173/simulator`
+- Modbus TCP simulator: port `502`, Knox default Slave ID `3` unless saved settings override it
+
+The launcher may create `backend/.env` from `.env.example` if the file is absent. Preserve any existing `.env`, database, and saved operator configuration. MongoDB is not installed or started automatically. Press Ctrl+C to stop the local app.
+
+## Evidence and release limits
+
+Share `knox-verification.log` and the separate privileged-port test output (if authorized) for review. The last line of the runner indicates:
 
 - `RESULT: ALL AUTOMATED LOCAL KNOX ACCEPTANCE STEPS PASSED.`
-- `RESULT: FAIL.` — inspect the first failed step in the log
-- `RESULT: PARTIAL PASS` — TCP port 502 was explicitly skipped
+- `RESULT: FAIL.`
+- `RESULT: PARTIAL PASS` when port 502 was skipped
 
-If port 502 is occupied by a *known* local server, stop it before running
-the full verification. Do not attempt to bind both the test and the existing
-service simultaneously. To run all checks other than the port-502 bind,
-use `npm.cmd run verify:knox -- --skip-port502`; this is only a partial
-acceptance and does **not** prove port 502 availability.
+These tests validate local simulator software and loopback Modbus TCP behavior only. They do **not** prove compatibility with a physical Knox inverter, MongoDB-backed production deployment, or live browser acceptance on a target device.
 
-This test suite does not claim MongoDB-backed browser deployment or an
-installed physical Knox inverter protocol match. Those are separate
-acceptance activities after the tests pass.
+For Linux deployment, the service needs narrowly scoped permission to bind port 502 (for example, `CAP_NET_BIND_SERVICE`); do not run the Node service as root. Do not deploy or connect physical equipment as part of this local test.
