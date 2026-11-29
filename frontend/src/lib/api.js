@@ -77,6 +77,8 @@ export const api = {
     request(`/simulator/devices/${deviceKey}/start`, { method: 'POST' }),
   stopSimulatorDevice: (deviceKey) =>
     request(`/simulator/devices/${deviceKey}/stop`, { method: 'POST' }),
+  controlSimulatorDevice: (deviceKey, payload) =>
+    request(`/simulator/devices/${deviceKey}/control`, { method: 'POST', body: payload }),
   getSimulatorValues: (deviceKey) =>
     request(`/simulator/values${toQueryString({ device: deviceKey })}`),
 

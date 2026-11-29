@@ -277,3 +277,64 @@ test('meter coupling sums Knox and all six generic inverters; meter is started l
     restore(saved);
   }
 });
+
+test('operator power control uses each profile\'s documented registers and function codes', () => {
+  const saved = snapshot();
+  try {
+    for (const device of Object.values(simulatorDevices)) {
+      device.state = 'RUNNING';
+      device.model = device.createModel();
+      device.model.startedAt = new Date();
+      device.tick();
+    }
+    assert.equal(simulatorDevices.em500.capabilities().powerControl, null, 'meter has no power control');
+    assert.throws(() => simulatorDevices.em500.applyControl({ limitPercent: 50 }));
+
+    // Percent-limited inverters: limit must reach the model through Modbus decoding.
+    for (const key of ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe']) {
+      const device = simulatorDevices[key];
+      const capabilities = device.capabilities();
+      if (capabilities.powerControl.enableRegister) device.applyControl({ powerControlEnabled: true });
+      const result = device.applyControl({ limitPercent: 40 });
+      assert.ok(capabilities.writeFunctionCodes.includes(result.functionCode), `${key} uses a documented FC`);
+      assert.ok(Math.abs(device.controlState().limitPercent - 40) < 0.5, `${key} limit applied`);
+      assert.throws(() => device.applyControl({ limitWatts: 1000 }), /percent/);
+    }
+
+    // FC16-only profiles must never be driven with FC06.
+    for (const key of ['sofar', 'deye', 'goodwe']) {
+      assert.equal(simulatorDevices[key].applyControl({ limitPercent: 60 }).functionCode, 16, `${key} FC16 only`);
+    }
+    assert.equal(simulatorDevices.knox.applyControl({ limitPercent: 60 }).functionCode, 6, 'Knox FC06 only');
+
+    // Absolute-watts profile (ESINV).
+    const esinv = simulatorDevices.esinv;
+    esinv.applyControl({ powerControlEnabled: true, limitWatts: 12000 });
+    assert.equal(esinv.controlState().fixedPowerLimitKw, 12);
+    assert.throws(() => esinv.applyControl({ limitPercent: 50 }), /watts/);
+
+    // Enable gates and remote OFF/ON.
+    const sofar = simulatorDevices.sofar;
+    sofar.applyControl({ powerControlEnabled: false });
+    assert.equal(sofar.controlState().powerControlEnabled, false);
+    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'esinv']) {
+      const device = simulatorDevices[key];
+      device.applyControl({ remoteOn: false });
+      assert.equal(device.controlState().remoteOn, false, `${key} remote OFF`);
+      device.applyControl({ remoteOn: true });
+      assert.equal(device.controlState().remoteOn, true, `${key} remote ON`);
+    }
+    // Profiles without a documented remote on/off register reject the command.
+    for (const key of ['huawei', 'foxess', 'goodwe']) {
+      assert.throws(() => simulatorDevices[key].applyControl({ remoteOn: false }), /remote on\/off/);
+    }
+  } finally {
+    for (const device of Object.values(simulatorDevices)) {
+      device.model = device.createModel();
+      device.controlValues.clear();
+      device.memory.clear();
+      device.values.clear();
+    }
+    restore(saved);
+  }
+});

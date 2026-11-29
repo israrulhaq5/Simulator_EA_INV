@@ -29,12 +29,24 @@ const simulatorDeviceUpdateSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0, 'At least one simulator setting is required.');
 
+const simulatorDeviceControlSchema = z
+  .object({
+    limitPercent: z.number().finite().min(0).max(100).optional(),
+    limitWatts: z.number().finite().min(0).max(100000000).optional(),
+    powerControlEnabled: z.boolean().optional(),
+    remoteOn: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, 'At least one control command is required.')
+  .refine((value) => !(value.limitPercent !== undefined && value.limitWatts !== undefined), 'Send limitPercent or limitWatts, not both.');
+
 const simulatorValuesQuerySchema = z.object({
   device: z.enum(SIMULATOR_DEVICE_KEYS).default('em500'),
 });
 
 module.exports = {
   SIMULATOR_DEVICE_KEYS,
+  simulatorDeviceControlSchema,
   simulatorDeviceKeyParamSchema,
   simulatorDeviceUpdateSchema,
   simulatorValuesQuerySchema,

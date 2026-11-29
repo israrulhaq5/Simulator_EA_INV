@@ -28,6 +28,7 @@ class SimulatorController {
     this.updateDevice = this.updateDevice.bind(this);
     this.startDevice = this.startDevice.bind(this);
     this.stopDevice = this.stopDevice.bind(this);
+    this.controlDevice = this.controlDevice.bind(this);
   }
 
   async get(_req, res) {
@@ -161,6 +162,23 @@ class SimulatorController {
     await startDevice(deviceKey);
     const device = this.runtime.getDevice(deviceKey);
     return sendSuccess(res, { data: device.getStatus() });
+  }
+
+  /** Operator power control through the profile's documented registers. */
+  async controlDevice(req, res) {
+    const deviceKey = req.validated.params.deviceKey;
+    const device = this.runtime.getDevice(deviceKey);
+    let result;
+    try {
+      result = device.applyControl(req.validated.body);
+    } catch (error) {
+      throw new AppError(error.message, {
+        statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        details: [{ field: 'control', message: error.message }],
+      });
+    }
+    return sendSuccess(res, { data: device.getStatus(), meta: result });
   }
 
   async stopDevice(req, res) {

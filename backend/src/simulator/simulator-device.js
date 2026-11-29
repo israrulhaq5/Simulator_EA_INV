@@ -15,6 +15,21 @@ const SIMULATOR_STATES = Object.freeze({
   ERROR: 'ERROR',
 });
 
+// Documented control registers of the hand-written legacy profiles. Only
+// registers the simulator models are listed; nothing is inferred by brand.
+const LEGACY_POWER_CONTROL = Object.freeze({
+  huawei: Object.freeze({ percentKey: 'active_power_derating', mode: 'percent' }),
+  solis: Object.freeze({ percentKey: 'active_power_limit_set', mode: 'percent' }),
+  sungrow: Object.freeze({ percentKey: 'active_power_limit_set', mode: 'percent' }),
+  knox: Object.freeze({
+    percentKey: 'active_power_set',
+    mode: 'percent',
+    enableKey: 'active_power_control_enable',
+    enableValue: 1,
+    remoteOnOffKey: 'remote_switch_command',
+  }),
+});
+
 function modbusError(message, modbusErrorCode = 0x04) {
   const error = new Error(message);
   error.modbusErrorCode = modbusErrorCode;
@@ -1167,12 +1182,132 @@ class SimulatorDevice {
       registerCount: this.profile.registers.length,
       servedRegisterCount: this.values.size,
       readBlocks: this.readBlocks(),
+      capabilities: this.capabilities(),
+      control: this.controlState(),
       deratingPercent: this.model.deratingRaw !== undefined
         ? (['knox', 'solis'].includes(this.key)
           ? Math.round(this.model.deratingRaw / 10) / 10
           : Math.round((this.model.deratingRaw / 10) * 10) / 10)
         : undefined,
     };
+  }
+
+  /** Profile-derived capabilities the UI and API use instead of brand
+   *  assumptions: role, documented function codes and power-control registers. */
+  capabilities() {
+    const profile = this.profile || {};
+    const simulator = profile.metadata?.simulator || {};
+    const isMeter = this.deviceType === 'EM500 meter' || profile.identifier === 'em500';
+    const legacy = LEGACY_POWER_CONTROL[this.key] || null;
+    const control = simulator.genericInverter === true
+      ? {
+          percentKey: simulator.powerControlKey || null,
+          mode: simulator.powerControlMode || 'percent',
+          enableKey: simulator.powerControlEnableKey || null,
+          enableValue: Number(simulator.powerControlEnableValue ?? 1),
+          remoteOnOffKey: simulator.remoteOnOffKey || null,
+          remoteOnOffEncoding: simulator.remoteOnOffEncoding || 'binary',
+          remoteControlBits: simulator.remoteControlBits === true,
+        }
+      : legacy;
+    const describe = (key) => {
+      const register = key ? profile.registers?.find((candidate) => candidate.key === key) : null;
+      return register
+        ? { key: register.key, address: register.address, scaleFactor: register.scaleFactor, unit: register.unit || null, length: register.length }
+        : null;
+    };
+    return {
+      role: isMeter ? 'meter' : 'inverter',
+      profile: {
+        identifier: profile.identifier || null,
+        name: profile.name || this.deviceType,
+        manufacturer: profile.manufacturer || null,
+        model: profile.model || null,
+      },
+      readFunctionCodes: Array.isArray(simulator.readFunctionCodes) ? [...simulator.readFunctionCodes] : [3, 4],
+      writeFunctionCodes: Array.isArray(simulator.writeFunctionCodes) ? [...simulator.writeFunctionCodes] : [6, 16],
+      powerControl: isMeter || !control || !control.percentKey
+        ? null
+        : {
+            mode: control.mode,
+            limitRegister: describe(control.percentKey),
+            enableRegister: describe(control.enableKey),
+            remoteOnOffRegister: describe(control.remoteOnOffKey),
+          },
+    };
+  }
+
+  /** Current control state, normalised across Knox, legacy and generic models. */
+  controlState() {
+    const model = this.model || {};
+    if (model.genericInverter === true) {
+      return {
+        limitPercent: model.deratingPct,
+        fixedPowerLimitKw: model.fixedPowerLimitKw || 0,
+        powerControlEnabled: Boolean(model.powerControlEnabled),
+        remoteOn: Boolean(model.remoteOn),
+      };
+    }
+    if (this.key === 'knox') {
+      return {
+        limitPercent: model.deratingRaw / 100,
+        powerControlEnabled: model.activePowerControlEnabled === 1,
+        remoteOn: model.remotePowerSwitch === 1,
+      };
+    }
+    if (model.deratingRaw === undefined) return null;
+    // Solis publishes 0.01 %, Huawei/Sungrow 0.1 % derating steps.
+    return { limitPercent: this.key === 'solis' ? model.deratingRaw / 100 : model.deratingRaw / 10 };
+  }
+
+  /**
+   * Operator control (UI/API): encodes engineering commands with the
+   * profile's own register definitions and applies them through the same
+   * write path a Modbus master uses, with the profile's documented FC.
+   */
+  applyControl({ limitPercent, limitWatts, powerControlEnabled, remoteOn } = {}) {
+    const capabilities = this.capabilities();
+    const control = capabilities.powerControl;
+    if (!control) throw modbusError(`${this.key} has no documented power-control registers.`, 0x01);
+    const functionCode = capabilities.writeFunctionCodes.includes(6) ? 6 : 16;
+    const legacy = LEGACY_POWER_CONTROL[this.key] || {};
+    const simulator = this.profile.metadata?.simulator || {};
+    const writeEngineering = (descriptor, value) => {
+      const definition = this.profile.registers.find((candidate) => candidate.key === descriptor.key);
+      const { rawValues } = encodeRegister(definition, value);
+      const fc = rawValues.length === 1 ? functionCode : 16;
+      if (!capabilities.writeFunctionCodes.includes(fc)) {
+        throw modbusError(`${this.key} does not document FC${fc} writes for ${definition.key}.`, 0x01);
+      }
+      this.write(REGISTER_TYPES.HOLDING, definition.address, rawValues, this.configuration.unitId, fc);
+    };
+    const applied = [];
+
+    if (powerControlEnabled !== undefined) {
+      if (!control.enableRegister) throw modbusError(`${this.key} has no power-control enable register.`, 0x01);
+      const onValue = simulator.genericInverter === true ? Number(simulator.powerControlEnableValue ?? 1) : (legacy.enableValue ?? 1);
+      writeEngineering(control.enableRegister, powerControlEnabled ? onValue : 0);
+      applied.push('powerControlEnabled');
+    }
+    if (remoteOn !== undefined) {
+      if (!control.remoteOnOffRegister) throw modbusError(`${this.key} has no remote on/off register.`, 0x01);
+      const encoding = simulator.remoteOnOffEncoding;
+      const value = encoding === 'startup-shutdown' ? (remoteOn ? 0xbe : 0xde) : (remoteOn ? 1 : 0);
+      writeEngineering(control.remoteOnOffRegister, value);
+      applied.push('remoteOn');
+    }
+    if (limitWatts !== undefined) {
+      if (control.mode !== 'absolute-watts') throw modbusError(`${this.key} limits power in percent, not watts.`, 0x03);
+      writeEngineering(control.limitRegister, limitWatts);
+      applied.push('limitWatts');
+    }
+    if (limitPercent !== undefined) {
+      if (control.mode === 'absolute-watts') throw modbusError(`${this.key} limits power in watts, not percent.`, 0x03);
+      writeEngineering(control.limitRegister, limitPercent);
+      applied.push('limitPercent');
+    }
+    if (this.state === SIMULATOR_STATES.RUNNING) this.tick();
+    return { applied, functionCode, control: this.controlState() };
   }
 
   getValues() {
