@@ -1,8 +1,16 @@
-# Orange Pi SQLite branch (qualification pending)
+# Orange Pi SQLite — 18-device EMS simulator package
 
-For the installation procedure, see [deploy/pi/README.md](deploy/pi/README.md). A gated installer is available at `deploy/pi/install.sh`.
+This branch retains the Node.js 22.13+ / SQLite runtime qualified for Orange Pi Zero ARMv7. The simulator package now includes 18 manual-derived device profiles served by one shared Modbus TCP listener on port 502, with unique Unit IDs 1–18. SQLite remains the only runtime database; no MongoDB service or physical equipment is required.
 
-This branch stores runtime documents in a local SQLite database using Node.js 22.13+ built-in `node:sqlite`. Mongoose is retained only for offline schema validation and compatible identifiers; no MongoDB server is required. SQLite uses WAL, full synchronization, indexed JSON fields, and serialized transactional writes. Set `SQLITE_PATH` in `backend/.env` and ensure its directory is writable. `npm run db:create-indexes --prefix backend` initializes schema/indexes. Existing MongoDB data is not automatically imported. The original README below describes the upstream MongoDB architecture; follow the SQLite instructions above instead for this branch. Do not connect to physical control equipment before ARMv7 qualification and functional acceptance.
+| Unit ID | Device |
+|---:|---|
+| 1–4 | EM500, Huawei SUN2000, Solis, Sungrow |
+| 5–10 | SOFAR 110KTL, Growatt MAX, Deye/NITROX, FoxESS, GoodWe Hybrid, ESINV-33000ID |
+| 11–18 | Knox/AISWEI, CN310, Carlo Gavazzi WM15, DJSF1352-RN, GoodWe XS G3, Growatt RTU II V1.05, Iskra MC3x0x, SMA CORE1 STP 50-40 |
+
+Use [the Orange Pi deployment guide](deploy/pi/README.md) for the package build and deployment procedure. Installation and physical commissioning are intentionally separate; keep gateway and zero-export outputs disabled until the site-specific commissioning and safety checks are complete.
+
+> Architecture note: the inherited backend feature descriptions below document the upstream MongoDB edition. For this Orange Pi package, follow the SQLite-specific setup and acceptance instructions in `deploy/pi/README.md`; do not provision MongoDB.
 
 # Zero Export — Energy Monitoring System
 

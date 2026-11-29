@@ -18,6 +18,10 @@ const {
   z,
 } = require('./common.validator');
 
+// Manufacturer workbooks can contain more than 500 documented points (SOFAR 110KTL: 1,906).
+// Keep a finite request bound without truncating valid register maps.
+const MAX_REGISTER_DEFINITIONS = 5000;
+
 const identifierSchema = z
   .string()
   .trim()
@@ -129,7 +133,7 @@ const createRegisterProfileBodySchema = z
     description: optionalText,
     manufacturer: z.string().trim().min(1).max(120).nullable().optional(),
     model: z.string().trim().min(1).max(120).nullable().optional(),
-    registers: z.array(registerDefinitionSchema).min(1).max(500).superRefine((registers, context) => {
+    registers: z.array(registerDefinitionSchema).min(1).max(MAX_REGISTER_DEFINITIONS).superRefine((registers, context) => {
       const keys = new Set();
       registers.forEach((register, index) => {
         const key = register.key.toLowerCase();
@@ -182,7 +186,7 @@ const updateRegisterProfileBodySchema = z
     description: optionalText,
     manufacturer: z.string().trim().min(1).max(120).nullable().optional(),
     model: z.string().trim().min(1).max(120).nullable().optional(),
-    registers: z.array(registerDefinitionSchema).min(1).max(500).optional(),
+    registers: z.array(registerDefinitionSchema).min(1).max(MAX_REGISTER_DEFINITIONS).optional(),
     isActive: z.boolean().optional(),
     maxReadQuantity: z.number().int().min(1).max(125).optional(),
     tags: tagsSchema.optional(),

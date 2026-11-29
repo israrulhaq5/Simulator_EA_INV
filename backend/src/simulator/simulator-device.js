@@ -5,12 +5,30 @@ const logger = require('../config/logger');
 const { REGISTER_TYPES } = require('../constants/modbus');
 const { encodeRegister } = require('../modbus/register-encoder');
 const { decodeRegister } = require('../modbus/register-decoder');
+const { initialKnoxModel, computeKnox } = require('./knox-model');
+const { createGenericInverterModel, computeGenericInverter, applyGenericInverterWrite } = require('./generic-inverter');
+const { createGenericMeterModel, computeGenericMeter } = require('./generic-meter');
 
 const SIMULATOR_STATES = Object.freeze({
   STOPPED: 'STOPPED',
   STARTING: 'STARTING',
   RUNNING: 'RUNNING',
   ERROR: 'ERROR',
+});
+
+// Documented control registers of the hand-written legacy profiles. Only
+// registers the simulator models are listed; nothing is inferred by brand.
+const LEGACY_POWER_CONTROL = Object.freeze({
+  huawei: Object.freeze({ percentKey: 'active_power_derating', mode: 'percent' }),
+  solis: Object.freeze({ percentKey: 'active_power_limit_set', mode: 'percent' }),
+  sungrow: Object.freeze({ percentKey: 'active_power_limit_set', mode: 'percent' }),
+  knox: Object.freeze({
+    percentKey: 'active_power_set',
+    mode: 'percent',
+    enableKey: 'active_power_control_enable',
+    enableValue: 1,
+    remoteOnOffKey: 'remote_switch_command',
+  }),
 });
 
 function modbusError(message, modbusErrorCode = 0x04) {
@@ -138,6 +156,7 @@ class SimulatorDevice {
     this.startedAt = null;
 
     for (const register of profile.registers) {
+      if (!this.servesRegister(register)) continue;
       this.definitionsByAddress.set(this.addressKey(register.registerType, register.address), register);
       if (register.writable) {
         this.writableDefinitions.set(this.addressKey(register.registerType, register.address), register);
@@ -149,6 +168,13 @@ class SimulatorDevice {
   }
 
   createModel() {
+    if (this.key === 'knox') return initialKnoxModel();
+    if (this.profile?.metadata?.simulator?.genericMeter === true) {
+      return createGenericMeterModel(this.profile);
+    }
+    if (this.profile?.metadata?.simulator?.genericInverter === true) {
+      return createGenericInverterModel(this.profile);
+    }
     if (this.deviceType === 'Sungrow inverter') {
       return {
         manufacturer: 'Sungrow',
@@ -247,10 +273,15 @@ class SimulatorDevice {
   }
 
   configure(patch) {
-    if (this.state === SIMULATOR_STATES.RUNNING || this.state === SIMULATOR_STATES.STARTING) {
-      throw new Error('Stop the simulator before changing its configuration.');
-    }
     const { options, ...rest } = patch;
+    // Live simulation inputs must not interrupt the shared Modbus listener.
+    // Transport changes still require stopping/restarting the port group.
+    if (
+      (this.state === SIMULATOR_STATES.RUNNING || this.state === SIMULATOR_STATES.STARTING) &&
+      Object.keys(rest).length > 0
+    ) {
+      throw new Error('Stop the simulator before changing its network configuration.');
+    }
     this.configuration = {
       ...this.configuration,
       ...rest,
@@ -352,16 +383,22 @@ class SimulatorDevice {
     return {
       getCoil: (address, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
       getDiscreteInput: (address, unitId) => this.unavailable(REGISTER_TYPES.DISCRETE_INPUT, address, unitId),
-      getHoldingRegister: (address, unitId) => this.read(REGISTER_TYPES.HOLDING, address, unitId),
-      getInputRegister: (address, unitId) => this.read(REGISTER_TYPES.INPUT, address, unitId),
-      getMultipleHoldingRegisters: (address, length, unitId) =>
-        this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId),
-      getMultipleInputRegisters: (address, length, unitId) =>
-        this.readMany(REGISTER_TYPES.INPUT, address, length, unitId),
+      getHoldingRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
+        ? this.read(REGISTER_TYPES.HOLDING, address, unitId)
+        : this.unsupportedFunction(3, unitId),
+      getInputRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
+        ? this.read(REGISTER_TYPES.INPUT, address, unitId)
+        : this.unsupportedFunction(4, unitId),
+      getMultipleHoldingRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
+        ? this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId)
+        : this.unsupportedFunction(3, unitId),
+      getMultipleInputRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
+        ? this.readMany(REGISTER_TYPES.INPUT, address, length, unitId)
+        : this.unsupportedFunction(4, unitId),
       setCoil: (address, _value, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
-      setRegister: (address, value, unitId) => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId),
+      setRegister: (address, value, unitId) => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId, 6),
       setRegisterArray: (address, values, unitId) =>
-        this.write(REGISTER_TYPES.HOLDING, address, values, unitId),
+        this.write(REGISTER_TYPES.HOLDING, address, values, unitId, 16),
       readDeviceIdentification: () => ({
         0x00: this.model?.manufacturer || 'Zero Export',
         0x01: this.deviceType,
@@ -369,6 +406,20 @@ class SimulatorDevice {
         0x03: 'Zero Export device simulator',
       }),
     };
+  }
+
+  supportsFunctionCode(metadataKey, functionCode) {
+    const supported = this.profile?.metadata?.simulator?.[metadataKey];
+    return !Array.isArray(supported) || supported.includes(functionCode);
+  }
+
+  unsupportedFunction(functionCode, unitId) {
+    this.assertUnitId(unitId);
+    this.lastRequestAt = new Date();
+    throw modbusError(
+      `Function code ${functionCode} is not supported by ${this.deviceType}.`,
+      0x01,
+    );
   }
 
   /** Per-profile FC03/FC04 batch limit (Huawei SUN2000: 15 registers).
@@ -415,7 +466,10 @@ class SimulatorDevice {
     return word;
   }
 
-  write(registerType, address, rawValues, unitId) {
+  write(registerType, address, rawValues, unitId, functionCode = 16) {
+    if (!this.supportsFunctionCode('writeFunctionCodes', functionCode)) {
+      return this.unsupportedFunction(functionCode, unitId);
+    }
     this.assertUnitId(unitId);
     this.lastRequestAt = new Date();
 
@@ -431,6 +485,17 @@ class SimulatorDevice {
       );
     }
 
+    if (this.key === 'knox' && definition.key === 'active_power_set' && (rawValues[0] < 0 || rawValues[0] > 10000)) {
+      throw modbusError('Knox active power setpoint must be 0..10000.', 0x03);
+    }
+    if (
+      this.key === 'knox' &&
+      ['remote_switch_command', 'active_power_control_enable'].includes(definition.key) &&
+      ![0, 1].includes(rawValues[0])
+    ) {
+      throw modbusError('Knox control flag must be 0 or 1.', 0x03);
+    }
+
     rawValues.forEach((word, offset) => {
       this.memory.set(this.addressKey(registerType, address + offset), word);
     });
@@ -438,6 +503,22 @@ class SimulatorDevice {
     const decoded = decodeRegister(definition, [...rawValues]);
     this.controlValues.set(definition.key, decoded.value);
 
+    if (this.model?.genericInverter === true) {
+      applyGenericInverterWrite(this, definition, decoded.value);
+      return rawValues;
+    }
+
+    if (this.key === 'knox') {
+      if (definition.key === 'active_power_set') {
+        this.model.deratingRaw = Math.round(decoded.value * 100);
+      }
+      if (definition.key === 'active_power_control_enable') {
+        this.model.activePowerControlEnabled = Math.round(decoded.value);
+      }
+      if (definition.key === 'remote_switch_command') {
+        this.model.remotePowerSwitch = Math.round(decoded.value);
+      }
+    }
     if (definition.key === 'active_power_derating') {
       this.model.deratingRaw = Math.round(decoded.value / 0.1);
     }
@@ -481,8 +562,13 @@ class SimulatorDevice {
   /** Recompute simulated values and refresh the raw register memory. */
   tick() {
     const now = new Date();
-    const values =
-      this.deviceType === 'Huawei SUN2000 inverter'
+    const values = this.model?.genericMeter === true
+      ? computeGenericMeter(this)
+      : this.model?.genericInverter === true
+        ? computeGenericInverter(this)
+        : this.key === 'knox'
+        ? computeKnox(this)
+        : this.deviceType === 'Huawei SUN2000 inverter'
         ? this.computeHuawei()
         : this.deviceType === 'Solis inverter'
           ? this.computeSolis()
@@ -491,6 +577,7 @@ class SimulatorDevice {
             : this.computeEm500();
 
     for (const register of this.profile.registers) {
+      if (!this.servesRegister(register)) continue;
       let engineeringValue = values[register.key];
 
       if (engineeringValue === undefined) {
@@ -538,26 +625,30 @@ class SimulatorDevice {
   defaultCoupledInverterKw() {
     try {
       const { getDevice } = require('../simulator');
-      const keys = ['huawei', 'solis', 'sungrow'];
+      const keys = ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu'];
       let total = 0;
       for (const key of keys) {
         const inverter = getDevice(key);
         if (!inverter || inverter.getStatus().state !== 'RUNNING') continue;
+        const model = inverter.model;
+        if (model?.genericInverter === true) {
+          total += Math.max(0, Number(model.lastOutputKw) || 0);
+          continue;
+        }
         const value = inverter.values.get('active_power');
         if (value) {
-          // Huawei publishes kW; Solis and Sungrow publish W (scale 1).
-          total += ['solis', 'sungrow'].includes(key)
+          // Huawei publishes kW; Solis, Sungrow and Knox publish W (scale 1).
+          total += ['solis', 'sungrow', 'knox'].includes(key)
             ? Number(value.value) / 1000
             : Number(value.value);
           continue;
         }
         // Fallback: deterministic model output before the first published tick.
-        const model = inverter.model;
         if (!model || model.deratingRaw === undefined) continue;
         const ratingKw = inverter.configuration.options?.ratingKw ?? 100;
         const availabilityPct = inverter.configuration.options?.availabilityPct ?? 100;
         const deratingFraction =
-          key === 'solis'
+          ['solis', 'knox'].includes(key)
             ? clamp(model.deratingRaw, 0, 10000) / 10000
             : clamp(model.deratingRaw, 0, 1000) / 1000;
         let kw = ratingKw * (availabilityPct / 100) * deratingFraction;
@@ -1038,12 +1129,24 @@ class SimulatorDevice {
     };
   }
 
+  /** Whether the simulated device answers for this register.
+   *  For the generic manual-derived inverter maps, `enabled: false` marks rows
+   *  that are ambiguous or overlapping in the vendor manual, so they are not
+   *  served. For the legacy built-ins (EM500, Huawei, Solis, Sungrow, Knox),
+   *  `enabled` only controls whether the EMS polls the register; the physical
+   *  device still implements it, so the simulator keeps serving it. */
+  servesRegister(register) {
+    if (register.enabled !== false) return true;
+    return this.profile?.metadata?.simulator?.genericInverter !== true
+      && this.profile?.metadata?.simulator?.genericMeter !== true;
+  }
+
   /** Contiguous defined blocks per area; crossing between blocks returns
    *  exception 02 on the real device and the simulator alike. */
   readBlocks() {
     const byType = new Map();
     for (const register of this.profile.registers) {
-      if (register.enabled === false) continue;
+      if (!this.servesRegister(register)) continue;
       const list = byType.get(register.registerType) || [];
       list.push(register);
       byType.set(register.registerType, list);
@@ -1086,10 +1189,134 @@ class SimulatorDevice {
       registerCount: this.profile.registers.length,
       servedRegisterCount: this.values.size,
       readBlocks: this.readBlocks(),
+      capabilities: this.capabilities(),
+      control: this.controlState(),
       deratingPercent: this.model.deratingRaw !== undefined
-        ? Math.round((this.model.deratingRaw / 10) * 10) / 10
+        ? (['knox', 'solis'].includes(this.key)
+          ? Math.round(this.model.deratingRaw / 10) / 10
+          : Math.round((this.model.deratingRaw / 10) * 10) / 10)
         : undefined,
     };
+  }
+
+  /** Profile-derived capabilities the UI and API use instead of brand
+   *  assumptions: role, documented function codes and power-control registers. */
+  capabilities() {
+    const profile = this.profile || {};
+    const simulator = profile.metadata?.simulator || {};
+    const isMeter = this.deviceType === 'EM500 meter' || profile.identifier === 'em500'
+      || simulator.genericMeter === true;
+    const legacy = LEGACY_POWER_CONTROL[this.key] || null;
+    const control = simulator.genericInverter === true
+      ? {
+          percentKey: simulator.powerControlKey || null,
+          mode: simulator.powerControlMode || 'percent',
+          enableKey: simulator.powerControlEnableKey || null,
+          enableValue: Number(simulator.powerControlEnableValue ?? 1),
+          remoteOnOffKey: simulator.remoteOnOffKey || null,
+          remoteOnOffEncoding: simulator.remoteOnOffEncoding || 'binary',
+          remoteControlBits: simulator.remoteControlBits === true,
+        }
+      : legacy;
+    const describe = (key) => {
+      const register = key ? profile.registers?.find((candidate) => candidate.key === key) : null;
+      return register
+        ? { key: register.key, address: register.address, scaleFactor: register.scaleFactor, unit: register.unit || null, length: register.length }
+        : null;
+    };
+    return {
+      role: isMeter ? 'meter' : 'inverter',
+      meterKind: isMeter ? (simulator.meterKind || 'three-phase-ac') : null,
+      profile: {
+        identifier: profile.identifier || null,
+        name: profile.name || this.deviceType,
+        manufacturer: profile.manufacturer || null,
+        model: profile.model || null,
+      },
+      readFunctionCodes: Array.isArray(simulator.readFunctionCodes) ? [...simulator.readFunctionCodes] : [3, 4],
+      writeFunctionCodes: Array.isArray(simulator.writeFunctionCodes) ? [...simulator.writeFunctionCodes] : [6, 16],
+      powerControl: isMeter || !control || !control.percentKey
+        ? null
+        : {
+            mode: control.mode,
+            limitRegister: describe(control.percentKey),
+            enableRegister: describe(control.enableKey),
+            remoteOnOffRegister: describe(control.remoteOnOffKey),
+          },
+    };
+  }
+
+  /** Current control state, normalised across Knox, legacy and generic models. */
+  controlState() {
+    const model = this.model || {};
+    if (model.genericInverter === true) {
+      return {
+        limitPercent: model.deratingPct,
+        fixedPowerLimitKw: model.fixedPowerLimitKw || 0,
+        powerControlEnabled: Boolean(model.powerControlEnabled),
+        remoteOn: Boolean(model.remoteOn),
+      };
+    }
+    if (this.key === 'knox') {
+      return {
+        limitPercent: model.deratingRaw / 100,
+        powerControlEnabled: model.activePowerControlEnabled === 1,
+        remoteOn: model.remotePowerSwitch === 1,
+      };
+    }
+    if (model.deratingRaw === undefined) return null;
+    // Solis publishes 0.01 %, Huawei/Sungrow 0.1 % derating steps.
+    return { limitPercent: this.key === 'solis' ? model.deratingRaw / 100 : model.deratingRaw / 10 };
+  }
+
+  /**
+   * Operator control (UI/API): encodes engineering commands with the
+   * profile's own register definitions and applies them through the same
+   * write path a Modbus master uses, with the profile's documented FC.
+   */
+  applyControl({ limitPercent, limitWatts, powerControlEnabled, remoteOn } = {}) {
+    const capabilities = this.capabilities();
+    const control = capabilities.powerControl;
+    if (!control) throw modbusError(`${this.key} has no documented power-control registers.`, 0x01);
+    const functionCode = capabilities.writeFunctionCodes.includes(6) ? 6 : 16;
+    const legacy = LEGACY_POWER_CONTROL[this.key] || {};
+    const simulator = this.profile.metadata?.simulator || {};
+    const writeEngineering = (descriptor, value) => {
+      const definition = this.profile.registers.find((candidate) => candidate.key === descriptor.key);
+      const { rawValues } = encodeRegister(definition, value);
+      const fc = rawValues.length === 1 ? functionCode : 16;
+      if (!capabilities.writeFunctionCodes.includes(fc)) {
+        throw modbusError(`${this.key} does not document FC${fc} writes for ${definition.key}.`, 0x01);
+      }
+      this.write(REGISTER_TYPES.HOLDING, definition.address, rawValues, this.configuration.unitId, fc);
+    };
+    const applied = [];
+
+    if (powerControlEnabled !== undefined) {
+      if (!control.enableRegister) throw modbusError(`${this.key} has no power-control enable register.`, 0x01);
+      const onValue = simulator.genericInverter === true ? Number(simulator.powerControlEnableValue ?? 1) : (legacy.enableValue ?? 1);
+      writeEngineering(control.enableRegister, powerControlEnabled ? onValue : 0);
+      applied.push('powerControlEnabled');
+    }
+    if (remoteOn !== undefined) {
+      if (!control.remoteOnOffRegister) throw modbusError(`${this.key} has no remote on/off register.`, 0x01);
+      const encoding = simulator.remoteOnOffEncoding;
+      const value = encoding === 'startup-shutdown' ? (remoteOn ? 0xbe : 0xde) : (remoteOn ? 1 : 0);
+      writeEngineering(control.remoteOnOffRegister, value);
+      applied.push('remoteOn');
+    }
+    if (limitWatts !== undefined) {
+      if (control.mode !== 'absolute-watts') throw modbusError(`${this.key} limits power in percent, not watts.`, 0x03);
+      writeEngineering(control.limitRegister, limitWatts);
+      applied.push('limitWatts');
+    }
+    if (limitPercent !== undefined) {
+      if (control.mode === 'absolute-watts') throw modbusError(`${this.key} limits power in watts, not percent.`, 0x03);
+      writeEngineering(control.limitRegister, limitPercent);
+      applied.push('limitPercent');
+    }
+    if (this.state === SIMULATOR_STATES.RUNNING) this.tick();
+    return { applied, functionCode, control: this.controlState() };
   }
 
   getValues() {

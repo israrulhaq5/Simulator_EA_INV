@@ -5,6 +5,7 @@ import {
   FlaskConical,
   LoaderCircle,
   Play,
+  Power,
   Save,
   Square,
   Zap,
@@ -24,61 +25,61 @@ import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { api } from "@/lib/api";
 import { formatValue } from "@/lib/formatters";
 
-const DEVICE_KEYS = ["em500", "huawei", "solis", "sungrow"];
+// Shared Modbus TCP listener used by every simulated device.
+const MODBUS_TCP_PORT = 502;
+// Rows rendered in the live values table before asking the user to filter.
+const VALUE_ROW_LIMIT = 300;
 
-const DEVICE_DEFAULTS = {
-  em500: { label: "EM500 grid meter", port: "15020", unitId: "1", loadKw: "100" },
-  huawei: {
-    label: "Huawei SUN2000 inverter",
-    port: "15021",
-    unitId: "2",
-    ratingKw: "100",
-    availabilityPct: "80",
-  },
-  solis: {
-    label: "Solis inverter",
-    port: "15022",
-    unitId: "3",
-    ratingKw: "100",
-    availabilityPct: "80",
-  },
-  sungrow: {
-    label: "Sungrow inverter",
-    port: "15023",
-    unitId: "4",
-    ratingKw: "100",
-    availabilityPct: "80",
-  },
-};
+const simulatorIdentifier = (key) => `${key}-simulator`;
 
-// Inverter simulator keys that expose a writable derating/power-limit
-// register in their profile.
-const DERATING_DEVICE_KEYS = ["huawei", "solis", "sungrow"];
+function formFromStatus(device, previous = {}) {
+  return {
+    host: device.host ?? previous.host ?? "0.0.0.0",
+    port: String(device.port ?? previous.port ?? MODBUS_TCP_PORT),
+    unitId: String(device.unitId ?? previous.unitId ?? ""),
+    updateIntervalMs: String(device.updateIntervalMs ?? previous.updateIntervalMs ?? 1000),
+    ratingKw: String(device.options?.ratingKw ?? previous.ratingKw ?? 100),
+    availabilityPct: String(device.options?.availabilityPct ?? previous.availabilityPct ?? 80),
+    loadKw: String(device.options?.loadKw ?? previous.loadKw ?? 100),
+    mpptCount: String(device.options?.mpptCount ?? previous.mpptCount ?? 4),
+    stringCount: String(device.options?.stringCount ?? previous.stringCount ?? 4),
+    ratedCurrentA: String(device.options?.ratedCurrentA ?? previous.ratedCurrentA ?? 1000),
+    ratedVoltageV: String(device.options?.ratedVoltageV ?? previous.ratedVoltageV ?? 230),
+    ratedFrequencyHz: String(device.options?.ratedFrequencyHz ?? previous.ratedFrequencyHz ?? 50),
+    maxReadQuantity: String(device.options?.maxReadQuantity ?? previous.maxReadQuantity ?? ""),
+    limit: previous.limit ?? "100",
+  };
+}
+
+function deviceLabel(device) {
+  return device?.capabilities?.profile?.name || device?.deviceType || device?.key || "Device";
+}
+
+function describeCapabilities(capabilities) {
+  if (!capabilities) return "";
+  const reads = capabilities.readFunctionCodes.map((code) => `FC${String(code).padStart(2, "0")}`).join("/");
+  const writes = capabilities.writeFunctionCodes.map((code) => `FC${String(code).padStart(2, "0")}`).join("/");
+  return `Reads ${reads}; writes ${writes}.`;
+}
 
 export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
   const [status, setStatus] = useState(null);
-  const [forms, setForms] = useState(() =>
-    Object.fromEntries(
-      DEVICE_KEYS.map((key) => [
-        key,
-        {
-          host: "0.0.0.0",
-          port: DEVICE_DEFAULTS[key].port,
-          unitId: DEVICE_DEFAULTS[key].unitId,
-          updateIntervalMs: "1000",
-          ratingKw: "100",
-          availabilityPct: "80",
-          loadKw: "100",
-          maxReadQuantity: "",
-        },
-      ]),
-    ),
-  );
-  const [values, setValues] = useState({ em500: [], huawei: [], solis: [], sungrow: [] });
+  const [forms, setForms] = useState({});
+  const [values, setValues] = useState({});
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
-  const [deratingPct, setDeratingPct] = useState("100");
-  const [deratingTarget, setDeratingTarget] = useState("");
+  const [valuesKey, setValuesKey] = useState("em500");
+  const [valuesFilter, setValuesFilter] = useState("");
+
+  // Devices exactly as the backend runtime reports them, ordered by Unit ID.
+  const deviceEntries = useMemo(
+    () =>
+      Object.entries(status?.devices || {}).sort(
+        ([, left], [, right]) => Number(left.unitId) - Number(right.unitId),
+      ),
+    [status],
+  );
+  const deviceKeys = useMemo(() => deviceEntries.map(([key]) => key), [deviceEntries]);
 
   const load = useCallback(async () => {
     try {
@@ -87,26 +88,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       setForms((current) => {
         const next = { ...current };
         for (const [key, device] of Object.entries(response.data.devices || {})) {
-          next[key] = {
-            host: device.host ?? next[key]?.host ?? "0.0.0.0",
-            port: String(device.port ?? next[key]?.port ?? 15020),
-            unitId: String(device.unitId ?? next[key]?.unitId ?? 1),
-            updateIntervalMs: String(
-              device.updateIntervalMs ?? next[key]?.updateIntervalMs ?? 1000,
-            ),
-            ratingKw: String(
-              device.options?.ratingKw ?? next[key]?.ratingKw ?? 100,
-            ),
-            availabilityPct: String(
-              device.options?.availabilityPct ?? next[key]?.availabilityPct ?? 80,
-            ),
-            loadKw: String(
-              device.options?.loadKw ?? next[key]?.loadKw ?? 100,
-            ),
-            maxReadQuantity: String(
-              device.options?.maxReadQuantity ?? next[key]?.maxReadQuantity ?? "",
-            ),
-          };
+          next[key] = formFromStatus(device, current[key]);
         }
         return next;
       });
@@ -120,7 +102,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     load();
   }, [load]);
 
+  // Live telemetry + status polling for every device the backend exposes.
   useEffect(() => {
+    if (deviceKeys.length === 0) return undefined;
     let cancelled = false;
     let timer;
     let failures = 0;
@@ -129,13 +113,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       if (cancelled) return;
       if (!document.hidden) {
         try {
-          const [em500, huawei, solis, sungrow] = await Promise.all([
-            api.getSimulatorValues("em500"),
-            api.getSimulatorValues("huawei"),
-            api.getSimulatorValues("solis"),
-            api.getSimulatorValues("sungrow"),
+          const [statusResponse, ...entries] = await Promise.all([
+            api.getSimulator(),
+            ...deviceKeys.map(async (key) => [
+              key,
+              await api.getSimulatorValues(key).then((response) => response.data || []),
+            ]),
           ]);
-          setValues({ em500: em500.data || [], huawei: huawei.data || [], solis: solis.data || [], sungrow: sungrow.data || [] });
+          if (!cancelled) {
+            setStatus(statusResponse.data);
+            setValues(Object.fromEntries(entries));
+          }
           failures = 0;
         } catch {
           failures += 1;
@@ -145,38 +133,48 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       timer = setTimeout(tick, failures >= 3 ? 15000 : 3000);
     };
 
-    timer = setTimeout(tick, 3000);
+    timer = setTimeout(tick, 1000);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [deviceKeys]);
 
-  const em500Profile = useMemo(
-    () => profiles.find((profile) => profile.identifier === "em500"),
-    [profiles],
+  const profileFor = useCallback(
+    (key) => {
+      const identifier = status?.devices?.[key]?.capabilities?.profile?.identifier;
+      return identifier ? profiles.find((profile) => profile.identifier === identifier) : undefined;
+    },
+    [profiles, status],
   );
-  const huaweiProfile = useMemo(
-    () => profiles.find((profile) => profile.identifier === "huawei-sun2000"),
-    [profiles],
+
+  const linkedDevices = useMemo(
+    () =>
+      Object.fromEntries(
+        deviceKeys.map((key) => [
+          key,
+          devices.find((device) => device.identifier === simulatorIdentifier(key)),
+        ]),
+      ),
+    [devices, deviceKeys],
   );
-  const solisProfile = useMemo(
-    () => profiles.find((profile) => profile.identifier === "solis-inverter"),
-    [profiles],
-  );
-  const sungrowProfile = useMemo(
-    () => profiles.find((profile) => profile.identifier === "sungrow-inverter"),
-    [profiles],
-  );
-  const simulatorDevices = useMemo(
-    () => ({
-      em500: devices.find((device) => device.identifier === "em500-simulator"),
-      huawei: devices.find((device) => device.identifier === "huawei-simulator"),
-      solis: devices.find((device) => device.identifier === "solis-simulator"),
-      sungrow: devices.find((device) => device.identifier === "sungrow-simulator"),
-    }),
-    [devices],
-  );
+
+  // Client-side preview of the backend's duplicate port/Unit ID rule.
+  const unitConflicts = useMemo(() => {
+    const conflicts = {};
+    const wildcard = (host) => ["0.0.0.0", "::"].includes(host);
+    for (const [key, form] of Object.entries(forms)) {
+      const clash = Object.entries(forms).find(
+        ([otherKey, other]) =>
+          otherKey !== key &&
+          other.port === form.port &&
+          other.unitId === form.unitId &&
+          (other.host === form.host || wildcard(other.host) || wildcard(form.host)),
+      );
+      if (clash) conflicts[key] = clash[0];
+    }
+    return conflicts;
+  }, [forms]);
 
   const run = async (deviceKey, operation, successMessage) => {
     setWorking(deviceKey);
@@ -191,12 +189,14 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       const synced = response.meta?.syncedDevice;
       notify(
         synced
-          ? `${successMessage} (${DEVICE_DEFAULTS[deviceKey].label} device unit ID/port synced to match.)`
+          ? `${successMessage} (linked EMS device ${synced.identifier} synced to the same port/Unit ID.)`
           : successMessage,
       );
+      return response;
     } catch (operationError) {
       setError(operationError?.message || "Simulator operation failed.");
       notify(operationError?.message || "Simulator operation failed.", "error");
+      return null;
     } finally {
       setWorking("");
     }
@@ -204,29 +204,43 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
 
   const save = (deviceKey) => {
     const form = forms[deviceKey];
+    const device = status?.devices?.[deviceKey];
+    if (unitConflicts[deviceKey]) {
+      notify(
+        `Port ${form.port} / Unit ID ${form.unitId} is already used by ${deviceLabel(status?.devices?.[unitConflicts[deviceKey]])}.`,
+        "error",
+      );
+      return undefined;
+    }
     const payload = {
       host: form.host.trim(),
       port: Number(form.port),
       unitId: Number(form.unitId),
       updateIntervalMs: Number(form.updateIntervalMs),
     };
-    if (deviceKey === "huawei" || deviceKey === "solis" || deviceKey === "sungrow") {
+    if (device?.capabilities?.role === "inverter") {
       payload.options = {
         ratingKw: Number(form.ratingKw),
         availabilityPct: Number(form.availabilityPct),
+        ...(deviceKey === 'knox' ? { mpptCount: Number(form.mpptCount), stringCount: Number(form.stringCount) } : {}),
       };
     }
-    if (deviceKey === "em500") {
+    if (device?.capabilities?.role === "meter" && device?.capabilities?.meterKind !== "dc") {
       const loadKw = Number(form.loadKw);
-      payload.options = { loadKw };
-      // The inverters mirror the same grid point, so keep their load
-      // settings in sync too.
-      void api
-        .updateSimulatorDevice("huawei", { options: { loadKw } })
-        .catch(() => undefined);
-      void api
-        .updateSimulatorDevice("solis", { options: { loadKw } })
-        .catch(() => undefined);
+      payload.options = {
+        loadKw,
+        ...(deviceKey === 'iskra-mc3x0x' ? {
+          ratedCurrentA: Number(form.ratedCurrentA),
+          ratedVoltageV: Number(form.ratedVoltageV),
+          ratedFrequencyHz: Number(form.ratedFrequencyHz),
+        } : {}),
+      };
+      // Every inverter mirrors the same grid point; keep their load in sync.
+      for (const [key, other] of deviceEntries) {
+        if (other.capabilities?.role === "inverter") {
+          void api.updateSimulatorDevice(key, { options: { loadKw } }).catch(() => undefined);
+        }
+      }
     }
     const maxReadQuantity = form.maxReadQuantity.trim();
     if (maxReadQuantity !== "") {
@@ -235,22 +249,33 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     return run(
       deviceKey,
       () => api.updateSimulatorDevice(deviceKey, payload),
-      `${DEVICE_DEFAULTS[deviceKey].label} settings saved.`,
+      `${deviceLabel(device)} settings saved.`,
     );
   };
 
   const start = (deviceKey) =>
-    run(
-      deviceKey,
-      () => api.startSimulatorDevice(deviceKey),
-      `${DEVICE_DEFAULTS[deviceKey].label} started.`,
-    );
+    run(deviceKey, () => api.startSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} started.`);
   const stop = (deviceKey) =>
-    run(
+    run(deviceKey, () => api.stopSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} stopped.`);
+
+  const control = (deviceKey, payload, message) =>
+    run(deviceKey, () => api.controlSimulatorDevice(deviceKey, payload), message);
+
+  const writeLimit = (deviceKey) => {
+    const device = status?.devices?.[deviceKey];
+    const mode = device?.capabilities?.powerControl?.mode;
+    const value = Number(forms[deviceKey]?.limit);
+    if (!Number.isFinite(value) || value < 0 || (mode !== "absolute-watts" && value > 100)) {
+      notify(mode === "absolute-watts" ? "Enter a non-negative limit in watts." : "Enter a limit between 0 and 100 %.", "error");
+      return undefined;
+    }
+    const payload = mode === "absolute-watts" ? { limitWatts: value } : { limitPercent: value };
+    return control(
       deviceKey,
-      () => api.stopSimulatorDevice(deviceKey),
-      `${DEVICE_DEFAULTS[deviceKey].label} stopped.`,
+      payload,
+      `${deviceLabel(device)}: limit ${value}${mode === "absolute-watts" ? " W" : " %"} written.`,
     );
+  };
 
   const setField = (deviceKey, field, value) =>
     setForms((current) => ({
@@ -258,85 +283,57 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       [deviceKey]: { ...current[deviceKey], [field]: value },
     }));
 
+  /** Create one linked EMS polling device per simulator, never duplicating an
+   *  existing identifier or an occupied host/port/Unit ID endpoint. */
   const addSimulatorDevices = async () => {
-    const missing = [];
-    if (!em500Profile) missing.push("EM500 profile (restore built-ins)");
-    if (!huaweiProfile) missing.push("Huawei profile (restore built-ins)");
-    if (!solisProfile) missing.push("Solis profile (restore built-ins)");
-    if (!sungrowProfile) missing.push("Sungrow profile (restore built-ins)");
+    const missing = deviceKeys.filter((key) => !profileFor(key));
     if (missing.length > 0) {
-      notify(`Missing: ${missing.join(", ")}`, "error");
+      notify(
+        `Missing register profiles for ${missing.map((key) => deviceLabel(status.devices[key])).join(", ")} (restore built-ins).`,
+        "error",
+      );
       return;
     }
+    const created = [];
+    const skipped = [];
+    setWorking("create");
     try {
-      const em500UnitId = Number(forms.em500.unitId);
-      const huaweiUnitId = Number(forms.huawei.unitId);
-      const solisUnitId = Number(forms.solis.unitId);
-      const sungrowUnitId = Number(forms.sungrow.unitId);
-      const created = [];
-      if (!simulatorDevices.em500) {
+      for (const [key, device] of deviceEntries) {
+        if (linkedDevices[key]) continue;
+        const port = Number(device.port);
+        const unitId = Number(device.unitId);
+        const occupied = devices.find(
+          (existing) =>
+            existing.connection?.protocol === "TCP" &&
+            ["127.0.0.1", "localhost"].includes(existing.connection?.host) &&
+            Number(existing.connection?.port) === port &&
+            Number(existing.unitId) === unitId,
+        );
+        if (occupied) {
+          skipped.push(`${deviceLabel(device)} (endpoint used by ${occupied.identifier})`);
+          continue;
+        }
         await api.createDevice({
-          identifier: "em500-simulator",
-          name: "EM500 Simulator",
+          identifier: simulatorIdentifier(key),
+          name: `${deviceLabel(device)} Simulator`,
           site: "Simulator",
-          unitId: em500UnitId,
-          connection: { protocol: "TCP", host: "127.0.0.1", port: Number(forms.em500.port) },
-          registerProfileId: em500Profile._id,
+          unitId,
+          connection: { protocol: "TCP", host: "127.0.0.1", port },
+          registerProfileId: profileFor(key)._id,
           polling: { enabled: true, intervalMs: 5000, jitterMs: 1000 },
           reconnect: { timeoutMs: 2000, retries: 1, retryDelayMs: 200 },
-          tags: ["simulator"],
+          tags: ["simulator", key],
         });
-        created.push("EM500 meter");
+        created.push(deviceLabel(device));
       }
-      if (!simulatorDevices.huawei) {
-        await api.createDevice({
-          identifier: "huawei-simulator",
-          name: "Huawei SUN2000 Simulator",
-          site: "Simulator",
-          unitId: huaweiUnitId,
-          connection: { protocol: "TCP", host: "127.0.0.1", port: Number(forms.huawei.port) },
-          registerProfileId: huaweiProfile._id,
-          polling: { enabled: true, intervalMs: 5000, jitterMs: 1000 },
-          reconnect: { timeoutMs: 2000, retries: 1, retryDelayMs: 200 },
-          tags: ["simulator"],
-        });
-        created.push("Huawei inverter");
-      }
-      if (!simulatorDevices.solis) {
-        await api.createDevice({
-          identifier: "solis-simulator",
-          name: "Solis Inverter Simulator",
-          site: "Simulator",
-          unitId: solisUnitId,
-          connection: { protocol: "TCP", host: "127.0.0.1", port: Number(forms.solis.port) },
-          registerProfileId: solisProfile._id,
-          polling: { enabled: true, intervalMs: 5000, jitterMs: 1000 },
-          reconnect: { timeoutMs: 2000, retries: 1, retryDelayMs: 200 },
-          tags: ["simulator"],
-        });
-        created.push("Solis inverter");
-      }
-      if (!simulatorDevices.sungrow) {
-        await api.createDevice({
-          identifier: "sungrow-simulator",
-          name: "Sungrow Inverter Simulator",
-          site: "Simulator",
-          unitId: sungrowUnitId,
-          connection: { protocol: "TCP", host: "127.0.0.1", port: Number(forms.sungrow.port) },
-          registerProfileId: sungrowProfile._id,
-          polling: { enabled: true, intervalMs: 5000, jitterMs: 1000 },
-          reconnect: { timeoutMs: 2000, retries: 1, retryDelayMs: 200 },
-          tags: ["simulator"],
-        });
-        created.push("Sungrow inverter");
-      }
-      notify(
-        created.length > 0
-          ? `Simulator devices created and polling: ${created.join(", ")}.`
-          : "Simulator devices already exist; open them from the Devices page.",
-      );
+      const parts = [];
+      if (created.length > 0) parts.push(`Created and polling: ${created.join(", ")}.`);
+      if (skipped.length > 0) parts.push(`Skipped: ${skipped.join("; ")}.`);
+      notify(parts.length > 0 ? parts.join(" ") : "All simulator devices already exist; open them from the Devices page.", skipped.length > 0 ? "error" : undefined);
     } catch (createError) {
       notify(createError?.message || "Unable to create simulator devices.", "error");
+    } finally {
+      setWorking("");
     }
   };
 
@@ -348,127 +345,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     await onForwardProfile(profile);
   };
 
-  /** Derating targets derived from each simulator device's assigned profile:
-   *  the writable holding register whose key suggests derating / power limit. */
-  const deratingTargets = useMemo(() => {
-    const targets = [];
-    for (const key of DERATING_DEVICE_KEYS) {
-      const device = simulatorDevices[key];
-      if (!device) continue;
-      const profileId = device.registerProfile?._id;
-      const profile = profiles.find((item) => String(item._id) === String(profileId));
-      const register = profile?.registers?.find(
-        (item) =>
-          item.writable &&
-          item.registerType === "HOLDING_REGISTER" &&
-          /derating|power.?limit|limit/i.test(item.key),
-      );
-      if (register) {
-        targets.push({
-          key,
-          device,
-          register,
-          label: `${DEVICE_DEFAULTS[key].label} — ${register.key} @ ${register.address}`,
-        });
-      }
-    }
-    return targets;
-  }, [simulatorDevices, profiles]);
-
-  useEffect(() => {
-    if (!deratingTarget && deratingTargets.length > 0) {
-      setDeratingTarget(deratingTargets[0].key);
-    }
-  }, [deratingTarget, deratingTargets]);
-
-  const activeTarget = deratingTargets.find((target) => target.key === deratingTarget);
-
-  /** Single-inverter mode: only the selected inverter runs at `pct`; all
-   *  other inverters are set to 0% so one profile works at a time. */
-  const writeDeratingSingle = async () => {
-    const target = activeTarget;
-    if (!target) {
-      notify("Select an inverter profile first (create the simulator device).", "error");
-      return;
-    }
-    const pct = Number(deratingPct);
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-      notify("Derating must be between 0 and 100 percent.", "error");
-      return;
-    }
-    setWorking(target.key);
-    try {
-      for (const other of deratingTargets) {
-        const otherPct = other.key === target.key ? pct : 0;
-        const raw = Math.round(otherPct / other.register.scaleFactor);
-        await api.rawWrite(other.device._id, {
-          registerType: "HOLDING_REGISTER",
-          address: other.register.address,
-          values: [raw],
-        });
-      }
-      const others = deratingTargets
-        .filter((other) => other.key !== target.key)
-        .map((other) => DEVICE_DEFAULTS[other.key].label)
-        .join(", ");
-      notify(
-        `${DEVICE_DEFAULTS[target.key].label} set to ${pct}%${
-          others ? `; ${others} set to 0% (single-inverter mode)` : ""
-        }.`,
-      );
-    } catch (writeError) {
-      notify(writeError?.message || "Unable to write the derating register.", "error");
-    } finally {
-      setWorking("");
-    }
-  };
-
-  /** Write a derating percentage to the selected profile's register. */
-  const writeDerating = async () => {
-    const target = activeTarget;
-    if (!target) {
-      notify(
-        "Select an inverter profile first (create the simulator device).",
-        "error",
-      );
-      return;
-    }
-    const pct = Number(deratingPct);
-    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-      notify("Derating must be between 0 and 100 percent.", "error");
-      return;
-    }
-    const raw = Math.round(pct / target.register.scaleFactor);
-    setWorking(target.key);
-    try {
-      await api.rawWrite(target.device._id, {
-        registerType: "HOLDING_REGISTER",
-        address: target.register.address,
-        values: [raw],
-      });
-      notify(
-        `${DEVICE_DEFAULTS[target.key].label}: ${pct}% written to ${target.register.key} (raw ${raw} @ ${target.register.address}).`,
-      );
-    } catch (writeError) {
-      notify(
-        writeError?.message || "Unable to write the derating register.",
-        "error",
-      );
-    } finally {
-      setWorking("");
-    }
-  };
-
-  const deviceValues = (key) => values[key] || [];
-  const liveDeratingValue = activeTarget
-    ? deviceValues(activeTarget.key).find(
-        (value) => value.registerKey === activeTarget.register.key,
-      )?.value
-    : null;
-
   /** Toggle the EM500 tariff register (8448): 0 = off, 1 = on. */
   const setTariff = async (enabled) => {
-    const deviceRef = simulatorDevices.em500;
+    const deviceRef = linkedDevices.em500;
     if (!deviceRef) {
       notify("Create the EM500 simulator device first.", "error");
       return;
@@ -480,45 +359,48 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
         address: 8448,
         values: [enabled ? 1 : 0],
       });
-      notify(
-        `Tariff ${enabled ? "ON" : "OFF"} (register 8448 = ${enabled ? 1 : 0}).`,
-      );
+      notify(`Tariff ${enabled ? "ON" : "OFF"} (register 8448 = ${enabled ? 1 : 0}).`);
     } catch (writeError) {
-      notify(
-        writeError?.message || "Unable to write the tariff register.",
-        "error",
-      );
+      notify(writeError?.message || "Unable to write the tariff register.", "error");
     } finally {
       setWorking("");
     }
   };
 
-  // Live tariff state from the simulator values (register 8448 read-back).
-  const tariffValue = values.em500?.find(
-    (value) => value.registerKey === "tariff_enable",
-  )?.value;
+  const tariffValue = values.em500?.find((value) => value.registerKey === "tariff_enable")?.value;
+  const runningCount = deviceEntries.filter(([, device]) => device.state === "RUNNING").length;
+
+  const selectedValues = values[valuesKey] || [];
+  const filteredValues = useMemo(() => {
+    const needle = valuesFilter.trim().toLowerCase();
+    const rows = needle
+      ? selectedValues.filter(
+          (value) =>
+            String(value.registerKey).toLowerCase().includes(needle) ||
+            String(value.registerName).toLowerCase().includes(needle) ||
+            String(value.address) === needle,
+        )
+      : selectedValues;
+    return rows;
+  }, [selectedValues, valuesFilter]);
 
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
         <div>
-          <p className="text-sm font-medium text-indigo-600">
-            Test without a meter
-          </p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-            Device simulators
-          </h2>
+          <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            Process-local Modbus TCP slaves for an EM500 grid meter, a Huawei
-            SUN2000 inverter, and a Solis inverter. Each device answers only
-            for its own unit ID; devices with the same port share one server
-            (like an RS485 bus over TCP). Set unit IDs and ports freely, then
-            poll, forward, or control them like real hardware.
+            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running). Devices on the
+            same host and port share one listener (default TCP {MODBUS_TCP_PORT}) and each answers only
+            on its own Unit ID, like an RS485 bus over TCP. Function codes and power-control registers come
+            from each device&apos;s register profile.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={addSimulatorDevices} disabled={Boolean(working)}>
-            <CirclePlus className="h-4 w-4" /> Add simulator devices
+          <Button variant="outline" onClick={addSimulatorDevices} disabled={Boolean(working) || deviceEntries.length === 0}>
+            {working === "create" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CirclePlus className="h-4 w-4" />}
+            Add simulator devices
           </Button>
           <Button variant="outline" onClick={load} disabled={Boolean(working)}>
             <Save className="h-4 w-4" /> Reload status
@@ -528,149 +410,85 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
 
       <ErrorBanner message={error} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Zap className="h-4 w-4" /> Power control
-            <Badge variant="outline">profile-driven</Badge>
-          </CardTitle>
-          <CardDescription>
-            Select the inverter profile — the writable derating register from
-            that profile is used automatically (Huawei 40125, Solis 3051).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {deratingTargets.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              No inverter devices with a derating register yet. Start the
-              simulators and create the simulator devices first.
-            </p>
-          ) : (
-            <div className="flex flex-wrap items-end gap-4">
-              <Field label="Inverter profile" className="min-w-[260px] flex-1">
-                <Select
-                  value={deratingTarget}
-                  onChange={(event) => setDeratingTarget(event.target.value)}
-                  options={deratingTargets.map((target) => ({
-                    value: target.key,
-                    label: target.label,
-                  }))}
-                />
-              </Field>
-              <Field
-                label="Derating (%)"
-                hint={
-                  activeTarget
-                    ? `Writes ${activeTarget.register.scaleFactor}-step raw value to register ${activeTarget.register.address} (${activeTarget.register.key}).`
-                    : undefined
-                }
-              >
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={deratingPct}
-                  onChange={(event) => setDeratingPct(event.target.value)}
-                />
-              </Field>
-              <Button
-                onClick={writeDerating}
-                disabled={!activeTarget || Boolean(working)}
-              >
-                {working ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Zap className="h-4 w-4" />
-                )}
-                Write {deratingPct}%
-              </Button>
-              <Button
-                variant="outline"
-                onClick={writeDeratingSingle}
-                disabled={!activeTarget || Boolean(working)}
-                title="Sets the selected inverter to the percentage and all others to 0%."
-              >
-                {working ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Zap className="h-4 w-4" />
-                )}
-                Write {deratingPct}% (single)
-              </Button>
-              <div className="text-sm text-slate-500">
-                Read-back:{" "}
-                <span className="font-mono font-medium text-slate-800">
-                  {liveDeratingValue === null || liveDeratingValue === undefined
-                    ? "—"
-                    : `${liveDeratingValue}%`}
-                </span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {deviceEntries.length === 0 && !error && (
+        <EmptyState title="Loading simulators" description="Waiting for the backend simulator status." />
+      )}
 
       <div className="grid gap-5 xl:grid-cols-2">
-        {DEVICE_KEYS.map((key) => {
-          const deviceStatus = status?.devices?.[key];
-          const running = deviceStatus?.state === "RUNNING";
+        {deviceEntries.map(([key, deviceStatus]) => {
+          const running = deviceStatus.state === "RUNNING";
           const busy = working === key;
-          const form = forms[key];
-          const defaults = DEVICE_DEFAULTS[key];
-          const deviceRef = simulatorDevices[key];
+          const form = forms[key] || formFromStatus(deviceStatus);
+          const capabilities = deviceStatus.capabilities;
+          const powerControl = capabilities?.powerControl;
+          const controlState = deviceStatus.control;
+          const isInverter = capabilities?.role === "inverter";
+          const isMeter = capabilities?.role === "meter";
+          const isGridMeter = isMeter && capabilities?.meterKind !== "dc";
+          const linked = linkedDevices[key];
+          const profile = profileFor(key);
+          const conflictWith = unitConflicts[key];
+          const absoluteWatts = powerControl?.mode === "absolute-watts";
           return (
-            <Card key={key}>
+            <Card key={key} data-testid={`simulator-card-${key}`}>
               <CardHeader>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <CardTitle className="flex items-center gap-2">
-                      <FlaskConical className="h-4 w-4" /> {defaults.label}
+                      <FlaskConical className="h-4 w-4" /> {deviceLabel(deviceStatus)}
                     </CardTitle>
                     <CardDescription>
-                      {key === "huawei"
-                        ? "Holding registers (FC03) plus writable derating (FC06/FC16)."
-                        : "Input registers (FC04) with the EM500 map."}
+                      Profile <span className="font-mono">{capabilities?.profile?.identifier || "—"}</span>
+                      {" · "}
+                      {describeCapabilities(capabilities)}
                     </CardDescription>
                   </div>
-                  <Badge className={running ? "bg-emerald-600 text-white" : "bg-slate-500 text-white"}>
-                    {deviceStatus?.state || "STOPPED"}
+                  <Badge className={running ? "bg-emerald-600 text-white" : deviceStatus.state === "ERROR" ? "bg-rose-600 text-white" : "bg-slate-500 text-white"}>
+                    {deviceStatus.state || "STOPPED"}
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap gap-3 text-sm">
                   <span className="font-mono">
-                    {deviceStatus?.host || form.host}:{deviceStatus?.port ?? form.port}
+                    {deviceStatus.host}:{deviceStatus.port}
                   </span>
                   <span>·</span>
-                  <span>Unit {deviceStatus?.unitId ?? form.unitId}</span>
-                  {(key === "huawei" || key === "solis" || key === "sungrow") && (
+                  <span>Unit {deviceStatus.unitId}</span>
+                  {isInverter && controlState?.limitPercent !== undefined && (
                     <>
                       <span>·</span>
                       <span>
-                        {deviceStatus?.deratingPercent ?? 100}% derating
+                        {absoluteWatts
+                          ? `limit ${controlState.fixedPowerLimitKw ? `${controlState.fixedPowerLimitKw} kW` : "none"}`
+                          : `${Math.round(controlState.limitPercent * 10) / 10}% limit`}
                       </span>
                     </>
                   )}
-                  {deviceStatus?.lastError?.message && (
-                    <span className="w-full text-rose-700">
-                      {deviceStatus.lastError.message}
-                    </span>
+                  <span>·</span>
+                  <span className={linked ? "text-emerald-700" : "text-slate-400"}>
+                    {linked ? `EMS: ${linked.identifier}` : "No linked EMS device"}
+                  </span>
+                  {deviceStatus.lastError?.message && (
+                    <span className="w-full text-rose-700">{deviceStatus.lastError.message}</span>
                   )}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <Field label="Unit ID" hint="Slave ID this device answers on.">
+                  <Field
+                    label="Unit ID"
+                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : "Slave ID this device answers on."}
+                  >
                     <Input
                       type="number"
                       min="1"
                       max="247"
                       value={form.unitId}
+                      aria-invalid={Boolean(conflictWith)}
                       onChange={(event) => setField(key, "unitId", event.target.value)}
                     />
                   </Field>
-                  <Field label="TCP port">
+                  <Field label="TCP port" hint={`Shared default ${MODBUS_TCP_PORT}. On Linux, ports below 1024 need CAP_NET_BIND_SERVICE.`}>
                     <Input
                       type="number"
                       min="1"
@@ -688,7 +506,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                       onChange={(event) => setField(key, "updateIntervalMs", event.target.value)}
                     />
                   </Field>
-                  {(key === "huawei" || key === "solis" || key === "sungrow") && (
+                  {isInverter && (
                     <>
                       <Field label="Solar rating (kW)">
                         <Input
@@ -707,13 +525,20 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                           onChange={(event) => setField(key, "availabilityPct", event.target.value)}
                         />
                       </Field>
+                      {key === 'knox' && (
+                        <>
+                          <Field label="MPPT count" hint="1–10; inactive PV channels return zero.">
+                            <Input type="number" min="1" max="10" value={form.mpptCount} onChange={(event) => setField(key, "mpptCount", event.target.value)} />
+                          </Field>
+                          <Field label="PV string count" hint="1–32; controls string-current telemetry.">
+                            <Input type="number" min="1" max="32" value={form.stringCount} onChange={(event) => setField(key, "stringCount", event.target.value)} />
+                          </Field>
+                        </>
+                      )}
                     </>
                   )}
-                  {key === "em500" && (
-                    <Field
-                      label="Site load (kW)"
-                      hint="Grid = load − inverter output; synced from the zero-export page when simulation is on."
-                    >
+                  {isGridMeter && (
+                    <Field label="Site load (kW)" hint="Grid = load − output of every running inverter.">
                       <Input
                         type="number"
                         min="0"
@@ -723,10 +548,20 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                       />
                     </Field>
                   )}
-                  <Field
-                    label="Max read quantity"
-                    hint="Raise to 125 to read big batches (e.g. 32016 × 80); empty = profile default (15)."
-                  >
+                  {key === 'iskra-mc3x0x' && (
+                    <>
+                      <Field label="CT primary rating (A)" hint="Set this to the installed CT primary current rating.">
+                        <Input type="number" min="1" step="1" value={form.ratedCurrentA} onChange={(event) => setField(key, "ratedCurrentA", event.target.value)} />
+                      </Field>
+                      <Field label="Rated voltage (V)">
+                        <Input type="number" min="1" step="0.1" value={form.ratedVoltageV} onChange={(event) => setField(key, "ratedVoltageV", event.target.value)} />
+                      </Field>
+                      <Field label="Rated frequency (Hz)">
+                        <Input type="number" min="1" step="0.01" value={form.ratedFrequencyHz} onChange={(event) => setField(key, "ratedFrequencyHz", event.target.value)} />
+                      </Field>
+                    </>
+                  )}
+                  <Field label="Max read quantity" hint="1–125; empty = profile default.">
                     <Input
                       type="number"
                       min="1"
@@ -736,6 +571,62 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                     />
                   </Field>
                 </div>
+
+                {isInverter && powerControl && (
+                  <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
+                    <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+                      <Zap className="h-3.5 w-3.5" /> Power control
+                    </p>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <Field
+                        label={absoluteWatts ? "Active power limit (W)" : "Active power limit (%)"}
+                        hint={powerControl.limitRegister
+                          ? `Register ${powerControl.limitRegister.address} (${powerControl.limitRegister.key}), scale ${powerControl.limitRegister.scaleFactor}.`
+                          : undefined}
+                        className="min-w-[200px] flex-1"
+                      >
+                        <Input
+                          type="number"
+                          min="0"
+                          max={absoluteWatts ? undefined : "100"}
+                          value={form.limit}
+                          onChange={(event) => setField(key, "limit", event.target.value)}
+                        />
+                      </Field>
+                      <Button size="sm" onClick={() => writeLimit(key)} disabled={busy || !running}>
+                        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                        Write limit
+                      </Button>
+                    </div>
+                    {powerControl.enableRegister && (
+                      <SwitchRow
+                        label="Power-limit control enabled"
+                        description={`Register ${powerControl.enableRegister.address}: the limit is only applied while enabled.`}
+                        checked={Boolean(controlState?.powerControlEnabled)}
+                        onCheckedChange={(checked) =>
+                          control(key, { powerControlEnabled: checked }, `${deviceLabel(deviceStatus)}: power control ${checked ? "enabled" : "disabled"}.`)}
+                      />
+                    )}
+                    {powerControl.remoteOnOffRegister && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Power className="h-4 w-4 text-slate-500" />
+                        <span className="text-sm">
+                          Remote {controlState?.remoteOn ? "ON" : "OFF"} (register {powerControl.remoteOnOffRegister.address})
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || !running}
+                          onClick={() =>
+                            control(key, { remoteOn: !controlState?.remoteOn }, `${deviceLabel(deviceStatus)}: remote ${controlState?.remoteOn ? "OFF" : "ON"}.`)}
+                        >
+                          Turn {controlState?.remoteOn ? "OFF" : "ON"}
+                        </Button>
+                      </div>
+                    )}
+                    {!running && <p className="text-[11px] text-slate-500">Start the device to send control commands.</p>}
+                  </div>
+                )}
 
                 {key === "em500" && (
                   <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3">
@@ -747,18 +638,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                         onCheckedChange={setTariff}
                       />
                     </div>
-                    <p className="w-full text-[11px] text-slate-500">
-                      Writes the tariff selection like an external master (FC06,
-                      holding register 8448). Live state comes from the polled
-                      read-back.
-                    </p>
                   </div>
                 )}
 
-
-
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy}>
+                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith)}>
                     <Save className="h-4 w-4" /> Save
                   </Button>
                   {running ? (
@@ -775,76 +659,57 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      forward(
-                        key === "em500"
-                          ? em500Profile
-                          : key === "huawei"
-                            ? huaweiProfile
-                            : key === "solis"
-                              ? solisProfile
-                              : sungrowProfile,
-                      )
-                    }
-                    disabled={!deviceRef || Boolean(working)}
-                    title={
-                      deviceRef
-                        ? "Add this profile to the forwarding gateway at the same addresses."
-                        : "Create the simulator device first."
-                    }
+                    onClick={() => forward(profile)}
+                    disabled={!linked || !profile || Boolean(working)}
+                    title={linked ? "Add this profile to the forwarding gateway at the same addresses." : "Create the simulator device first."}
                   >
                     <ArrowRightLeft className="h-4 w-4" /> Forward profile
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs text-slate-500 sm:grid-cols-4">
-                  <KeyValue label="Registers" value={deviceStatus?.servedRegisterCount ?? 0} />
-                  <KeyValue label="Ticks" value={deviceStatus?.tickCount ?? 0} />
-                  <KeyValue label="Last request" value={deviceStatus?.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "—"} />
-                  <KeyValue label="Last tick" value={deviceStatus?.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "—"} />
+                  <KeyValue label="Registers" value={`${deviceStatus.servedRegisterCount ?? 0} / ${deviceStatus.registerCount ?? 0}`} />
+                  <KeyValue label="Ticks" value={deviceStatus.tickCount ?? 0} />
+                  <KeyValue label="Last request" value={deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "—"} />
+                  <KeyValue label="Last tick" value={deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "—"} />
                 </div>
-
-                {deviceStatus?.readBlocks?.length > 0 && (
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                      Defined FC03 read blocks (gaps read as 0)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {deviceStatus.readBlocks.map((block) => (
-                        <span
-                          key={`${block.registerType}-${block.address}`}
-                          className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-600"
-                        >
-                          {block.address}–{block.address + block.length - 1} ({block.length})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </CardContent>
             </Card>
           );
         })}
       </div>
 
-      {DEVICE_KEYS.map((key) => (
-        <Card key={`values-${key}`}>
+      {deviceEntries.length > 0 && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4" /> {DEVICE_DEFAULTS[key].label} values
-              <Badge variant="outline">{deviceValues(key).length}</Badge>
+              <FlaskConical className="h-4 w-4" /> Live values
+              <Badge variant="outline">{selectedValues.length}</Badge>
             </CardTitle>
-            <CardDescription>
-              Live snapshot served by the {DEVICE_DEFAULTS[key].label} simulator;
-              refreshes every three seconds.
-            </CardDescription>
+            <CardDescription>Snapshot served by the selected simulator; refreshes every three seconds.</CardDescription>
           </CardHeader>
-          <CardContent>
-            {deviceValues(key).length === 0 ? (
-              <EmptyState
-                title="No values yet"
-                description="Start this simulator device to generate values."
-              />
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <Field label="Device" className="min-w-[260px] flex-1">
+                <Select
+                  value={valuesKey}
+                  onChange={(event) => setValuesKey(event.target.value)}
+                  options={deviceEntries.map(([key, device]) => ({
+                    value: key,
+                    label: `Unit ${device.unitId} — ${deviceLabel(device)} (${(values[key] || []).length})`,
+                  }))}
+                />
+              </Field>
+              <Field label="Filter" className="min-w-[200px] flex-1">
+                <Input
+                  value={valuesFilter}
+                  placeholder="Key, name or address"
+                  onChange={(event) => setValuesFilter(event.target.value)}
+                />
+              </Field>
+            </div>
+            {filteredValues.length === 0 ? (
+              <EmptyState title="No values" description="Start this simulator device (or clear the filter) to see values." />
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-sm">
@@ -857,33 +722,33 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {deviceValues(key).map((value) => (
+                    {filteredValues.slice(0, VALUE_ROW_LIMIT).map((value) => (
                       <tr key={value.registerKey}>
                         <td className="px-3 py-1.5">
                           <span className="font-medium">{value.registerName}</span>
-                          <span className="ml-2 font-mono text-xs text-slate-400">
-                            {value.registerKey}
-                          </span>
+                          <span className="ml-2 font-mono text-xs text-slate-400">{value.registerKey}</span>
                         </td>
                         <td className="px-3 py-1.5 font-mono text-xs text-slate-500">
-                          0x{Number(value.address).toString(16).toUpperCase().padStart(4, "0")}
+                          {value.address} (0x{Number(value.address).toString(16).toUpperCase().padStart(4, "0")})
                         </td>
                         <td className="px-3 py-1.5 text-right font-mono">
-                          {formatValue(value.value)}{" "}
-                          <span className="text-xs text-slate-400">{value.unit || ""}</span>
+                          {formatValue(value.value)} <span className="text-xs text-slate-400">{value.unit || ""}</span>
                         </td>
-                        <td className="px-3 py-1.5 font-mono text-xs text-slate-500">
-                          {value.rawValues?.join(", ")}
-                        </td>
+                        <td className="px-3 py-1.5 font-mono text-xs text-slate-500">{value.rawValues?.join(", ")}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                {filteredValues.length > VALUE_ROW_LIMIT && (
+                  <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                    Showing {VALUE_ROW_LIMIT} of {filteredValues.length} registers; use the filter to narrow the list.
+                  </p>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
-      ))}
+      )}
     </div>
   );
 }

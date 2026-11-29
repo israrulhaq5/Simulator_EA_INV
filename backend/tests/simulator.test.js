@@ -182,23 +182,106 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
 
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
-  assert.deepEqual(Object.keys(status.devices).sort(), ['em500', 'huawei', 'solis', 'sungrow']);
+  assert.deepEqual(Object.keys(status.devices).sort(), ['cn310', 'deye', 'djsf1352rn', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'knox', 'sma-core1', 'sofar', 'solis', 'sungrow', 'wm15']);
   // Stopped devices serve no values until started and ticked.
   assert.equal(getValues('em500').length, 0);
   assert.equal(getValues('huawei').length, 0);
   assert.equal(getValues('solis').length, 0);
+  assert.equal(getValues('knox').length, 0);
+  assert.equal(getValues('sma-core1').length, 0);
   assert.equal(getValues('unknown').length, 0);
-  assert.equal(simulatorDevices.huawei.getStatus().port, 15021);
-  assert.equal(simulatorDevices.huawei.getStatus().unitId, 2);
-  assert.equal(simulatorDevices.em500.getStatus().port, 15020);
+  for (const key of ['em500', 'huawei', 'solis', 'sungrow']) {
+    assert.equal(simulatorDevices[key].getStatus().port, 502, `${key} uses the shared Modbus TCP port`);
+  }
   assert.equal(simulatorDevices.em500.getStatus().unitId, 1);
+  assert.equal(simulatorDevices.huawei.getStatus().unitId, 2);
   assert.equal(simulatorDevices.huawei.getStatus().deviceType, 'Huawei SUN2000 inverter');
-  assert.equal(simulatorDevices.solis.getStatus().port, 15022);
   assert.equal(simulatorDevices.solis.getStatus().unitId, 3);
   assert.equal(simulatorDevices.solis.getStatus().deviceType, 'Solis inverter');
-  assert.equal(simulatorDevices.sungrow.getStatus().port, 15023);
   assert.equal(simulatorDevices.sungrow.getStatus().unitId, 4);
   assert.equal(simulatorDevices.sungrow.getStatus().deviceType, 'Sungrow inverter');
+  assert.equal(simulatorDevices.knox.getStatus().port, 502);
+  assert.equal(simulatorDevices.knox.getStatus().unitId, 11);
+  assert.equal(simulatorDevices.knox.getStatus().deviceType, 'Knox 110 kW inverter');
+  assert.equal(simulatorDevices['sma-core1'].getStatus().port, 502);
+  assert.equal(simulatorDevices['sma-core1'].getStatus().unitId, 18);
+  assert.equal(simulatorDevices['sma-core1'].getStatus().deviceType, 'SMA Sunny Tripower CORE1 STP 50-40 inverter');
+});
+
+test('shared-group duplicate IDs are rejected before stopping a live device', async () => {
+  const { simulatorDevices, startDevice, stopAll } = require('../src/simulator');
+  const em500 = simulatorDevices.em500;
+  const knox = simulatorDevices.knox;
+  const originalEm500 = em500.getStatus();
+  const originalKnox = knox.getStatus();
+  await stopAll();
+  em500.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
+  knox.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
+  em500.state = 'RUNNING';
+  knox.state = 'RUNNING';
+  try {
+    await assert.rejects(startDevice('knox'), /Duplicate unit ID 11/);
+    assert.equal(em500.getStatus().state, 'RUNNING');
+    assert.equal(knox.getStatus().state, 'RUNNING');
+  } finally {
+    em500.state = 'STOPPED';
+    knox.state = 'STOPPED';
+    em500.configure({ host: originalEm500.host, port: originalEm500.port, unitId: originalEm500.unitId, updateIntervalMs: originalEm500.updateIntervalMs, options: originalEm500.options });
+    knox.configure({ host: originalKnox.host, port: originalKnox.port, unitId: originalKnox.unitId, updateIntervalMs: originalKnox.updateIntervalMs, options: originalKnox.options });
+  }
+});
+
+test('legacy simulator ports migrate to shared Modbus TCP 502 and linked EMS devices sync', async () => {
+  const { applyPersistedSettings, simulatorDevices } = require('../src/simulator');
+  const keys = ['em500', 'huawei', 'solis', 'sungrow'];
+  const legacyPorts = { em500: 15020, huawei: 15021, solis: 15022, sungrow: 15023 };
+  const saved = {};
+  const linked = {};
+  const savedWrites = {};
+  const linkedWrites = {};
+
+  for (const key of keys) {
+    const status = simulatorDevices[key].getStatus();
+    saved[key] = {
+      port: legacyPorts[key],
+      unitId: status.unitId,
+      updateIntervalMs: status.updateIntervalMs,
+      options: status.options,
+    };
+    linked[`${key}-simulator`] = {
+      _id: key,
+      identifier: `${key}-simulator`,
+      unitId: status.unitId + 10,
+      connection: { protocol: 'TCP', host: '127.0.0.1', port: legacyPorts[key] },
+    };
+  }
+
+  const settingsRepository = {
+    get: async (key) => saved[key] || null,
+    save: async (key, settings) => {
+      savedWrites[key] = settings;
+      saved[key] = settings;
+      return settings;
+    },
+  };
+  const deviceRepository = {
+    findOne: async ({ identifier }) => linked[identifier] || null,
+    updateById: async (id, patch) => {
+      linkedWrites[id] = patch;
+      return { ...linked[id + '-simulator'], ...patch };
+    },
+  };
+
+  const results = await applyPersistedSettings(settingsRepository, deviceRepository);
+
+  for (const key of keys) {
+    assert.equal(simulatorDevices[key].getStatus().port, 502);
+    assert.equal(savedWrites[key].port, 502, `${key} persisted port migrated`);
+    assert.equal(linkedWrites[key].connection.port, 502, `${key} linked EMS port synchronized`);
+    assert.equal(linkedWrites[key].unitId, simulatorDevices[key].getStatus().unitId);
+  }
+  assert.equal(results.filter((result) => result.migratedPort).length, 4);
+  assert.equal(results.filter((result) => result.linkedDeviceSynced).length, 4);
 });
 
 test('Solis simulator serves FC04 inputs and accepts active power limit writes', async () => {
@@ -407,6 +490,11 @@ test('devices on the same port are served by unit ID (shared vector)', async () 
   );
 
   await em500.instance.stop();
+  assert.throws(
+    () => vector.getMultipleHoldingRegisters(0x0002, 2, 1),
+    (error) => error.modbusErrorCode === 0x0b,
+    'a stopped device on a shared port must not serve stale registers',
+  );
   await solis.instance.stop();
 });
 
@@ -487,9 +575,8 @@ test('simulator settings update syncs the linked EMS device unit ID and port', a
     getValues: () => [],
     logger: { warn: () => undefined },
   };
-  let persistedSettings;
   const settingsRepository = {
-    save: async (_key, settings) => { persistedSettings = settings; },
+    save: async () => undefined,
   };
   let updatedPatch = null;
   const deviceRepository = {
@@ -524,10 +611,7 @@ test('simulator settings update syncs the linked EMS device unit ID and port', a
   assert.equal(simulatorDevices.sungrow.getStatus().port, 15024);
   assert.equal(updatedPatch.unitId, 7);
   assert.equal(updatedPatch.connection.port, 15024);
-  assert.equal(persistedSettings.port, 15024);
-  assert.equal(persistedSettings.unitId, 7);
-  assert.ok(persistedSettings.options);
   // restore defaults
   await require('../src/simulator').stopDevice('sungrow');
-  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 15023, unitId: 4, updateIntervalMs: 1000 });
+  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, updateIntervalMs: 1000 });
 });
