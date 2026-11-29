@@ -29,10 +29,10 @@ CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The three a
 
 | Device/document | Reason |
 |---|---|
-| KPM37 | Available manual does not supply the required Modbus register map; obtain the manufacturer's protocol table. |
+| KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf`, §5.1, gives serial settings but explicitly says to contact the supplier for the Modbus-RTU protocol details. No register addresses/types/scales are supplied. |
 | AOTAI ASP-500/630KTL | Available guide documents RS485 wiring and 9600-8N1 commissioning, but contains no Modbus register addresses, types, scales or control map. |
-| Axpert VM IV 4K/6K Twin | Available user manual contains no Modbus register map. |
-| Solis S6 Hybrid 80–125 kW | Available file is a compiled engineering reference, not an original Solis protocol; types, word order, scales and write permissions are unresolved for many rows. |
+| Axpert VM IV 4K/6K Twin | The available Voltronic user manual contains no Modbus register map. Do not treat the inverter's serial/PI30 communications as a Modbus register map; obtain the separate vendor Modbus protocol, if supported by the exact model/firmware. |
+| Solis S6 Hybrid 80–125 kW | The Library file is a compiled engineering reference, not an original Solis protocol; many types, word order, scales and write permissions are unresolved. A community-maintained Solis RHI/S6 Hybrid map exposes only a small read-only subset and does not identify the exact S6-EH3P(80-125)K10-NV-YD-H firmware; it is not promoted as an exact production profile. |
 | Generic three-phase energy-analyzer manual | Neutral edition has no authenticated part number or firmware identity. |
 | SMA families | No matching SMA Modbus manual located in the searched Library material. |
 | SICES MC200 | Generator controller, not an inverter or meter; keep as a separate controller-simulator scope. |
@@ -43,3 +43,25 @@ CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The three a
 - CN310's ambiguous 24-bit energy counters and parameter/settings block are excluded.
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
+
+
+## External-source review and remaining evidence needed
+
+- **KPM37:** the vendor's own V4.4 manual gives RS485 defaults (9600 baud, no parity) but directs integrators to the supplier for the actual Modbus-RTU protocol. No guessed register map is safe.
+- **SMA CORE1:** official product page: https://www.sma.de/en/products/solarinverters/sunny-tripower-core1
+- **SMA Modbus interface FAQ:** https://www.sma.de/en/products/product-features-interfaces/modbus-protocol-interface — it documents generic Modbus behavior and warns that legacy phase-current addresses are obsolete and device-specific availability differs.
+- **Solis community reference:** https://github.com/szlaskidaniel/solar-inverter-modbus-registers — contains a small generic “Solis RHI / S6 Hybrid” read-only field set; it is not proof of exact register compatibility with the 80–125 kW model/firmware.
+- **AOTAI ASP-500/630KTL:** the available TAOKE field guide provides RS485 wiring, 9600-8N1 and address setup, but explicitly no Modbus register map.
+- **Axpert VM IV:** a separate Voltronic Modbus register document is still needed; the available user manual alone is insufficient.
+- **Solis S6 80–125 kW:** obtain the original Solis protocol revision for the exact inverter firmware/logger and its types, word order, scale factors, function codes and write permissions.
+
+### Required before the remaining profiles can be implemented safely
+
+1. KPM37 manufacturer Modbus-RTU protocol/register table.
+2. AOTAI ASP-500/630KTL Modbus register map for the exact hardware/firmware.
+3. Axpert VM IV 4K/6K Twin Modbus protocol document (not a different serial protocol).
+4. Solis S6-EH3P(80-125)K10-NV-YD-H original register table and firmware revision.
+5. SMA CORE1/STP 50-40 device-specific Modbus parameter/measured-value list.
+6. Generic three-phase analyzer exact manufacturer, model and firmware, plus its protocol table.
+
+No empty or guessed profiles are added for these blockers. Once the corresponding register tables are available, they can be implemented as separate, tested profiles without changing the 16 existing Unit IDs.
