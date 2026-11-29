@@ -15,7 +15,7 @@ function knox() {
     defaultConfiguration: {
       host: '127.0.0.1',
       port: 502,
-      unitId: 3,
+      unitId: 11,
       updateIntervalMs: 1000,
       options: { ratingKw: 110, availabilityPct: 80, loadKw: 100 },
     },
@@ -47,14 +47,14 @@ test('Knox manual references resolve to zero-based FC04/FC03 wire addresses', ()
   assert.equal(limit.writable, true);
 });
 
-test('Knox defaults port 502/unit 3 and serves 110 kW rated register', () => {
+test('Knox defaults port 502/unit 11 and serves 110 kW rated register', () => {
   const sim = knox();
   assert.equal(sim.getStatus().port, 502);
-  assert.equal(sim.getStatus().unitId, 3);
+  assert.equal(sim.getStatus().unitId, 11);
   sim.tick();
   assert.equal(sim.values.get('rated_power').value, 110000);
-  assert.equal(sim.values.get('modbus_address').value, 3);
-  assert.equal(sim.read(REGISTER_TYPES.INPUT, 1370, 3), 1);
+  assert.equal(sim.values.get('modbus_address').value, 11);
+  assert.equal(sim.read(REGISTER_TYPES.INPUT, 1370, 11), 1);
   // 88 kW at 80% availability (32-bit big endian: high word = 1, low = 22464).
   assert.equal(sim.values.get('active_power').value, 88000);
   const p = sim.values.get('active_power').value;
@@ -68,11 +68,11 @@ test('FC06 at wire 5402 derates Knox from 88 kW to 44 kW and reads back 50%', ()
   const sim = knox();
   sim.tick();
   assert.equal(sim.values.get('active_power').value, 88000);
-  sim.write(REGISTER_TYPES.HOLDING, 5402, [5000], 3);
+  sim.write(REGISTER_TYPES.HOLDING, 5402, [5000], 11);
   sim.tick();
   assert.equal(sim.getStatus().deratingPercent, 50);
   assert.equal(sim.values.get('active_power').value, 44000);
-  assert.equal(sim.read(REGISTER_TYPES.HOLDING, 5402, 3), 5000);
+  assert.equal(sim.read(REGISTER_TYPES.HOLDING, 5402, 11), 5000);
   assert.equal(sim.values.get('active_power_set').value, 50);
 });
 
@@ -80,7 +80,7 @@ test('Knox rejects illegal raw derating and wrong unit without changing state', 
   const sim = knox();
   sim.tick();
   assert.throws(
-    () => sim.write(REGISTER_TYPES.HOLDING, 5402, [12000], 3),
+    () => sim.write(REGISTER_TYPES.HOLDING, 5402, [12000], 11),
     error => error.modbusErrorCode === 3,
   );
   assert.equal(sim.model.deratingRaw, 10000);
@@ -103,14 +103,14 @@ test('Knox slave ID and TCP port remain editable and input register 31002 tracks
 test('remote switch and active power control commands update simulated production', () => {
   const sim = knox();
   sim.tick();
-  sim.write(REGISTER_TYPES.HOLDING, 200, [0], 3); // document 40201: OFF
+  sim.write(REGISTER_TYPES.HOLDING, 200, [0], 11); // document 40201: OFF
   sim.tick();
   assert.equal(sim.values.get('active_power').value, 0);
-  sim.write(REGISTER_TYPES.HOLDING, 200, [1], 3); // ON
-  sim.write(REGISTER_TYPES.HOLDING, 5402, [3000], 3); // 30%
+  sim.write(REGISTER_TYPES.HOLDING, 200, [1], 11); // ON
+  sim.write(REGISTER_TYPES.HOLDING, 5402, [3000], 11); // 30%
   sim.tick();
   assert.equal(sim.values.get('active_power').value, 26400);
-  sim.write(REGISTER_TYPES.HOLDING, 4000, [0], 3); // control disabled
+  sim.write(REGISTER_TYPES.HOLDING, 4000, [0], 11); // control disabled
   sim.tick();
   assert.equal(sim.values.get('active_power').value, 88000);
 });
@@ -131,7 +131,7 @@ test('real TCP master reads Knox FC04 and writes FC06 power limit', async () => 
   try {
     await sim.start();
     await client.connectTCP('127.0.0.1', { port });
-    client.setID(3);
+    client.setID(11);
     client.setTimeout(3000);
 
     const powerBefore = await client.readInputRegisters(1370, 2);
@@ -162,12 +162,12 @@ test('port/ID conflict is rejected before persistence or interrupting an existin
     { save: async () => { saved += 1; } },
     { findOne: async () => null },
   );
-  // Solis has port 15022 / unit 3; Knox must not duplicate it.
+  // Solis owns unit 3 on its configured shared port; Knox must not duplicate it.
   await assert.rejects(
     controller.updateDevice({
       validated: {
         params: { deviceKey: 'knox' },
-        body: { port: 15022, unitId: 3 },
+        body: { port: getDevice('solis').getStatus().port, unitId: 3 },
       },
     }, {}),
     error => error.statusCode === 422,
@@ -252,7 +252,7 @@ test('running Knox keeps the same TCP server when irradiance changes through API
 
   const sim = getDevice('knox');
   await stopDevice('knox');
-  sim.configure({ host: '127.0.0.1', port, unitId: 3 });
+  sim.configure({ host: '127.0.0.1', port, unitId: 11 });
   const res = { status: () => res, json: payload => payload };
   const controller = new SimulatorController(
     { getStatus, getDevice, getValues: () => [] },
@@ -276,7 +276,7 @@ test('running Knox keeps the same TCP server when irradiance changes through API
   } finally {
     await stopDevice('knox');
     sim.configure({
-      host: '0.0.0.0', port: 502, unitId: 3,
+      host: '0.0.0.0', port: 502, unitId: 11,
       options: { availabilityPct: 80, ratingKw: 110, loadKw: 100 },
     });
   }
