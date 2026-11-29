@@ -88,7 +88,12 @@ The smoke test ran against MongoDB 127.0.0.1:27017 using a scratch DB `zero_expo
 - Sending a percent limit to ESINV returned 422.
 - A duplicate Unit ID 11 for SOFAR returned 422.
 
-**Localhost-only port-502 acceptance** (`backend/scripts/verify-knox-port502.js`, binds 127.0.0.1:502): **NOT RUN.** macOS returns EACCES for 127.0.0.1:502 without root, and elevated testing was not authorised.
+**Localhost-only port-502 acceptance** (`backend/scripts/verify-knox-port502.js`, 127.0.0.1:502, run once with `sudo` by the owner on 2026-11-29): **PASS**, all 10 checks.
+- Server started on 127.0.0.1:502 with Slave ID 11.
+- FC04 returned the Slave ID register and 88,000 W (110 kW rated at 80% availability).
+- FC06 write of 5000 to 5402 read back over FC03 as 50.00%; output followed to 44,000 W.
+- Remote OFF dropped output to 0 W; remote ON restored 44,000 W.
+- Port and Slave ID stayed editable (60847 / 17); an FC06 25% command then gave 22,000 W.
 
 ## Migration and UI verification
 
