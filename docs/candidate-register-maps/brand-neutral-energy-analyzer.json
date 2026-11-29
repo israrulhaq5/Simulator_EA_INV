@@ -1,0 +1,182 @@
+{
+  "title": "Three-phase energy analyzer — candidate Modbus map",
+  "source": "Three_Phase_Energy_Analyzer_User_Manual_Brand_Neutral.pdf, section 11",
+  "deviceIdentity": "Brand-neutral; match against nameplate before enabling",
+  "hardwareReference": {
+    "auxiliarySupply": "AC/DC 60–280 V",
+    "voltageSensing": "AC 20–500 V",
+    "currentInput": "AC 0.01–5 A; 5 A CT secondary",
+    "digitalInputs": 1,
+    "communication": "RS485 Modbus RTU",
+    "panelFront": "96 × 96 mm",
+    "cutout": "91 × 91 mm in manual; verify against physical panel before fitting"
+  },
+  "protocol": {
+    "supportedReadFunctions": [
+      3,
+      4
+    ],
+    "registerAddressNotation": "Hexadecimal start addresses; actual function code per register not specified in this manual",
+    "registerType": null,
+    "wordOrder": null,
+    "addressOffset": null,
+    "status": "CANDIDATE_ONLY",
+    "activationGate": "Confirm function code, register base, byte/word order, signedness, and scaling against installed firmware and local LCD readings before promoting to a runtime profile."
+  },
+  "registers": [
+    {
+      "start": "0x0042",
+      "name": "Phase A voltage",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "V",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0044",
+      "name": "Phase B voltage",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "V",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0046",
+      "name": "Phase C voltage",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "V",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x004C",
+      "name": "Line voltage AB",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "V",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0058",
+      "name": "Phase A current",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "A",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x005A",
+      "name": "Phase B current",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "A",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x005C",
+      "name": "Phase C current",
+      "dataType": "UINT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "A",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0064",
+      "name": "Phase A active power",
+      "dataType": "INT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "kW",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0066",
+      "name": "Phase B active power",
+      "dataType": "INT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "kW",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0068",
+      "name": "Phase C active power",
+      "dataType": "INT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "kW",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x006A",
+      "name": "Total active power",
+      "dataType": "INT32",
+      "length": 2,
+      "scaleFactor": 0.0001,
+      "unit": "kW",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x007F",
+      "name": "Total power factor",
+      "dataType": "INT16",
+      "length": 1,
+      "scaleFactor": 0.001,
+      "unit": "PF",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x0080",
+      "name": "Frequency",
+      "dataType": "UINT16",
+      "length": 1,
+      "scaleFactor": 0.01,
+      "unit": "Hz",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    },
+    {
+      "start": "0x008A",
+      "name": "Positive active energy, primary side",
+      "dataType": "FLOAT32",
+      "length": 2,
+      "scaleFactor": null,
+      "unit": "kWh",
+      "functionCode": null,
+      "registerType": null,
+      "enabled": false
+    }
+  ]
+}
