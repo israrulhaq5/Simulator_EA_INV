@@ -40,7 +40,7 @@ function closeServer(server) {
   });
 }
 
-test('six extended profiles enforce manual FC03/FC04/FC06/FC16 behavior over TCP', async () => {
+test('all eleven extended profiles enforce documented FC03/FC04 and only supported control writes over TCP', async () => {
   const port = await unusedTcpPort();
   const devices = EXTENDED_INVERTER_PROFILES.map((profile, index) => new SimulatorDevice({
     key: profile.identifier,
@@ -107,6 +107,13 @@ test('six extended profiles enforce manual FC03/FC04/FC06/FC16 behavior over TCP
           /exception|modbus/i,
           profile.identifier + ' must reject unsupported FC04',
         );
+      }
+
+      if (!simulator.writeFunctionCodes.includes(16)) {
+        assert.deepEqual(simulator.writeFunctionCodes, [], profile.identifier + ' read-only profiles must advertise no writes');
+        assert.ok(profile.registers.every((register) => !register.writable), profile.identifier + ' must remain read-only');
+        await assert.rejects(client.writeRegister(holding.address, 1), /exception|modbus/i, profile.identifier + ' must reject FC06');
+        continue;
       }
 
       const control = profile.registers.find((register) => register.key === simulator.powerControlKey);
