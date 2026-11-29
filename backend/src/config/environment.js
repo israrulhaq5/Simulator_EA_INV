@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const net = require('node:net');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -48,6 +49,14 @@ function readBoolean(name, defaultValue) {
   }
 
   throw configurationError(`${name} must be either "true" or "false".`);
+}
+
+function readIpAddress(name, defaultValue) {
+  const value = process.env[name] || defaultValue;
+  if (net.isIP(value) === 0) {
+    throw configurationError(`${name} must be a valid IPv4 or IPv6 address.`);
+  }
+  return value;
 }
 
 function readCsv(name, defaultValue) {
@@ -129,15 +138,16 @@ const config = Object.freeze({
     communicationLogRetentionDays: readInteger('COMMUNICATION_LOG_RETENTION_DAYS', 90, { min: 1, max: 3650 }),
   }),
   simulator: Object.freeze({
-    // Simulators are test slaves; start them automatically on boot in
-    // development so the controller and polls always find them online.
+    // Simulator slaves default to all interfaces in development. Installers
+    // set an explicit loopback or private-LAN address for production.
     autoStart: readBoolean('SIMULATOR_AUTO_START', environment !== 'production'),
+    tcpPort: readInteger('SIMULATOR_TCP_PORT', 502, { min: 1, max: 65535 }),
+    bindAddress: readIpAddress('SIMULATOR_BIND_ADDRESS', '0.0.0.0'),
   }),
   seeding: Object.freeze({
     builtinProfiles: readBoolean('SEED_BUILTIN_PROFILES', true),
   }),
 });
-
 
 module.exports = {
   config,
