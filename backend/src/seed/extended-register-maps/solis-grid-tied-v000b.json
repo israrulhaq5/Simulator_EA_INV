@@ -9,7 +9,7 @@
     {
       "key": "model_id_35000",
       "name": "Solis inverter type code",
-      "description": "Solis RS485_MODBUS Communication Protocol register 35000; 1020 identifies a three-phase inverter; no PDU offset.",
+      "description": "Solis inverter model ID: 1020 (three-phase) at register 35000; no PDU offset.",
       "address": 35000,
       "dataType": "UINT16",
       "length": 1,
