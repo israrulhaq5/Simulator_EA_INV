@@ -13,6 +13,7 @@ const { zeroExportService } = require('./services/zero-export.service');
 const { ensureBuiltinProfiles } = require('./seed/builtin-profiles');
 const { startAll, stopAll, applyPersistedSettings } = require('./simulator');
 const SimulatorSettingsRepository = require('./repositories/simulator-settings.repository');
+const DeviceRepository = require('./repositories/device.repository');
 
 let server;
 let shuttingDown = false;
@@ -46,7 +47,7 @@ async function shutdown(reason, exitCode = 0) {
       logger.close();
       process.exit(serverError ? 1 : exitCode);
     } catch (error) {
-      logger.error('Error while disconnecting SQLite during shutdown', {
+      logger.error('Error while disconnecting MongoDB during shutdown', {
         error: error.stack || error.message,
       });
       logger.close();
@@ -71,13 +72,20 @@ async function bootstrap() {
   if (config.simulator.autoStart) {
     try {
       // Persisted simulator settings (port, unit ID, options) win over defaults.
-      await applyPersistedSettings(new SimulatorSettingsRepository());
+      const settingsResults = await applyPersistedSettings(new SimulatorSettingsRepository(), new DeviceRepository());
+      for (const result of settingsResults) {
+        if (result.migratedPort || result.migratedUnitId) {
+          logger.info('Migrated legacy simulator settings', result);
+        }
+        if (result.error) {
+          logger.warn('Simulator settings need operator attention', result);
+        }
+      }
       const status = await startAll();
-      logger.info('Device simulators started', {
-        em500: status.devices.em500.state,
-        huawei: status.devices.huawei.state,
-        solis: status.devices.solis.state,
-      });
+      logger.info(
+        'Device simulators started',
+        Object.fromEntries(Object.entries(status.devices).map(([key, device]) => [key, `${device.state} unit ${device.unitId} port ${device.port}`])),
+      );
     } catch (error) {
       logger.error('Unable to start the device simulators', {
         error: error.stack || error.message,
