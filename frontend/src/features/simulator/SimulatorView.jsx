@@ -52,7 +52,7 @@ const DEVICE_DEFAULTS = {
   knox: {
     label: "Knox 110 kW inverter (AISWEI ASW GEN)",
     port: "502",
-    unitId: "3",
+    unitId: "11",
     ratingKw: "110",
     availabilityPct: "80",
   },
