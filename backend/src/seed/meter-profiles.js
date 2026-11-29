@@ -158,7 +158,7 @@ const KLEA_FIELDS = [[0,"phase_a_voltage","Phase 1 voltage L-N","phaseVoltageA"]
 const KLEA_REGISTERS = KLEA_FIELDS.map(([address,key,name]) => R(
  address,key,name,'FLOAT32',1,null,'Basic measurements','HOLDING_REGISTER','BIG_ENDIAN',
 ));
-const KLEA_VALUES = Object.fromEntries(KLEA_FIELDS.map(([,key,,,sourceKey]) => [key,sourceKey]));
+const KLEA_VALUES = Object.fromEntries(KLEA_FIELDS.map(([,key,,sourceKey]) => [key,sourceKey]));
 const KLEA_POWYS_PROFILE = P(
  'klea-220p-powys-3121-3122',
  'KLEA 220P / POWYS 3121 / POWYS 3122 energy analyzer',
