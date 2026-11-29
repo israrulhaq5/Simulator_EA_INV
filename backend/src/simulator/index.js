@@ -6,24 +6,37 @@ const { EM500_PROFILE } = require('../seed/em500.profile');
 const { HUAWEI_SUN2000_PROFILE } = require('../seed/huawei-sun2000.profile');
 const { SOLIS_PROFILE } = require('../seed/solis-inverter.profile');
 const { SUNGROW_PROFILE } = require('../seed/sungrow-inverter.profile');
+const { KNOX_ASW110_PROFILE } = require('../seed/knox-asw110.profile');
+const { EXTENDED_INVERTER_PROFILES } = require('../seed/extended-inverter-profiles');
+const { METER_SIMULATOR_PROFILES } = require('../seed/meter-profiles');
+
+const MODBUS_TCP_PORT = 502;
+const LEGACY_DEFAULT_PORTS = Object.freeze({
+  em500: 15020,
+  huawei: 15021,
+  solis: 15022,
+  sungrow: 15023,
+});
 
 /**
  * Simulator farm: one or more Modbus TCP slaves.
  *
  * Devices that share the same host:port are served by ONE shared TCP server
  * and are distinguished by unit ID — exactly like an RS485 bus bridged over
- * TCP. Default layout: EM500 meter (15020/unit 1), Huawei SUN2000 inverter
- * (15021/unit 2), Solis inverter (15022/unit 3); any of them can be moved to
- * the same port via the UI/API as long as unit IDs stay unique.
+ * TCP. All built-in devices share the standard Modbus TCP port 502 and are
+ *  distinguished by unique unit IDs: EM500 (1), Huawei SUN2000 (2), Solis (3),
+ *  Sungrow (4), SOFAR 110KTL (5), Growatt MAX (6), Deye/NITROX (7), FoxESS (8),
+ *  GoodWe Hybrid (9), ESINV (10), Knox/AISWEI (11), CN310 (12), WM15 (13),
+ *  DJSF1352-RN (14), GoodWe XS G3 (15), Growatt RTU II V1.05 (16), Iskra MC3x0x (17), SMA CORE1 STP 50-40 (18).
  */
-const simulatorDevices = Object.freeze({
+const baseSimulatorDevices = {
   em500: new SimulatorDevice({
     key: 'em500',
     deviceType: 'EM500 meter',
     profile: EM500_PROFILE,
     defaultConfiguration: {
       host: '0.0.0.0',
-      port: 15020,
+      port: MODBUS_TCP_PORT,
       unitId: 1,
       updateIntervalMs: 1000,
       options: {
@@ -37,7 +50,7 @@ const simulatorDevices = Object.freeze({
     profile: HUAWEI_SUN2000_PROFILE,
     defaultConfiguration: {
       host: '0.0.0.0',
-      port: 15021,
+      port: MODBUS_TCP_PORT,
       unitId: 2,
       updateIntervalMs: 1000,
       options: {
@@ -53,7 +66,7 @@ const simulatorDevices = Object.freeze({
     profile: SOLIS_PROFILE,
     defaultConfiguration: {
       host: '0.0.0.0',
-      port: 15022,
+      port: MODBUS_TCP_PORT,
       unitId: 3,
       updateIntervalMs: 1000,
       options: {
@@ -69,7 +82,7 @@ const simulatorDevices = Object.freeze({
     profile: SUNGROW_PROFILE,
     defaultConfiguration: {
       host: '0.0.0.0',
-      port: 15023,
+      port: MODBUS_TCP_PORT,
       unitId: 4,
       updateIntervalMs: 1000,
       options: {
@@ -79,13 +92,90 @@ const simulatorDevices = Object.freeze({
       },
     },
   }),
+  knox: new SimulatorDevice({
+    key: 'knox',
+    deviceType: 'Knox 110 kW inverter',
+    profile: KNOX_ASW110_PROFILE,
+    defaultConfiguration: {
+      host: '0.0.0.0',
+      port: MODBUS_TCP_PORT,
+      unitId: 11,
+      updateIntervalMs: 1000,
+      options: { ratingKw: 110, availabilityPct: 80, loadKw: 100 },
+    },
+  }),
+};
+
+const extendedSimulatorDevices = Object.fromEntries(
+  EXTENDED_INVERTER_PROFILES.map((profile, index) => {
+    const simulator = profile.metadata?.simulator || {};
+    const key = simulator.deviceKey || profile.identifier.split('-')[0];
+    const ratingKw = Number(simulator.ratingKw) || 100;
+    return [key, new SimulatorDevice({
+      key, deviceType: profile.name, profile,
+      defaultConfiguration: {
+        host: '0.0.0.0', port: MODBUS_TCP_PORT,
+        unitId: Number(simulator.unitId) || index + 5,
+        updateIntervalMs: 1000,
+        options: { ratingKw, availabilityPct: 80, loadKw: 100, zeroFillGaps: false },
+      },
+    })];
+  }),
+);
+const meterSimulatorDevices = Object.fromEntries(
+  METER_SIMULATOR_PROFILES.map((profile) => {
+    const simulator = profile.metadata?.simulator || {};
+    const key = simulator.deviceKey;
+    return [key, new SimulatorDevice({
+      key, deviceType: profile.name, profile,
+      defaultConfiguration: {
+        host: '0.0.0.0', port: MODBUS_TCP_PORT, unitId: Number(simulator.unitId),
+        updateIntervalMs: 1000,
+        options: {
+          loadKw: 100,
+          zeroFillGaps: false,
+          ...(simulator.deviceKey === 'iskra-mc3x0x' ? { ratedCurrentA: 1000, ratedVoltageV: 230, ratedFrequencyHz: 50 } : {}),
+        },
+      },
+    })];
+  }),
+);
+
+const LEGACY_KNOX_UNIT_ID = 3;
+const KNOX_UNIT_ID = 11;
+const WILDCARD_HOSTS = Object.freeze(['0.0.0.0', '::']);
+
+function endpointsOverlap(left, right) {
+  return left.port === right.port && (
+    left.host === right.host
+    || WILDCARD_HOSTS.includes(left.host)
+    || WILDCARD_HOSTS.includes(right.host)
+  );
+}
+
+const simulatorDevices = Object.freeze({
+  ...baseSimulatorDevices,
+  ...extendedSimulatorDevices,
+  ...meterSimulatorDevices,
 });
+
+const START_ORDER = Object.freeze([
+  'huawei', 'solis', 'sungrow',
+  'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'em500',
+]);
 
 // host:port -> { server, devices: Set }
 const sharedServers = new Map();
 
 function getDevice(key) {
   return simulatorDevices[key] || null;
+}
+
+function orderedDevices() {
+  const ordered = START_ORDER.map((key) => simulatorDevices[key]).filter(Boolean);
+  const included = new Set(ordered);
+  return ordered.concat(Object.values(simulatorDevices).filter((device) => !included.has(device)));
 }
 
 function portKeyOf(device) {
@@ -107,8 +197,8 @@ function buildSharedVector(devices) {
   const call = (fnName, args) => {
     const unitId = args[args.length - 1];
     const device = byUnit.get(unitId) || (unitId === 0 ? devices[0] : undefined);
-    if (!device) {
-      throw modbusError(`No simulated device on unit ${unitId}.`, 0x0b);
+    if (!device || device.getStatus().state !== 'RUNNING') {
+      throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
     }
     return device.createVector()[fnName](...args);
   };
@@ -144,12 +234,9 @@ function closeSharedServer(key) {
 async function startSharedGroup(devices) {
   if (devices.length === 0) return;
 
-  // Release any self-owned servers first.
-  await Promise.all(devices.map((device) => device.stop()));
-
   const key = portKeyOf(devices[0]);
 
-  // Unit IDs must be unique within a shared port.
+  // Validate collisions before stopping any device or disrupting a live listener.
   const units = new Set();
   for (const device of devices) {
     const unitId = device.configuration.unitId;
@@ -161,6 +248,7 @@ async function startSharedGroup(devices) {
     units.add(unitId);
   }
 
+  await Promise.all(devices.map((device) => device.stop()));
   await closeSharedServer(key);
 
   const vector = buildSharedVector(devices);
@@ -169,7 +257,17 @@ async function startSharedGroup(devices) {
     port: devices[0].configuration.port,
     unitID: 255, // respond to every unit ID; the vector dispatches
   });
-  await waitForServer(server);
+  try {
+    await waitForServer(server);
+  } catch (error) {
+    const port = devices[0].configuration.port;
+    if (error?.code === 'EACCES' && port < 1024) {
+      error.message = `Permission denied binding privileged Modbus TCP port ${port}. On Linux grant CAP_NET_BIND_SERVICE to the Node service; do not run the simulator as root.`;
+    } else if (error?.code === 'EADDRINUSE') {
+      error.message = `Modbus TCP endpoint ${devices[0].configuration.host}:${port} is already in use.`;
+    }
+    throw error;
+  }
 
   const attached = new Set();
   sharedServers.set(key, { server, devices: attached });
@@ -182,23 +280,14 @@ async function startSharedGroup(devices) {
 /** Group every farm device by host:port and start one shared server per port. */
 async function startAll() {
   const groups = new Map();
-  for (const device of Object.values(simulatorDevices)) {
+  // Preserve inverter-before-meter order inside each shared host:port group.
+  for (const device of orderedDevices()) {
     const groupKey = portKeyOf(device);
     if (!groups.has(groupKey)) groups.set(groupKey, []);
     groups.get(groupKey).push(device);
   }
-  // Start the inverters before the meter so the coupled meter's first tick
-  // already sees every inverter's output (grid = load - inverters).
-  const order = ['huawei', 'solis', 'sungrow', 'em500'];
-  const orderedGroups = [];
-  for (const key of order) {
-    const groupKey = portKeyOf(simulatorDevices[key]);
-    if (groups.has(groupKey) && !orderedGroups.includes(groupKey)) {
-      orderedGroups.push(groupKey);
-    }
-  }
-  for (const groupKey of orderedGroups) {
-    await startSharedGroup(groups.get(groupKey));
+  for (const group of groups.values()) {
+    await startSharedGroup(group);
   }
   return getStatus();
 }
@@ -215,7 +304,7 @@ async function startDevice(key) {
   const device = getDevice(key);
   if (!device) return getStatus();
   const groupKey = portKeyOf(device);
-  const group = Object.values(simulatorDevices).filter(
+  const group = orderedDevices().filter(
     (candidate) => portKeyOf(candidate) === groupKey,
   );
   await startSharedGroup(group);
@@ -243,24 +332,126 @@ async function stopDevice(key) {
 }
 
 /** Apply persisted settings (port, unit ID, options) to every device. */
-async function applyPersistedSettings(settingsRepository) {
+async function applyPersistedSettings(settingsRepository, deviceRepository) {
   const results = [];
   for (const key of Object.keys(simulatorDevices)) {
+    let applied = false;
+    let migratedPort = false;
+    let migratedUnitId = false;
+    let linkedDeviceSynced = false;
+    let errorMessage = null;
+
     try {
       const saved = await settingsRepository.get(key);
       if (saved) {
         const { key: ignoredKey, createdAt, updatedAt, _id, ...settings } = saved;
         void ignoredKey; void createdAt; void updatedAt; void _id;
+
+        // Migrate only the four old built-in defaults. Operator-selected ports
+        // are preserved, while old linked EMS records are synchronized below.
+        if (settings.port === LEGACY_DEFAULT_PORTS[key]) {
+          settings.port = MODBUS_TCP_PORT;
+          migratedPort = true;
+        }
+
+        // Knox previously defaulted to Unit ID 3, which now collides with Solis
+        // on the shared listener. Move only that legacy default, and only when
+        // the collision is real and Unit ID 11 is free on the same endpoint.
+        if (key === 'knox' && settings.unitId === LEGACY_KNOX_UNIT_ID) {
+          const candidate = { ...simulatorDevices.knox.getStatus(), ...settings };
+          const holderOf = (unitId) => Object.entries(simulatorDevices).find(
+            ([otherKey, other]) => otherKey !== 'knox' && endpointsOverlap(other.getStatus(), candidate)
+              && other.getStatus().unitId === unitId,
+          );
+          if (holderOf(LEGACY_KNOX_UNIT_ID) && !holderOf(KNOX_UNIT_ID)) {
+            settings.unitId = KNOX_UNIT_ID;
+            migratedUnitId = true;
+          }
+        }
+
         simulatorDevices[key].configure(settings);
-        results.push({ key, applied: true });
-      } else {
-        results.push({ key, applied: false });
+        applied = true;
+
+        if (migratedPort || migratedUnitId) {
+          await settingsRepository.save(key, settings);
+        }
       }
     } catch (error) {
-      results.push({ key, applied: false, error: error.message });
+      errorMessage = error.message;
+    }
+
+    // Keep the EMS polling records on the same port/unit ID as their simulator.
+    // This also fixes existing installations that have no saved simulator
+    // settings but still have linked device records using the old ports.
+    if (deviceRepository) {
+      try {
+        const status = simulatorDevices[key].getStatus();
+        const linked = await deviceRepository.findOne({
+          identifier: `${key}-simulator`,
+        });
+        if (linked) {
+          const patch = {};
+          if (linked.unitId !== status.unitId) {
+            patch.unitId = status.unitId;
+          }
+          if (linked.connection?.port !== status.port) {
+            patch.connection = {
+              protocol: linked.connection?.protocol || 'TCP',
+              host: linked.connection?.host || '127.0.0.1',
+              port: status.port,
+            };
+          }
+          if (Object.keys(patch).length > 0) {
+            await deviceRepository.updateById(linked._id, patch);
+            linkedDeviceSynced = true;
+          }
+        }
+      } catch (error) {
+        errorMessage = errorMessage
+          ? `${errorMessage}; linked device sync: ${error.message}`
+          : `linked device sync: ${error.message}`;
+      }
+    }
+
+    results.push({
+      key,
+      applied,
+      ...(migratedPort ? { migratedPort: true } : {}),
+      ...(migratedUnitId ? { migratedUnitId: true } : {}),
+      ...(linkedDeviceSynced ? { linkedDeviceSynced: true } : {}),
+      ...(errorMessage ? { error: errorMessage } : {}),
+    });
+  }
+
+  // Custom operator settings are never rewritten, but conflicting ones are
+  // reported so startup and the UI can surface them instead of hiding them.
+  for (const conflict of findUnitConflicts()) {
+    for (const key of conflict.keys) {
+      const result = results.find((entry) => entry.key === key);
+      const message = `Duplicate Unit ID ${conflict.unitId} on ${conflict.endpoint} (${conflict.keys.join(', ')}).`;
+      result.conflict = message;
+      result.error = result.error ? `${result.error}; ${message}` : message;
     }
   }
   return results;
+}
+
+/** Report every Unit ID claimed by more than one device on one TCP endpoint. */
+function findUnitConflicts() {
+  const entries = Object.entries(simulatorDevices).map(([key, device]) => [key, device.getStatus()]);
+  const conflicts = [];
+  const seen = new Set();
+  for (const [key, status] of entries) {
+    if (seen.has(key)) continue;
+    const keys = entries
+      .filter(([, other]) => other.unitId === status.unitId && endpointsOverlap(other, status))
+      .map(([otherKey]) => otherKey);
+    if (keys.length > 1) {
+      keys.forEach((otherKey) => seen.add(otherKey));
+      conflicts.push({ unitId: status.unitId, endpoint: `${status.host}:${status.port}`, keys });
+    }
+  }
+  return conflicts;
 }
 
 function getStatus() {
@@ -284,6 +475,7 @@ function getValues(key) {
 module.exports = {
   applyPersistedSettings,
   buildSharedVector,
+  findUnitConflicts,
   getDevice,
   getStatus,
   getValues,
