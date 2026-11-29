@@ -162,7 +162,7 @@ const simulatorDevices = Object.freeze({
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
   'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
-  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'em500', 'sma-core1',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'em500',
 ]);
 
 // host:port -> { server, devices: Set }
