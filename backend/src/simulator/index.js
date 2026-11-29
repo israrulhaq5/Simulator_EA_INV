@@ -121,7 +121,7 @@ const simulatorDevices = Object.freeze({
 
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
-  'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv',
+  'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
   'em500',
 ]);
 
