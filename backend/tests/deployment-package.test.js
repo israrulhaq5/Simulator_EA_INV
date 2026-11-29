@@ -8,6 +8,9 @@ const test = require('node:test');
 const repositoryRoot = path.resolve(__dirname, '../..');
 const backendRoot = path.join(repositoryRoot, 'backend');
 
+const bashCheck = spawnSync('bash', ['--version'], { encoding: 'utf8' });
+const hasBash = bashCheck.status === 0;
+
 function runNode(source, extraEnvironment = {}) {
   return spawnSync(process.execPath, ['-e', source], {
     cwd: backendRoot,
@@ -21,7 +24,7 @@ function runNode(source, extraEnvironment = {}) {
   });
 }
 
-test('portable Linux install and acceptance scripts pass bash syntax validation', () => {
+test('portable Linux install and acceptance scripts pass bash syntax validation', { skip: !hasBash && 'bash is not installed on this host' }, () => {
   const scripts = [
     'deploy/linux/install.sh',
     'deploy/linux/acceptance.sh',
