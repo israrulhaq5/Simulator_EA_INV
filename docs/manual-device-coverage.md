@@ -2,7 +2,7 @@
 
 ## Integrated in the 18-device Modbus TCP farm
 
-All devices share TCP port 502 by default and use distinct Unit IDs.
+All devices share the configured TCP port (default 502) and use distinct Unit IDs.
 
 | Unit ID | Device/profile |
 |---:|---|
@@ -46,11 +46,11 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 
 | Device/document | Reason |
 |---|---|
-| KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but directs integrators to the supplier for the Modbus-RTU protocol. A vendor-attributed V4.3 protocol mirror was recovered from Scribd, but no vendor-hosted copy was verified and the document does not specify 32-bit float word order. The V4.4 manual does not confirm that protocol revision. |
-| AOTAI ASP-500/630KTL | Gmail contains the vendor-sent `AOTAI Inverter Modbus communication protocol 1.5.8.1.pdf`, which includes some ASP-500K/TL and ASP-630K/KTL entries. However, the accompanying vendor email states applicability for ASP-30–50KTLC-Plus. High-power applicability, AC power/reactive-power scaling, and control-register semantics need written confirmation before implementation. |
+| KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
+| AOTAI ASP-500/630KTL | Vendor-sent protocol 1.5.8.1 contains sections for ASP-500K/TL and ASP-630K/KTL, but the vendor email explicitly confirms applicability only for ASP-30–50KTLC-Plus. Do not apply the high-power tables to ASP-500/630KTL without written model/firmware confirmation. |
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
-| Solis S6 Hybrid 80–125 kW | Gmail contains `Solis_S6_Hybrid_80-125kW_Modbus_Register_Reference.pdf` (194 monitoring and 191 control/time entries), but it is a compiled engineering reference without reliable data types, scales, word order or write permissions. The official S6 manual directs integrators to local Solis service for the protocol. Support case 1054433 only routed the request to Pakistan service. |
-| Generic three-phase energy analyzer | Drive contains a KLEA-220P / POWYS 3121/3122 Modbus manual, but its auxiliary supply (85–300 VAC/DC and 18–70 VDC) and measurement ranges do not match the separately recorded generic analyzer specification (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout). Do not assign that map without a matching nameplate. |
+| Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
+| Generic three-phase energy analyzer | Drive contains a KLEA-220P / POWYS 3121/3122 Modbus manual, but its auxiliary supply and measurement ranges do not match the separately recorded generic analyzer specification (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout). Do not assign that map without a matching nameplate. |
 | SICES MC200 | Generator controller, not an inverter or meter; keep as a separate controller-simulator scope. |
 
 ## Safety boundaries
@@ -60,31 +60,24 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
 - SMA's separate write-only external-control activation command is disabled; the two documented active-power setpoints are simulated independently.
+- AOTAI protocol 1.5.8.1 is not treated as confirmed for ASP-500/630KTL based solely on a vendor email that confirms the 30–50KTLC-Plus family.
+- The Solis S6 compiled reference is not treated as sufficient evidence for engineering-value scaling or live control.
 
 ## Iskra MC3x0x mapping boundary
 
 The Iskra profile implements the manual's normalized measurement table using PDU offsets 801–880 (73 listed registers). The simulator defaults its configurable CT primary rating to 1,000 A (rated voltage 230 V, frequency 50 Hz); adjust these to match the actual installation. The manual's 3xxxx input-register references start at 30000, so source reference 30801 is read at FC04 PDU address 801; these are not literal wire addresses. The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
 
-## External-source review and remaining evidence needed
+## Required before remaining device profiles can be implemented safely
 
-- **KPM37:** V4.4 user manual supplies RS485 defaults but no register map. The V4.3 vendor-attributed protocol mirror has a register table but not an authenticated vendor-hosted revision or explicit 32-bit word order.
-- **AOTAI ASP-500/630KTL:** vendor-sent protocol file contains high-power references, but the email's applicability statement names ASP-30–50KTLC-Plus. Obtain written confirmation for ASP-500/630KTL and the exact firmware.
-- **Axpert VM IV:** confirm whether the intended simulator is a separate Voltronic serial-command emulator or whether the exact inverter firmware supports a Modbus interface. The BMS RS485 port is not proof of inverter Modbus telemetry.
-- **Solis S6 80–125 kW:** obtain the original Solis protocol revision for the exact inverter/logger firmware, including data types, word order, scale factors, function codes and write permissions.
-- **Generic energy analyzer:** confirm the exact manufacturer/model and firmware from the nameplate, then obtain its matching protocol table.
-- **SMA CORE1:** profile implemented for STP 50-40 / STP 50-JP-40 only. Confirm the actual nameplate and firmware before physical commissioning.
-
-### Required before the remaining profiles can be implemented safely
-
-1. KPM37 official protocol revision and 32-bit float word order.
-2. AOTAI confirmation that protocol 1.5.8.1 applies to ASP-500/630KTL, plus the missing high-power scales/control semantics.
-3. Axpert VM IV protocol selection: Voltronic serial commands versus a confirmed Modbus interface.
-4. Solis S6-EH3P(80-125)K10-NV-YD-H original register table and firmware revision.
-5. Generic three-phase analyzer exact manufacturer, model and firmware, plus its matching protocol table.
+1. KPM37 official Modbus-RTU register map from the manufacturer, including data types, scaling, word order and function codes.
+2. Written AOTAI confirmation that protocol 1.5.8.1 applies to ASP-500/630KTL and the exact firmware.
+3. Axpert VM IV protocol selection: Voltronic serial-command emulator versus a confirmed inverter Modbus interface.
+4. Original Solis S6-EH3P(80-125)K10-NV-YD-H register table for the exact inverter/logger firmware, including data types, signedness, word order, scaling, function codes and write permissions.
+5. Generic analyzer exact manufacturer, model and firmware, plus its matching protocol table.
+6. SMA CORE1 physical nameplate and firmware confirmation before field commissioning; the current software profile is for STP 50-40 / STP 50-JP-40 only.
 
 No empty or guessed profiles are added for these blockers. The implemented SMA profile is a software simulation only; no physical commissioning has been performed.
 
+## Portable Linux package boundary
 
-## Orange Pi SQLite package boundary
-
-The 18 profile definitions and generic simulator runtime are included in the SQLite branch. The Orange Pi package serves all profiles on one shared TCP 502 listener (Unit IDs 1–18). The Pi installer and acceptance script do not deploy to a device automatically; run them only after reviewing the target board, backup and network isolation. The automated farm acceptance checks every device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 18 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 18 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
