@@ -9,7 +9,8 @@ BACKUP_DIR=${BACKUP_DIR:-/var/backups/automatrix-simulator}
 [[ -f "$SQLITE_PATH" ]] || { echo "SQLite database not found: $SQLITE_PATH" >&2; exit 1; }
 [[ "$BACKUP_DIR" == /* && "$BACKUP_DIR" != *$'\\n'* ]] || { echo "BACKUP_DIR must be an absolute path." >&2; exit 1; }
 install -d -m 0700 "$BACKUP_DIR"
-destination="$(mktemp "$BACKUP_DIR/zero-export-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX.sqlite")"
+destination="$(mktemp --suffix=.sqlite "$BACKUP_DIR/zero-export-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")"
+trap 'rm -f "$destination"' ERR
 
 python3 - "$SQLITE_PATH" "$destination" <<'PY'
 import sqlite3
@@ -29,4 +30,5 @@ finally:
 PY
 
 chmod 0600 "$destination"
+trap - ERR
 echo "SQLite backup verified: $destination"
