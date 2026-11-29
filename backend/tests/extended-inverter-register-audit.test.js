@@ -28,7 +28,7 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'sma-core1-stp50-40': { count: 38, holding: 4, input: 34 },
     'aotai-asp500ktl': { count: 36, holding: 36, input: 0 },
     'aotai-asp630ktl': { count: 36, holding: 36, input: 0 },
-    'solis-grid-tied-v000b': { count: 46, holding: 0, input: 46 },
+    'solis-grid-tied-v000b': { count: 48, holding: 0, input: 48 },
   };
 
   const expectedFunctions = {
