@@ -10,7 +10,7 @@ const { KNOX_ASW110_PROFILE } = require('../src/seed/knox-asw110.profile');
 
 const HOST = '127.0.0.1';
 const FIRST_PORT = 502;
-const FIRST_ID = 3;
+const FIRST_ID = 11;
 const SECOND_ID = 17;
 
 async function availablePort() {
