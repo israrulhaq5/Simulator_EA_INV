@@ -11,6 +11,7 @@ const GROWATT_RTU_II_MAP = require('./extended-register-maps/growatt-rtu-ii-v105
 const SMA_CORE1_MAP = require('./extended-register-maps/sma-core1-stp50-40.json');
 const AOTAI_ASP500_MAP = require('./extended-register-maps/aotai-asp500-630ktl.json');
 const AOTAI_ASP630_MAP = require('./extended-register-maps/aotai-asp630ktl.json');
+const SOLIS_GRID_TIED_MAP = require('./extended-register-maps/solis-grid-tied-v000b.json');
 
 function keyAt(registers, address, registerType = 'HOLDING_REGISTER') {
   return registers.find(
@@ -218,6 +219,19 @@ const SMA_CORE1_PROFILE = makeProfile(
     statusValues: { running: 295, stopped: 381 },
     deviceKey: 'sma-core1',
     unitId: 18,
+  },
+);
+
+const SOLIS_GRID_TIED_PROFILE = makeProfile(
+  'solis-grid-tied-v000b',
+  'Solis grid-tied 3-phase inverter (legacy RS485 protocol)',
+  SOLIS_GRID_TIED_MAP,
+  {
+    addressing: 'FC04 input registers. Register 35000 uses the literal PDU address; 3X registers 3000–39999 use manual address minus one, exactly as specified in protocol sections 5.2–5.3.',
+    readFunctionCodes: [4],
+    writeFunctionCodes: [],
+    deviceKey: 'solis-grid',
+    unitId: 22,
   },
 );
 
