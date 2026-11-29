@@ -37,7 +37,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
-| 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |\n| 23 | SICES MC200 generator controller (read-only input registers) |
+| 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |
+| 23 | SICES MC200 generator controller (read-only input registers) |
 
 All devices share the configured simulator TCP port and have distinct Unit IDs. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
