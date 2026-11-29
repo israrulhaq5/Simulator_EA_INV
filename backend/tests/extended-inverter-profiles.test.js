@@ -77,7 +77,7 @@ test('eleven extended inverter devices are registered on TCP 502 with unit IDs 5
   assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 21);
 });
 
-test('all nine profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
+test('all eleven profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
   const devices = Object.values(simulatorDevices);
   const vector = buildSharedVector(devices);
 
