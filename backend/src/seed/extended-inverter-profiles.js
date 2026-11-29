@@ -175,7 +175,7 @@ const GROWATT_RTU_II_PROFILE = makeProfile(
 
 
 const AOTAI_ASP500_PROFILE = makeProfile(
-  'aotai-asp500-630ktl',
+  'aotai-asp500ktl',
   'AOTAI ASP-500KTL / ASP-630KTL inverter',
   AOTAI_ASP500_MAP,
   {
