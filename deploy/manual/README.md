@@ -32,6 +32,7 @@ mkdir -p "$HOME/.local/share/automatrix-simulator"
 export NODE_ENV=production
 export HOST=127.0.0.1
 export PORT=3001
+export CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 export SQLITE_PATH="$HOME/.local/share/automatrix-simulator/zero-export.sqlite"
 export SIMULATOR_AUTO_START=true
 export SIMULATOR_TCP_PORT=1502
@@ -47,6 +48,7 @@ New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 $env:NODE_ENV = "production"
 $env:HOST = "127.0.0.1"
 $env:PORT = "3001"
+$env:CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
 $env:SQLITE_PATH = Join-Path $DataDir "zero-export.sqlite"
 $env:SIMULATOR_AUTO_START = "true"
 $env:SIMULATOR_TCP_PORT = "1502"
