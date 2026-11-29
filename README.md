@@ -93,6 +93,8 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
+- [SQLite online backup utility](deploy/linux/backup.sh)
+- [Runtime environment example](deploy/linux/automatrix-simulator.env.example)
 - [Manual device coverage and evidence gaps](docs/manual-device-coverage.md)
 - [GitHub Actions](https://github.com/israrulhaq5/Simulator_EA_INV/actions)
 
