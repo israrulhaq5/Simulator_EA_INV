@@ -12,7 +12,7 @@ test('legacy Solis grid-tied profile follows FC04 3X offset and 35000 no-offset 
   assert.deepEqual(p.metadata.simulator.readFunctionCodes, [4]);
   assert.deepEqual(p.metadata.simulator.writeFunctionCodes, []);
   assert.equal(p.metadata.simulator.unitId, 22);
-  assert.equal(byKey.get('inverter_type').address, 35000);
+  assert.equal(byKey.get('model_id_35000').address, 35000);
   assert.equal(byKey.get('product_model').address, 2999);
   assert.equal(byKey.get('active_power').address, 3004);
   assert.equal(byKey.get('active_power').length, 2);
