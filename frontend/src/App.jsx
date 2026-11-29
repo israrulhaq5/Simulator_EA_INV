@@ -252,7 +252,7 @@ function App() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <strong>Backend connection unavailable.</strong> {data.backendError}{" "}
-            Start the API and MongoDB, then refresh this dashboard.
+            Start the API and confirm SQLite is ready, then refresh this dashboard.
           </div>
         </div>
       )}

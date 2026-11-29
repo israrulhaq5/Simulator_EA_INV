@@ -1,6 +1,7 @@
 'use strict';
 
 const ModbusRTU = require('modbus-serial');
+const { config } = require('../config/environment');
 const { SimulatorDevice, waitForServer } = require('./simulator-device');
 const { EM500_PROFILE } = require('../seed/em500.profile');
 const { HUAWEI_SUN2000_PROFILE } = require('../seed/huawei-sun2000.profile');
@@ -10,7 +11,8 @@ const { KNOX_ASW110_PROFILE } = require('../seed/knox-asw110.profile');
 const { EXTENDED_INVERTER_PROFILES } = require('../seed/extended-inverter-profiles');
 const { METER_SIMULATOR_PROFILES } = require('../seed/meter-profiles');
 
-const MODBUS_TCP_PORT = 502;
+const MODBUS_TCP_PORT = config.simulator.tcpPort;
+const SIMULATOR_BIND_ADDRESS = config.simulator.bindAddress;
 const LEGACY_DEFAULT_PORTS = Object.freeze({
   em500: 15020,
   huawei: 15021,
@@ -35,7 +37,7 @@ const baseSimulatorDevices = {
     deviceType: 'EM500 meter',
     profile: EM500_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0',
+      host: SIMULATOR_BIND_ADDRESS,
       port: MODBUS_TCP_PORT,
       unitId: 1,
       updateIntervalMs: 1000,
@@ -49,7 +51,7 @@ const baseSimulatorDevices = {
     deviceType: 'Huawei SUN2000 inverter',
     profile: HUAWEI_SUN2000_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0',
+      host: SIMULATOR_BIND_ADDRESS,
       port: MODBUS_TCP_PORT,
       unitId: 2,
       updateIntervalMs: 1000,
@@ -65,7 +67,7 @@ const baseSimulatorDevices = {
     deviceType: 'Solis inverter',
     profile: SOLIS_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0',
+      host: SIMULATOR_BIND_ADDRESS,
       port: MODBUS_TCP_PORT,
       unitId: 3,
       updateIntervalMs: 1000,
@@ -81,7 +83,7 @@ const baseSimulatorDevices = {
     deviceType: 'Sungrow inverter',
     profile: SUNGROW_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0',
+      host: SIMULATOR_BIND_ADDRESS,
       port: MODBUS_TCP_PORT,
       unitId: 4,
       updateIntervalMs: 1000,
@@ -97,7 +99,7 @@ const baseSimulatorDevices = {
     deviceType: 'Knox 110 kW inverter',
     profile: KNOX_ASW110_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0',
+      host: SIMULATOR_BIND_ADDRESS,
       port: MODBUS_TCP_PORT,
       unitId: 11,
       updateIntervalMs: 1000,
@@ -114,7 +116,7 @@ const extendedSimulatorDevices = Object.fromEntries(
     return [key, new SimulatorDevice({
       key, deviceType: profile.name, profile,
       defaultConfiguration: {
-        host: '0.0.0.0', port: MODBUS_TCP_PORT,
+        host: SIMULATOR_BIND_ADDRESS, port: MODBUS_TCP_PORT,
         unitId: Number(simulator.unitId) || index + 5,
         updateIntervalMs: 1000,
         options: { ratingKw, availabilityPct: 80, loadKw: 100, zeroFillGaps: false },
@@ -129,7 +131,7 @@ const meterSimulatorDevices = Object.fromEntries(
     return [key, new SimulatorDevice({
       key, deviceType: profile.name, profile,
       defaultConfiguration: {
-        host: '0.0.0.0', port: MODBUS_TCP_PORT, unitId: Number(simulator.unitId),
+        host: SIMULATOR_BIND_ADDRESS, port: MODBUS_TCP_PORT, unitId: Number(simulator.unitId),
         updateIntervalMs: 1000,
         options: {
           loadKw: 100,
