@@ -218,6 +218,7 @@ class ZeroExportService {
     return {
       ...input,
       inverterRegisterAddress: inverterRegister.address,
+      inverterRegisterScaleFactor: inverterRegister.scaleFactor ?? 0.1,
       meterDeviceId: meterDevice._id,
       inverterDeviceId: inverterDevice._id,
       simulation: input.simulation ?? { enabled: false, loadKw: 100 },
@@ -286,15 +287,15 @@ class ZeroExportService {
         return;
       }
 
-      const inverterDevice = await this.deviceRepository.findById(configuration.inverterDeviceId);
+      const inverterDevice = await (this.deviceRepository.findByIdForPolling
+        ? this.deviceRepository.findByIdForPolling(configuration.inverterDeviceId)
+        : this.deviceRepository.findById(configuration.inverterDeviceId));
       if (!inverterDevice) {
         await this.recordMiss(configuration, 'Inverter device no longer exists.');
         return;
       }
 
-      await this.connectionManager.execute(inverterDevice, 'zero-export', async (client) => {
-        await client.writeRegister(configuration.inverterRegisterAddress, next);
-      });
+      await this.writeDerating(inverterDevice, configuration, next);
 
       this.deratingRaw = next;
       this.lastError = null;
@@ -338,9 +339,13 @@ class ZeroExportService {
         return { ok: false, reason: 'Simulated inverter output is stale or missing.' };
       }
       const loadKw = configuration.simulation.loadKw ?? 0;
+      const inverterUnit = String(inverterPower.unit || '').toLowerCase();
+      const inverterPowerKw = inverterUnit === 'w'
+        ? Number(inverterPower.value) / 1000
+        : Number(inverterPower.value);
       return {
         ok: true,
-        gridKw: loadKw - Number(inverterPower.value),
+        gridKw: loadKw - inverterPowerKw,
         source: 'SIMULATION',
       };
     }
@@ -369,23 +374,64 @@ class ZeroExportService {
     ) {
       try {
         await this.writeFailsafe(configuration);
+        this.failsafeWritten = true;
       } catch (error) {
+        this.failsafeWritten = false;
+        this.lastError = {
+          message: `Failsafe command failed: ${String(error.message || 'unknown write error').slice(0, 400)}`,
+          occurredAt: new Date(),
+        };
         this.logger.error('Zero-export failsafe write failed', {
           error: error.stack || error.message,
         });
       }
-      this.failsafeWritten = true;
     }
   }
 
+  async writeDerating(inverterDevice, configuration, normalizedDerating) {
+    const register = inverterDevice.registerProfile?.registers?.find(
+      (item) => item.key === configuration.inverterRegisterKey,
+    );
+    const scaleFactor = Number(
+      configuration.inverterRegisterScaleFactor ?? register?.scaleFactor ?? 0.1,
+    );
+    if (!Number.isFinite(scaleFactor) || scaleFactor <= 0) {
+      throw new Error('Inverter control register has an invalid scale factor.');
+    }
+
+    // Controller settings use tenths of a percent (0-1000 = 0-100%).
+    // Convert that engineering percentage back into the register's raw value.
+    const rawValue = Math.round((Number(normalizedDerating) / 10) / scaleFactor);
+    if (!Number.isSafeInteger(rawValue) || rawValue < 0 || rawValue > 65535) {
+      throw new Error('Converted inverter derating is outside the UINT16 register range.');
+    }
+
+    const registerFunctionCodes = register?.writeFunctionCodes;
+    const profileFunctionCodes = inverterDevice.registerProfile?.metadata?.simulator?.writeFunctionCodes;
+    const functionCodes = Array.isArray(registerFunctionCodes)
+      ? registerFunctionCodes
+      : profileFunctionCodes;
+    const useFunctionCode16 = Array.isArray(functionCodes)
+      && functionCodes.includes(16)
+      && !functionCodes.includes(6);
+
+    await this.connectionManager.execute(inverterDevice, 'zero-export', async (client) => {
+      if (useFunctionCode16) {
+        await client.writeRegisters(configuration.inverterRegisterAddress, [rawValue]);
+      } else {
+        await client.writeRegister(configuration.inverterRegisterAddress, rawValue);
+      }
+    });
+  }
+
   async writeFailsafe(configuration) {
-    const inverterDevice = await this.deviceRepository.findById(configuration.inverterDeviceId);
+    const inverterDevice = await (this.deviceRepository.findByIdForPolling
+        ? this.deviceRepository.findByIdForPolling(configuration.inverterDeviceId)
+        : this.deviceRepository.findById(configuration.inverterDeviceId));
     if (!inverterDevice) {
       return;
     }
-    await this.connectionManager.execute(inverterDevice, 'zero-export', async (client) => {
-      await client.writeRegister(configuration.inverterRegisterAddress, configuration.failsafeDerating);
-    });
+    await this.writeDerating(inverterDevice, configuration, configuration.failsafeDerating);
     this.deratingRaw = configuration.failsafeDerating;
     this.recordAction({
       at: new Date(),

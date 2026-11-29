@@ -246,6 +246,7 @@ test('zero-export hydrate validates devices and derives the write address', asyn
 
   const hydrated = await service.hydrate(configuration());
   assert.equal(hydrated.inverterRegisterAddress, 40125);
+  assert.equal(hydrated.inverterRegisterScaleFactor, 0.1);
 
   await assert.rejects(
     service.hydrate(configuration({ inverterRegisterKey: 'missing_key' })),

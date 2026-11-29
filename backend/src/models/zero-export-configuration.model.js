@@ -49,9 +49,15 @@ const zeroExportConfigurationSchema = new mongoose.Schema(
       max: 65535,
       default: 40125,
     },
+    inverterRegisterScaleFactor: {
+      type: Number,
+      min: 0.000001,
+      max: 1000,
+      default: null,
+    },
     targetGridKw: { type: Number, default: 0 },
     deadbandKw: { type: Number, default: 0.5, min: 0, max: 10000 },
-    // Derating is expressed in raw register units (0-1000 = 0-100%).
+    // Derating uses tenths of a percent (0-1000 = 0-100%); the selected register scale is applied at write time.
     stepPerCycle: { type: Number, default: 20, min: 1, max: 1000 },
     minDerating: { type: Number, default: 0, min: 0, max: 1000 },
     maxDerating: { type: Number, default: 1000, min: 0, max: 1000 },
