@@ -41,6 +41,11 @@ function formFromStatus(device, previous = {}) {
     ratingKw: String(device.options?.ratingKw ?? previous.ratingKw ?? 100),
     availabilityPct: String(device.options?.availabilityPct ?? previous.availabilityPct ?? 80),
     loadKw: String(device.options?.loadKw ?? previous.loadKw ?? 100),
+    mpptCount: String(device.options?.mpptCount ?? previous.mpptCount ?? 4),
+    stringCount: String(device.options?.stringCount ?? previous.stringCount ?? 4),
+    ratedCurrentA: String(device.options?.ratedCurrentA ?? previous.ratedCurrentA ?? 1000),
+    ratedVoltageV: String(device.options?.ratedVoltageV ?? previous.ratedVoltageV ?? 230),
+    ratedFrequencyHz: String(device.options?.ratedFrequencyHz ?? previous.ratedFrequencyHz ?? 50),
     maxReadQuantity: String(device.options?.maxReadQuantity ?? previous.maxReadQuantity ?? ""),
     limit: previous.limit ?? "100",
   };
@@ -217,11 +222,19 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       payload.options = {
         ratingKw: Number(form.ratingKw),
         availabilityPct: Number(form.availabilityPct),
+        ...(deviceKey === 'knox' ? { mpptCount: Number(form.mpptCount), stringCount: Number(form.stringCount) } : {}),
       };
     }
     if (device?.capabilities?.role === "meter" && device?.capabilities?.meterKind !== "dc") {
       const loadKw = Number(form.loadKw);
-      payload.options = { loadKw };
+      payload.options = {
+        loadKw,
+        ...(deviceKey === 'iskra-mc3x0x' ? {
+          ratedCurrentA: Number(form.ratedCurrentA),
+          ratedVoltageV: Number(form.ratedVoltageV),
+          ratedFrequencyHz: Number(form.ratedFrequencyHz),
+        } : {}),
+      };
       // Every inverter mirrors the same grid point; keep their load in sync.
       for (const [key, other] of deviceEntries) {
         if (other.capabilities?.role === "inverter") {
@@ -512,6 +525,16 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                           onChange={(event) => setField(key, "availabilityPct", event.target.value)}
                         />
                       </Field>
+                      {key === 'knox' && (
+                        <>
+                          <Field label="MPPT count" hint="1–10; inactive PV channels return zero.">
+                            <Input type="number" min="1" max="10" value={form.mpptCount} onChange={(event) => setField(key, "mpptCount", event.target.value)} />
+                          </Field>
+                          <Field label="PV string count" hint="1–32; controls string-current telemetry.">
+                            <Input type="number" min="1" max="32" value={form.stringCount} onChange={(event) => setField(key, "stringCount", event.target.value)} />
+                          </Field>
+                        </>
+                      )}
                     </>
                   )}
                   {isGridMeter && (
@@ -524,6 +547,19 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                         onChange={(event) => setField(key, "loadKw", event.target.value)}
                       />
                     </Field>
+                  )}
+                  {key === 'iskra-mc3x0x' && (
+                    <>
+                      <Field label="CT primary rating (A)" hint="Set this to the installed CT primary current rating.">
+                        <Input type="number" min="1" step="1" value={form.ratedCurrentA} onChange={(event) => setField(key, "ratedCurrentA", event.target.value)} />
+                      </Field>
+                      <Field label="Rated voltage (V)">
+                        <Input type="number" min="1" step="0.1" value={form.ratedVoltageV} onChange={(event) => setField(key, "ratedVoltageV", event.target.value)} />
+                      </Field>
+                      <Field label="Rated frequency (Hz)">
+                        <Input type="number" min="1" step="0.01" value={form.ratedFrequencyHz} onChange={(event) => setField(key, "ratedFrequencyHz", event.target.value)} />
+                      </Field>
+                    </>
                   )}
                   <Field label="Max read quantity" hint="1–125; empty = profile default.">
                     <Input
