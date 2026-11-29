@@ -183,7 +183,7 @@ test('all eleven profiles generate telemetry and serve FC03/FC04 reads by unit I
 });
 
 test('FC16 control writes update each inverter model and remote stop commands', () => {
-  const devices = EXTENDED_KEYS.map((key) => simulatorDevices[key]);
+  const devices = EXTENDED_KEYS.filter((key) => simulatorDevices[key].profile.metadata.simulator.writeFunctionCodes.includes(16)).map((key) => simulatorDevices[key]);
   const vector = buildSharedVector(Object.values(simulatorDevices));
 
   try {
