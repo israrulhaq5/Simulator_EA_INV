@@ -4,8 +4,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Included software
 
-- 20 manual-derived device/register profiles and 20 corresponding simulator devices.
-- One shared Modbus TCP listener (default port 502), Unit IDs 1–20.
+- 21 manual-derived device/register profiles and 21 corresponding simulator devices.
+- One shared Modbus TCP listener (default port 502), Unit IDs 1–21.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -93,7 +93,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The portable-package feature branch has passed 174 backend tests with zero failures, portable installer shell-syntax checks, and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 20 simulator Unit IDs.
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The portable-package feature branch has passed 174 backend tests with zero failures, portable installer shell-syntax checks, and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 21 simulator Unit IDs.
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
@@ -104,6 +104,6 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 ## Device evidence boundary
 
-The 20 profiles listed above are integrated. KPM37, Axpert VM IV and Solis S6 remain documented as evidence-gated: the available KPM37 manual omits its register map, the Axpert manual describes BMS communications rather than inverter Modbus, and the Solis S6 compiled map does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
+The 21 profiles listed above are integrated. KPM37, Axpert VM IV and Solis S6 remain documented as evidence-gated: the available KPM37 manual omits its register map, the Axpert manual describes BMS communications rather than inverter Modbus, and the Solis S6 compiled map does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.
