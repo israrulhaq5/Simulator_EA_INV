@@ -55,7 +55,7 @@ function computeKnox(device) {
     Math.max(0, Math.min(4, stringCount - group * 4)));
   const control = (key, fallback) => device.controlValues.get(key) ?? fallback;
   const values = {
-    device_type: '3',
+    device_type: 3,
     modbus_address: device.configuration.unitId,
     serial_number: 'KNOX-SIM-110KW',
     machine_type: 'ASW110K',

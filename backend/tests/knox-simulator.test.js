@@ -336,7 +336,9 @@ test('Knox V2.1.5 profile covers base identity, PV strings, AC telemetry and omi
   assert.deepEqual(KNOX_ASW110_PROFILE.metadata.simulator.writeFunctionCodes, [6, 16]);
   assert.equal(byKey.get('master_software_version').address, 1029);
   assert.equal(byKey.get('hardware_version').address, 1075);
+  assert.equal(byKey.get('pv5_voltage').address, 1326);
   assert.equal(byKey.get('pv10_voltage').address, 1336);
+  assert.equal(byKey.get('device_type').dataType, 'UINT16');
   assert.equal(byKey.get('string_20_current').address, 1357);
   assert.equal(byKey.get('ios_measure_value').address, 1388);
   assert.equal(byKey.get('pv_total_power'), undefined, '31601 is storage-inverter-only');
