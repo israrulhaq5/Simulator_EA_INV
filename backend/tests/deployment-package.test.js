@@ -3,10 +3,12 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const { existsSync } = require('node:fs');
 const test = require('node:test');
 
 const repositoryRoot = path.resolve(__dirname, '../..');
 const backendRoot = path.join(repositoryRoot, 'backend');
+const simulatorFarmVerifier = path.join(backendRoot, 'scripts', 'verify-simulator-farm.js');
 
 const bashCheck = spawnSync('bash', ['--version'], { encoding: 'utf8' });
 const hasBash = bashCheck.status === 0;
@@ -23,6 +25,10 @@ function runNode(source, extraEnvironment = {}) {
     },
   });
 }
+
+test('shared Modbus farm verifier has a portable, descriptive filename', () => {
+  assert.equal(existsSync(simulatorFarmVerifier), true);
+});
 
 test('portable Linux install and acceptance scripts pass bash syntax validation', { skip: !hasBash && 'bash is not installed on this host' }, () => {
   const scripts = [
