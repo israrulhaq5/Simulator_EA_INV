@@ -259,7 +259,7 @@ test('meter coupling sums Knox and all eight generic inverters; meters start las
     simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
     await startAll();
     assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
-    assert.equal(startOrder.length, 18);
+    assert.equal(startOrder.length, 20);
 
     const meter = simulatorDevices.em500;
     const all = meter.defaultCoupledInverterKw();
