@@ -201,7 +201,7 @@ test('simulator manager exposes every device and their values', async () => {
   assert.equal(simulatorDevices.sungrow.getStatus().unitId, 4);
   assert.equal(simulatorDevices.sungrow.getStatus().deviceType, 'Sungrow inverter');
   assert.equal(simulatorDevices.knox.getStatus().port, 502);
-  assert.equal(simulatorDevices.knox.getStatus().unitId, 3);
+  assert.equal(simulatorDevices.knox.getStatus().unitId, 11);
   assert.equal(simulatorDevices.knox.getStatus().deviceType, 'Knox 110 kW inverter');
 });
 
