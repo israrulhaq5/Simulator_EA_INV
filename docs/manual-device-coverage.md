@@ -56,7 +56,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
 | Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
 | Generic three-phase energy analyzer | The KLEA/POWYS family has its own profile. It is not assigned to the separately recorded generic analyzer (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout) because the available nameplate/model does not match. |
-| SICES MC200 | Generator controller, not an inverter or meter; keep as a separate controller-simulator scope. |
+| SICES MC200 | Implemented as a separate controller role with 65 read-only FC04 input-register measurements. Holding-register passwords, breaker, emergency-stop, governor, voltage-regulator and configuration writes are excluded. |
 
 ## Safety boundaries
 
@@ -86,3 +86,12 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 ## Portable Linux package boundary
 
 The 23 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 23 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+
+
+## Brand-neutral three-phase analyzer candidate map
+
+The existing `Three_Phase_Energy_Analyzer_User_Manual_Brand_Neutral.pdf` is retained as a candidate mapping in `docs/candidate-register-maps/brand-neutral-energy-analyzer.json`. Its electrical reference includes AC/DC auxiliary supply 60–280 V, AC voltage sensing, 5 A CT secondary and one digital input. The manual labels the register map as candidate mappings to bench-verify and describes both FC03 and FC04 without assigning a function code to each register. It also does not settle the byte/word order or address offset for the installed firmware. Therefore the candidate is not promoted to an active simulator profile and no FC03/FC04 choice is guessed. The manual's panel cutout is 91 × 91 mm; the separately recorded project specification says 92 × 92 mm, so confirm the physical nameplate/drawing before declaring the mechanical variant identical.
+
+## SICES MC200 simulator boundary
+
+The SICES MC200 profile imports 65 documented input registers from the existing Modbus Manual. The 32-bit UL_08/SL_08 and single-word US_08/SS_08 formats are represented with the manual's 1/256 scale; UL_00 energy counters use scale 1. The simulator exposes FC04 only. The manual's holding-register control/configuration sections are intentionally not enabled. The simulator's big-endian word encoding is provisional until confirmed against the actual controller firmware.
