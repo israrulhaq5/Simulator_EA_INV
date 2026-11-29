@@ -8,7 +8,7 @@ const {SIMULATOR_DEVICE_KEYS}=require('../src/validators/simulator.validator');
 
 test('five new meter profiles validate and the complete device seed is included',()=>{
  for(const p of METER_SIMULATOR_PROFILES){const v=createRegisterProfileBodySchema.parse(p);assert.equal(v.registers.length,p.registers.length);assert.equal(new Set(v.registers.map(x=>x.key)).size,v.registers.length);}
- assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(BUILTIN_PROFILES.length,21);
+ assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(BUILTIN_PROFILES.length,22);
 });
 test('CN310 uses FC03 measurement addresses and documented scaling',()=>{
  const m=new Map(CN310_PROFILE.registers.map(r=>[r.key,r]));assert.deepEqual(CN310_PROFILE.metadata.simulator.readFunctionCodes,[3]);
@@ -36,7 +36,7 @@ test('new meter simulators produce values and correct meter roles',()=>{
  const iskra=new Map(simulatorDevices['iskra-mc3x0x'].getValues().map(x=>[x.registerKey,x.value]));assert.ok(iskra.get('voltage_u1')>95&&iskra.get('voltage_u1')<105);assert.equal(iskra.get('power_factor_total'),95);assert.equal(iskra.get('internal_temperature'),36.5);
 });
 test('simulator key validator and runtime registry contain the same 21 devices',()=>{
- assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(),Object.keys(simulatorDevices).sort());assert.equal(Object.keys(simulatorDevices).length,21);
+ assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(),Object.keys(simulatorDevices).sort());assert.equal(Object.keys(simulatorDevices).length,22);
 });
 
 test('Iskra MC3x0x normalized table follows manual V8.00 addresses, T16/T17 widths and FC04',()=>{
