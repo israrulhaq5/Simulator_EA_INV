@@ -36,8 +36,11 @@ function meterDevice() {
   };
 }
 
-function inverterDevice() {
-  return {
+function inverterDevice(writeFunctionCodes = null) {
+  const registerProfile = {
+    _id: PROFILE_ID,
+    identifier: 'huawei-sun2000',
+    registers: [
     _id: INVERTER_ID,
     identifier: 'inverter',
     name: 'Inverter',
@@ -72,7 +75,15 @@ function inverterDevice() {
           enabled: true,
         },
       ],
-    },
+  };
+  if (writeFunctionCodes) {
+    registerProfile.metadata = { simulator: { writeFunctionCodes } };
+  }
+  return {
+    _id: INVERTER_ID,
+    identifier: 'inverter',
+    name: 'Inverter',
+    registerProfile,
   };
 }
 
@@ -97,7 +108,7 @@ function configuration(overrides = {}) {
   };
 }
 
-function serviceWith({ meterValue, inverterValue, writeHandler } = {}) {
+function serviceWith({ meterValue, inverterValue, writeHandler, writeFunctionCodes } = {}) {
   const writes = [];
   const service = new ZeroExportService({
     configurationRepository: {
@@ -107,9 +118,9 @@ function serviceWith({ meterValue, inverterValue, writeHandler } = {}) {
     },
     deviceRepository: {
       findById: async (id) =>
-        String(id) === METER_ID ? meterDevice() : inverterDevice(),
+        String(id) === METER_ID ? meterDevice() : inverterDevice(writeFunctionCodes),
       findByIdForPolling: async (id) =>
-        String(id) === METER_ID ? meterDevice() : inverterDevice(),
+        String(id) === METER_ID ? meterDevice() : inverterDevice(writeFunctionCodes),
     },
     latestValueRepository: {
       findByDeviceAndKey: async (deviceId, key) => {
@@ -122,8 +133,13 @@ function serviceWith({ meterValue, inverterValue, writeHandler } = {}) {
       execute: async (device, operation, operationFn) => {
         const client = {
           writeRegister: async (address, value) => {
-            writes.push({ device: String(device._id), address, value });
-            writeHandler?.({ address, value });
+            writes.push({ device: String(device._id), address, value, functionCode: 6 });
+            writeHandler?.({ address, value, functionCode: 6 });
+          },
+          writeRegisters: async (address, values) => {
+            const value = values[0];
+            writes.push({ device: String(device._id), address, value, functionCode: 16 });
+            writeHandler?.({ address, value, functionCode: 16 });
           },
         };
         await operationFn(client);
@@ -162,6 +178,19 @@ test('zero-export raises derating when the grid imports above target', async () 
   assert.equal(writes[0].value, 520, 'one step of 20 derating units added');
   assert.equal(service.actions[0].outcome, 'WRITTEN');
   assert.equal(service.lastGridKw, 30);
+});
+
+test('zero-export uses FC16 when the selected inverter profile does not support FC06', async () => {
+  const { service, writes } = serviceWith({
+    meterValue: latest(1, -5000, 'W'),
+    writeFunctionCodes: [16],
+  });
+  service.deratingRaw = 500;
+  await service.tick();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].functionCode, 16);
+  assert.equal(writes[0].address, 40125);
+  assert.equal(writes[0].value, 480);
 });
 
 test('zero-export lowers derating when the site exports to the grid', async () => {
