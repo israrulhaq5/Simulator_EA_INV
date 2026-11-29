@@ -190,7 +190,7 @@ const AOTAI_ASP500_PROFILE = makeProfile(
 );
 
 const AOTAI_ASP500_PROFILE = makeProfile(
-  'aotai-asp500-630ktl',
+  'aotai-asp500ktl',
   'AOTAI ASP-500KTL / ASP-630KTL inverter',
   AOTAI_ASP500_MAP,
   {
@@ -247,6 +247,8 @@ const EXTENDED_INVERTER_PROFILES = Object.freeze([
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
   SMA_CORE1_PROFILE,
+  AOTAI_ASP500_PROFILE,
+  AOTAI_ASP630_PROFILE,
 ]);
 
 module.exports = {
@@ -260,4 +262,6 @@ module.exports = {
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
   SMA_CORE1_PROFILE,
+  AOTAI_ASP500_PROFILE,
+  AOTAI_ASP630_PROFILE,
 };
