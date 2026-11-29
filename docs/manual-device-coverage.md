@@ -45,7 +45,7 @@ The new `sma-core1-stp50-40` profile implements 38 core register definitions fro
 
 The Knox profile now includes 105 base identity, PV-string, AC, energy and status/control registers. The AISWEI V2.1.5 manual marks 31601–31681 and 41102–41156 as storage-inverter-only; these are intentionally not exposed in the grid-tied Knox profile. Optional PV3–PV10 and String1–String20 channels are included but default to zero unless MPPT/string counts are configured.
 
-## Manuals not promoted to production profiles yet
+## Existing manuals not promoted to production profiles
 
 | Device/document | Reason |
 |---|---|
