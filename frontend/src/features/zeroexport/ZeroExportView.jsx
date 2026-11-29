@@ -22,6 +22,30 @@ import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { api } from "@/lib/api";
 import { getErrorMessage, formatValue } from "@/lib/formatters";
 
+const SIMULATOR_KEYS = Object.freeze([
+  'em500', 'huawei', 'solis', 'sungrow', 'knox',
+  'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv',
+]);
+const INVERTER_SIMULATOR_KEYS = Object.freeze(SIMULATOR_KEYS.filter((key) => key !== 'em500'));
+const SIMULATOR_KEY_BY_PROFILE = Object.freeze({
+  em500: 'em500',
+  'huawei-sun2000': 'huawei',
+  'solis-inverter': 'solis',
+  'sungrow-inverter': 'sungrow',
+  'knox-asw110': 'knox',
+  'sofar-110ktl': 'sofar',
+  'growatt-max': 'growatt',
+  'deye-nitrox-50kw': 'deye',
+  'foxess-r-v-h3plus': 'foxess',
+  'goodwe-hybrid': 'goodwe',
+  'esinv-33000id-hybrid': 'esinv',
+});
+const SOLAR_LABELS = Object.freeze({
+  huawei: 'Huawei', solis: 'Solis', sungrow: 'Sungrow', knox: 'Knox',
+  sofar: 'SOFAR', growatt: 'Growatt', deye: 'Deye', foxess: 'FoxESS',
+  goodwe: 'GoodWe', esinv: 'ESINV',
+});
+
 function registerOptions(device, devices, profiles) {
   const fullDevice = devices.find((item) => String(item._id) === String(device?._id));
   const profileId = fullDevice?.registerProfile?._id;
@@ -36,7 +60,9 @@ export function ZeroExportView({ devices, profiles, notify }) {
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [latestByDevice, setLatestByDevice] = useState({});
-  const [simValues, setSimValues] = useState({ em500: [], huawei: [], solis: [], sungrow: [] });
+  const [simValues, setSimValues] = useState(() =>
+    Object.fromEntries(SIMULATOR_KEYS.map((key) => [key, []])),
+  );
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
 
@@ -131,13 +157,13 @@ export function ZeroExportView({ devices, profiles, notify }) {
       if (cancelled) return;
       if (!document.hidden) {
         try {
-          const [em500, huawei, solis, sungrow] = await Promise.all([
-            api.getSimulatorValues("em500").then((r) => r.data || []).catch(() => []),
-            api.getSimulatorValues("huawei").then((r) => r.data || []).catch(() => []),
-            api.getSimulatorValues("solis").then((r) => r.data || []).catch(() => []),
-            api.getSimulatorValues("sungrow").then((r) => r.data || []).catch(() => []),
-          ]);
-          setSimValues({ em500, huawei, solis, sungrow });
+          const entries = await Promise.all(
+            SIMULATOR_KEYS.map(async (key) => [
+              key,
+              await api.getSimulatorValues(key).then((r) => r.data || []).catch(() => []),
+            ]),
+          );
+          setSimValues(Object.fromEntries(entries));
           failures = 0;
         } catch {
           failures += 1;
@@ -217,9 +243,13 @@ export function ZeroExportView({ devices, profiles, notify }) {
     if (!simulation?.enabled) return;
     const loadKw = Number(simulation.loadKw);
     try {
-      await api.updateSimulatorDevice("em500", { options: { loadKw } });
-      await api.updateSimulatorDevice("huawei", { options: { loadKw } });
-      await api.updateSimulatorDevice("solis", { options: { loadKw } });
+      // A stopped/unavailable simulator must not prevent Knox or other
+      // devices from receiving the site load update.
+      await Promise.allSettled(
+        SIMULATOR_KEYS.map((key) =>
+          api.updateSimulatorDevice(key, { options: { loadKw } }),
+        ),
+      );
     } catch {
       // The simulators may not exist; the controller still works.
     }
@@ -258,11 +288,11 @@ export function ZeroExportView({ devices, profiles, notify }) {
     const device = devices.find((item) => String(item._id) === String(deviceId));
     const identifier = device?.identifier || "";
     const profileId = String(device?.registerProfile?.identifier || "");
-    if (identifier === "em500-simulator" || profileId === "em500") return "em500";
-    if (identifier === "huawei-simulator" || profileId === "huawei-sun2000") return "huawei";
-    if (identifier === "solis-simulator" || profileId === "solis-inverter") return "solis";
-    if (identifier === "sungrow-simulator" || profileId === "sungrow-inverter") return "sungrow";
-    return null;
+    if (identifier.endsWith("-simulator")) {
+      const key = identifier.slice(0, -"-simulator".length);
+      if (SIMULATOR_KEYS.includes(key)) return key;
+    }
+    return SIMULATOR_KEY_BY_PROFILE[profileId] || null;
   };
 
   /** Compare both sources and return the freshest one (by sampledAt). The
@@ -316,21 +346,21 @@ export function ZeroExportView({ devices, profiles, notify }) {
   const inverterReading = readingFor(inverterId, "active_power");
   const inverterKw =
     inverterReading && inverterReading.value !== null && inverterReading.value !== undefined
-      ? Number(inverterReading.value)
+      ? Number(inverterReading.value) / (String(inverterReading.unit || '').toLowerCase() === 'w' ? 1000 : 1)
       : null;
 
   // Total solar: sum every inverter simulator's live output so the panel's
-  // math reconciles with the meter (grid = load − ALL solar). Solis reports
-  // watts, Huawei reports kW.
-  const SOLAR_LABELS = { huawei: "Huawei", solis: "Solis", sungrow: "Sungrow" };
+  // math reconciles with the meter (grid = load − ALL solar). Convert from
+  // each profile's declared engineering unit rather than hard-coded brands.
   const solarBreakdown = [];
-  for (const key of ["huawei", "solis", "sungrow"]) {
+  for (const key of INVERTER_SIMULATOR_KEYS) {
     const sim = (simValues[key] || []).find((value) => value.registerKey === "active_power");
     if (sim && sim.value !== null && sim.value !== undefined) {
+      const unit = String(sim.unit || "").toLowerCase();
       solarBreakdown.push({
         key,
         label: SOLAR_LABELS[key] || key,
-        kw: ["solis", "sungrow"].includes(key) ? Number(sim.value) / 1000 : Number(sim.value),
+        kw: unit === "w" ? Number(sim.value) / 1000 : Number(sim.value),
       });
     }
   }

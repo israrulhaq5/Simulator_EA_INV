@@ -215,9 +215,20 @@ class ZeroExportService {
       ]);
     }
 
+    if (
+      inverterRegister.length !== 1 ||
+      inverterRegister.unit !== '%' ||
+      !(inverterRegister.scaleFactor > 0)
+    ) {
+      throw validationError('Use a single-word percentage power-limit register.', [
+        { field: 'inverterRegisterKey', message: 'Required: writable UINT16 % setpoint.', code: 'unsupported_register' },
+      ]);
+    }
+
     return {
       ...input,
       inverterRegisterAddress: inverterRegister.address,
+      inverterRegisterScaleFactor: inverterRegister.scaleFactor,
       meterDeviceId: meterDevice._id,
       inverterDeviceId: inverterDevice._id,
       simulation: input.simulation ?? { enabled: false, loadKw: 100 },
@@ -286,14 +297,17 @@ class ZeroExportService {
         return;
       }
 
-      const inverterDevice = await this.deviceRepository.findById(configuration.inverterDeviceId);
+      const inverterDevice = await this.deviceRepository.findByIdForPolling(configuration.inverterDeviceId);
       if (!inverterDevice) {
         await this.recordMiss(configuration, 'Inverter device no longer exists.');
         return;
       }
 
       await this.connectionManager.execute(inverterDevice, 'zero-export', async (client) => {
-        await client.writeRegister(configuration.inverterRegisterAddress, next);
+        // The controller uses normalized 0..1000 (tenths of one percent).
+        // Huawei 0.1%, Knox/Solis 0.01%: convert to raw wire words.
+        const raw = this.normalizedToWire(next, configuration);
+        await this.writePowerLimit(client, inverterDevice, configuration.inverterRegisterAddress, raw);
       });
 
       this.deratingRaw = next;
@@ -338,9 +352,11 @@ class ZeroExportService {
         return { ok: false, reason: 'Simulated inverter output is stale or missing.' };
       }
       const loadKw = configuration.simulation.loadKw ?? 0;
+      const powerW = String(inverterPower.unit || '').toLowerCase() === 'w';
+      const inverterKw = Number(inverterPower.value) / (powerW ? 1000 : 1);
       return {
         ok: true,
-        gridKw: loadKw - Number(inverterPower.value),
+        gridKw: loadKw - inverterKw,
         source: 'SIMULATION',
       };
     }
@@ -369,22 +385,53 @@ class ZeroExportService {
     ) {
       try {
         await this.writeFailsafe(configuration);
+        // Retry on a subsequent stale cycle if the write was not accepted.
+        this.failsafeWritten = true;
       } catch (error) {
+        this.lastError = {
+          message: 'Failsafe command failed: ' + String(error.message).slice(0, 450),
+          occurredAt: new Date(),
+        };
         this.logger.error('Zero-export failsafe write failed', {
           error: error.stack || error.message,
         });
       }
-      this.failsafeWritten = true;
     }
   }
 
+  async writePowerLimit(client, inverterDevice, address, raw) {
+    const functionCodes = inverterDevice?.registerProfile?.metadata?.simulator?.writeFunctionCodes;
+    if (Array.isArray(functionCodes)) {
+      if (functionCodes.includes(6)) return client.writeRegister(address, raw);
+      if (functionCodes.includes(16)) return client.writeRegisters(address, [raw]);
+      throw new Error('The selected inverter profile does not allow FC06 or FC16 power-control writes.');
+    }
+    // Legacy physical profiles have no simulator function-code metadata; keep
+    // their established FC06 behavior unless their profile declares otherwise.
+    return client.writeRegister(address, raw);
+  }
+
+  normalizedToWire(normalized, configuration) {
+    const scale = configuration.inverterRegisterScaleFactor || 0.1;
+    const raw = Math.round((normalized / 10) / scale);
+    if (!Number.isInteger(raw) || raw < 0 || raw > 65535) {
+      throw new Error('Power-limit command outside Modbus UINT16 range.');
+    }
+    return raw;
+  }
+
   async writeFailsafe(configuration) {
-    const inverterDevice = await this.deviceRepository.findById(configuration.inverterDeviceId);
+    const inverterDevice = await this.deviceRepository.findByIdForPolling(configuration.inverterDeviceId);
     if (!inverterDevice) {
-      return;
+      throw new Error('Failsafe inverter device is unavailable.');
     }
     await this.connectionManager.execute(inverterDevice, 'zero-export', async (client) => {
-      await client.writeRegister(configuration.inverterRegisterAddress, configuration.failsafeDerating);
+      await this.writePowerLimit(
+        client,
+        inverterDevice,
+        configuration.inverterRegisterAddress,
+        this.normalizedToWire(configuration.failsafeDerating, configuration),
+      );
     });
     this.deratingRaw = configuration.failsafeDerating;
     this.recordAction({
