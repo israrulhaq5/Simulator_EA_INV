@@ -24,8 +24,9 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 16 | Growatt Modbus RTU Protocol II V1.05 — separate legacy profile |
 | 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers; manual references 30801–30880 map to PDU offsets 801–880 |
 | 18 | SMA Sunny Tripower CORE1 STP 50-40 — 38 core definitions from the official SMA register list; firmware 3.11.02.R and country data set year < 2018 |
-| 19 | AOTAI ASP-500KTL / ASP-630KTL — FC03 read-only map from protocol 1.5.8.1; model-specific voltage/current/power scales; no FC06 writes enabled |
-| 20 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
+| 19 | AOTAI ASP-500KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 20 W/count; no FC06 writes enabled |
+| 20 | AOTAI ASP-630KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 25 W/count; no FC06 writes enabled |
+| 21 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The five added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x and KLEA/POWYS) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
