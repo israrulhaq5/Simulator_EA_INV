@@ -69,10 +69,10 @@ test('simulator TCP listener and bind address are configurable without changing 
   const value = JSON.parse(result.stdout);
   assert.equal(value.port, 1502);
   assert.equal(value.bindAddress, '127.0.0.1');
-  assert.equal(value.count, 22);
+  assert.equal(value.count, 23);
   assert.deepEqual(value.ports, [1502]);
   assert.deepEqual(value.hosts, ['127.0.0.1']);
-  assert.deepEqual(value.unitIds, Array.from({ length: 22 }, (_, index) => index + 1));
+  assert.deepEqual(value.unitIds, Array.from({ length: 23 }, (_, index) => index + 1));
 });
 
 test('invalid simulator TCP ports and bind addresses fail configuration validation', () => {
