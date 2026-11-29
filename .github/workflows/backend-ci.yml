@@ -6,8 +6,7 @@ on:
   push:
     branches:
       - "orange-pi/sqlite"
-      - "chore/update-simulator-ci-actions-node24-20261129"
-      - "feat/orange-pi-18-device-package-20261129"
+      - "feat/portable-linux-simulator-package-20261129"
   workflow_dispatch:
 
 concurrency:
@@ -36,6 +35,9 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
+      - name: Validate portable deployment scripts
+        run: bash -n deploy/linux/install.sh deploy/linux/acceptance.sh deploy/pi/install.sh deploy/pi/acceptance.sh
+        working-directory: .
       - name: Verify built-in SQLite runtime
         run: node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (value INTEGER); INSERT INTO probe VALUES (22)'); if (db.prepare('SELECT value FROM probe').get().value !== 22) process.exit(1); db.close();"
       - name: Install backend dependencies
