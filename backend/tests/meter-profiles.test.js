@@ -55,7 +55,7 @@ test('Iskra MC3x0x normalized table follows manual V8.00 addresses, T16/T17 widt
 test('KLEA / POWYS profile follows the manual FC03 FLOAT32 read-only core table',()=>{
  const m=new Map(KLEA_POWYS_PROFILE.registers.map(r=>[r.key,r]));
  assert.deepEqual(KLEA_POWYS_PROFILE.metadata.simulator.readFunctionCodes,[3]);
- assert.equal(KLEA_POWYS_PROFILE.metadata.simulator.unitId,20);
+ assert.equal(KLEA_POWYS_PROFILE.metadata.simulator.unitId,21);
  assert.equal(m.get('phase_a_voltage').address,0);
  assert.equal(m.get('phase_a_voltage').dataType,'FLOAT32');
  assert.equal(m.get('phase_a_voltage').length,2);
