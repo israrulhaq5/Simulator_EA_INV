@@ -25,7 +25,7 @@ assert database["engine"] == "sqlite" and database["connected"], database
 curl -fsS "$PUBLIC_BASE_URL/api/v1/register-profiles/export" | python3 -c '
 import json, sys
 payload = json.load(sys.stdin)
-assert payload["profileCount"] >= 18, payload.get("profileCount")
+assert payload["profileCount"] >= 20, payload.get("profileCount")
 '
 
 curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | SIMULATOR_TCP_PORT="$SIMULATOR_TCP_PORT" python3 -c '
@@ -38,7 +38,7 @@ for key, device in devices.items():
     assert device["state"] == "RUNNING", (key, device["state"])
     assert device["port"] == expected_port, (key, device["port"], expected_port)
     unit_ids.append(device["unitId"])
-assert len(set(unit_ids)) == 18, unit_ids
+assert len(set(unit_ids)) == 20, unit_ids
 '
 
 for path in gateway zero-export; do
