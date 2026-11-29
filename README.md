@@ -36,7 +36,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 18 | SMA CORE1 STP 50-40 |
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
-| 21 | KLEA 220P / POWYS 3121 / 3122 |\n| 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |
+| 21 | KLEA 220P / POWYS 3121 / 3122 |
+| 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |
 
 All devices share the configured simulator TCP port and have distinct Unit IDs. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
@@ -103,6 +104,6 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 ## Device evidence boundary
 
-The 22 profiles listed above are integrated. KPM37, Axpert VM IV and Solis S6 remain documented as evidence-gated: the available KPM37 manual omits its register map, the Axpert manual describes BMS communications rather than inverter Modbus, and the Solis S6 compiled map does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
+The 22 profiles listed above are integrated. KPM37 and Axpert VM IV remain evidence-gated because the available manuals do not provide a usable inverter Modbus register map. Solis S6 Hybrid 80–125 kW remains separate from the implemented legacy Solis grid-tied protocol because its compiled reference does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.
