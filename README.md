@@ -44,7 +44,7 @@ All devices share the configured simulator TCP port and have distinct Unit IDs. 
 - Linux managed installer: Debian/Ubuntu-compatible distribution, systemd, apt-get, Nginx and 1.8 GB free disk.
 - Supported managed-installer architectures: ARMv7/armhf, ARM64/AArch64 and x86-64/AMD64.
 
-The application can be run manually on other operating systems where Node.js 22.13+ and `node:sqlite` are available. The provided managed installer configures Linux/systemd only.
+The application can be run manually on other operating systems where Node.js 22.13+ and `node:sqlite` are available; see [the cross-platform manual run guide](deploy/manual/README.md). The provided managed installer configures Linux/systemd only.
 
 ## Development
 
