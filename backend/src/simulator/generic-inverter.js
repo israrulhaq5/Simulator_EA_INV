@@ -159,6 +159,9 @@ function valueForRegister(device, register, context) {
 
   // Enumerated status words whose descriptions list a "Fault" option must be
   // resolved before the generic fault/alarm zeroing below.
+  if (/inverter_status|device_status/.test(key) && simulator.statusValues) {
+    return context.running ? Number(simulator.statusValues.running ?? 1) : Number(simulator.statusValues.stopped ?? 0);
+  }
   if (/system_state/.test(key)) return 2;
   if (/pid_status/.test(key)) return context.running ? 2 : 1;
   if (/fault|alarm|warning|error|trip|diagnostic|debug/.test(label)) return 0;

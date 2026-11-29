@@ -23,6 +23,8 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'foxess-r-v-h3plus': { count: 559, holding: 559, input: 0 },
     'goodwe-hybrid': { count: 156, holding: 156, input: 0 },
     'esinv-33000id-hybrid': { count: 768, holding: 437, input: 331 },
+    'goodwe-xs-g3-grid': { count: 32, holding: 32, input: 0 },
+    'growatt-rtu-ii-v105': { count: 33, holding: 2, input: 31 },
   };
 
   const expectedFunctions = {
@@ -32,9 +34,11 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'foxess-r-v-h3plus': { read: [3], write: [6, 16] },
     'goodwe-hybrid': { read: [3], write: [16] },
     'esinv-33000id-hybrid': { read: [3, 4], write: [6, 16] },
+    'goodwe-xs-g3-grid': { read: [3], write: [16] },
+    'growatt-rtu-ii-v105': { read: [3, 4], write: [6, 16] },
   };
 
-  assert.equal(byId.size, 6);
+  assert.equal(byId.size, 8);
   for (const [identifier, counts] of Object.entries(expected)) {
     const profile = byId.get(identifier);
     assert.ok(profile, 'profile ' + identifier + ' exists');
@@ -235,4 +239,26 @@ test('ESINV V3.4 scaling and SOC/SOH fractional engineering values round-trip', 
   assert.equal(values[soh.key], 0.972);
   assert.deepEqual(encodeRegister(soc, values[soc.key]).rawValues, [785]);
   assert.deepEqual(encodeRegister(soh, values[soh.key]).rawValues, [972]);
+});
+
+
+test('GoodWe grid-tied G3 and Growatt RTU II V1.05 stay separate from hybrid/MAX profiles', () => {
+  const goodwe = byId.get('goodwe-xs-g3-grid');
+  assert.equal(get(goodwe, 30127, 'HOLDING_REGISTER').dataType, 'UINT32');
+  assert.equal(get(goodwe, 30127, 'HOLDING_REGISTER').scaleFactor, 0.001);
+  assert.equal(get(goodwe, 40480, 'HOLDING_REGISTER').writable, true);
+  assert.equal(goodwe.metadata.simulator.deviceKey, 'goodwe-grid');
+  assert.equal(goodwe.metadata.simulator.unitId, 15);
+  assert.deepEqual(goodwe.metadata.simulator.readFunctionCodes, [3]);
+  assert.deepEqual(goodwe.metadata.simulator.writeFunctionCodes, [16]);
+
+  const growatt = byId.get('growatt-rtu-ii-v105');
+  assert.equal(get(growatt, 0, 'HOLDING_REGISTER').key, 'remote_on_off');
+  assert.equal(get(growatt, 3, 'HOLDING_REGISTER').key, 'active_power_rate');
+  assert.equal(get(growatt, 35, 'INPUT_REGISTER').key, 'ac_output_power_high');
+  assert.equal(get(growatt, 36, 'INPUT_REGISTER').key, 'ac_output_power_low');
+  assert.equal(get(growatt, 37, 'INPUT_REGISTER').scaleFactor, 0.01);
+  assert.equal(growatt.metadata.simulator.deviceKey, 'growattrtu');
+  assert.equal(growatt.metadata.simulator.unitId, 16);
+  assert.equal(growatt.metadata.simulator.powerControlMode, 'percent-255-unlimited');
 });

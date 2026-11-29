@@ -7,6 +7,7 @@ const { SOLIS_PROFILE } = require('./solis-inverter.profile');
 const { SUNGROW_PROFILE } = require('./sungrow-inverter.profile');
 const { KNOX_ASW110_PROFILE } = require('./knox-asw110.profile');
 const { EXTENDED_INVERTER_PROFILES } = require('./extended-inverter-profiles');
+const { METER_SIMULATOR_PROFILES } = require('./meter-profiles');
 const RegisterProfileRepository = require('../repositories/register-profile.repository');
 
 /**
@@ -25,6 +26,7 @@ const BUILTIN_PROFILES = Object.freeze([
   SUNGROW_PROFILE,
   KNOX_ASW110_PROFILE,
   ...EXTENDED_INVERTER_PROFILES,
+  ...METER_SIMULATOR_PROFILES,
 ]);
 
 function profileVersionOf(profile) {

@@ -6,6 +6,8 @@ const DEYE_MAP = require('./extended-register-maps/deye-nitrox-50kw.json');
 const FOXESS_MAP = require('./extended-register-maps/foxess-r-v-h3plus.json');
 const GOODWE_MAP = require('./extended-register-maps/goodwe-hybrid.json');
 const ESINV_MAP = require('./extended-register-maps/esinv-33000id-hybrid.json');
+const GOODWE_XS_G3_MAP = require('./extended-register-maps/goodwe-xs-g3-grid.json');
+const GROWATT_RTU_II_MAP = require('./extended-register-maps/growatt-rtu-ii-v105.json');
 
 function keyAt(registers, address, registerType = 'HOLDING_REGISTER') {
   return registers.find(
@@ -143,6 +145,30 @@ const ESINV_HYBRID_PROFILE = makeProfile(
   },
 );
 
+const GOODWE_XS_G3_PROFILE = makeProfile(
+  'goodwe-xs-g3-grid',
+  'GoodWe XS G3 / DNS G3 / MS G3 / SDT G3 grid-tied inverter',
+  GOODWE_XS_G3_MAP,
+  {
+    readFunctionCodes: [3], writeFunctionCodes: [16],
+    powerControlKey: keyAt(GOODWE_XS_G3_MAP.registers, 40480),
+    powerControlMode: 'percent', deviceKey: 'goodwe-grid', unitId: 15,
+    statusValues: { running: 1, stopped: 0 },
+  },
+);
+const GROWATT_RTU_II_PROFILE = makeProfile(
+  'growatt-rtu-ii-v105',
+  'Growatt inverter (Modbus RTU Protocol II V1.05)',
+  GROWATT_RTU_II_MAP,
+  {
+    readFunctionCodes: [3, 4], writeFunctionCodes: [6, 16],
+    powerControlKey: keyAt(GROWATT_RTU_II_MAP.registers, 3),
+    remoteOnOffKey: keyAt(GROWATT_RTU_II_MAP.registers, 0),
+    powerControlMode: 'percent-255-unlimited', deviceKey: 'growattrtu', unitId: 16,
+    statusValues: { running: 1, stopped: 0 },
+  },
+);
+
 const EXTENDED_INVERTER_PROFILES = Object.freeze([
   SOFAR_110KTL_PROFILE,
   GROWATT_MAX_PROFILE,
@@ -150,6 +176,8 @@ const EXTENDED_INVERTER_PROFILES = Object.freeze([
   FOXESS_RVH3_PROFILE,
   GOODWE_HYBRID_PROFILE,
   ESINV_HYBRID_PROFILE,
+  GOODWE_XS_G3_PROFILE,
+  GROWATT_RTU_II_PROFILE,
 ]);
 
 module.exports = {
@@ -160,4 +188,6 @@ module.exports = {
   GOODWE_HYBRID_PROFILE,
   GROWATT_MAX_PROFILE,
   SOFAR_110KTL_PROFILE,
+  GOODWE_XS_G3_PROFILE,
+  GROWATT_RTU_II_PROFILE,
 };

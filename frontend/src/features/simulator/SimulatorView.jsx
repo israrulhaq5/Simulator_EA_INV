@@ -411,6 +411,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           const controlState = deviceStatus.control;
           const isInverter = capabilities?.role === "inverter";
           const isMeter = capabilities?.role === "meter";
+          const isGridMeter = isMeter && capabilities?.meterKind !== "dc";
           const linked = linkedDevices[key];
           const profile = profileFor(key);
           const conflictWith = unitConflicts[key];
@@ -513,7 +514,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                       </Field>
                     </>
                   )}
-                  {isMeter && (
+                  {isGridMeter && (
                     <Field label="Site load (kW)" hint="Grid = load − output of every running inverter.">
                       <Input
                         type="number"
@@ -591,7 +592,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                   </div>
                 )}
 
-                {isMeter && (
+                {key === "em500" && (
                   <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3">
                     <div className="min-w-[220px] flex-1">
                       <SwitchRow

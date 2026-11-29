@@ -7,6 +7,7 @@ const { encodeRegister } = require('../modbus/register-encoder');
 const { decodeRegister } = require('../modbus/register-decoder');
 const { initialKnoxModel, computeKnox } = require('./knox-model');
 const { createGenericInverterModel, computeGenericInverter, applyGenericInverterWrite } = require('./generic-inverter');
+const { createGenericMeterModel, computeGenericMeter } = require('./generic-meter');
 
 const SIMULATOR_STATES = Object.freeze({
   STOPPED: 'STOPPED',
@@ -168,6 +169,9 @@ class SimulatorDevice {
 
   createModel() {
     if (this.key === 'knox') return initialKnoxModel();
+    if (this.profile?.metadata?.simulator?.genericMeter === true) {
+      return createGenericMeterModel(this.profile);
+    }
     if (this.profile?.metadata?.simulator?.genericInverter === true) {
       return createGenericInverterModel(this.profile);
     }
@@ -558,9 +562,11 @@ class SimulatorDevice {
   /** Recompute simulated values and refresh the raw register memory. */
   tick() {
     const now = new Date();
-    const values = this.model?.genericInverter === true
-      ? computeGenericInverter(this)
-      : this.key === 'knox'
+    const values = this.model?.genericMeter === true
+      ? computeGenericMeter(this)
+      : this.model?.genericInverter === true
+        ? computeGenericInverter(this)
+        : this.key === 'knox'
         ? computeKnox(this)
         : this.deviceType === 'Huawei SUN2000 inverter'
         ? this.computeHuawei()
@@ -619,7 +625,7 @@ class SimulatorDevice {
   defaultCoupledInverterKw() {
     try {
       const { getDevice } = require('../simulator');
-      const keys = ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv'];
+      const keys = ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu'];
       let total = 0;
       for (const key of keys) {
         const inverter = getDevice(key);
@@ -1131,7 +1137,8 @@ class SimulatorDevice {
    *  device still implements it, so the simulator keeps serving it. */
   servesRegister(register) {
     if (register.enabled !== false) return true;
-    return this.profile?.metadata?.simulator?.genericInverter !== true;
+    return this.profile?.metadata?.simulator?.genericInverter !== true
+      && this.profile?.metadata?.simulator?.genericMeter !== true;
   }
 
   /** Contiguous defined blocks per area; crossing between blocks returns
@@ -1197,7 +1204,8 @@ class SimulatorDevice {
   capabilities() {
     const profile = this.profile || {};
     const simulator = profile.metadata?.simulator || {};
-    const isMeter = this.deviceType === 'EM500 meter' || profile.identifier === 'em500';
+    const isMeter = this.deviceType === 'EM500 meter' || profile.identifier === 'em500'
+      || simulator.genericMeter === true;
     const legacy = LEGACY_POWER_CONTROL[this.key] || null;
     const control = simulator.genericInverter === true
       ? {
@@ -1218,6 +1226,7 @@ class SimulatorDevice {
     };
     return {
       role: isMeter ? 'meter' : 'inverter',
+      meterKind: isMeter ? (simulator.meterKind || 'three-phase-ac') : null,
       profile: {
         identifier: profile.identifier || null,
         name: profile.name || this.deviceType,

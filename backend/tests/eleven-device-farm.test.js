@@ -23,17 +23,8 @@ const { BUILTIN_PROFILES } = require('../src/seed/builtin-profiles');
 const { decodeRegister } = require('../src/modbus/register-decoder');
 
 const EXPECTED_UNIT_IDS = Object.freeze({
-  em500: 1,
-  huawei: 2,
-  solis: 3,
-  sungrow: 4,
-  sofar: 5,
-  growatt: 6,
-  deye: 7,
-  foxess: 8,
-  goodwe: 9,
-  esinv: 10,
-  knox: 11,
+  em500:1,huawei:2,solis:3,sungrow:4,sofar:5,growatt:6,deye:7,foxess:8,goodwe:9,esinv:10,knox:11,
+  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,
 });
 
 function snapshot() {
@@ -94,7 +85,7 @@ function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
   };
 }
 
-test('all 11 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
+test('all 16 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(simulatorDevices).map(([key, device]) => [key, device.configuration.unitId])),
     EXPECTED_UNIT_IDS,
@@ -103,7 +94,7 @@ test('all 11 devices default to shared TCP 502 with the agreed unique Unit IDs',
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
   }
   assert.deepEqual(findUnitConflicts(), []);
-  assert.equal(BUILTIN_PROFILES.length, 11);
+  assert.equal(BUILTIN_PROFILES.length, 16);
 });
 
 test('API validator and settings model accept every runtime simulator device', () => {
@@ -207,14 +198,19 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
       assert.equal(device.getStatus().state, 'RUNNING', `${key} running`);
       const register = device.profile.registers.find(
         (candidate) => device.servesRegister(candidate)
-          && candidate.registerType === 'HOLDING_REGISTER'
+          && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
           && candidate.dataType !== 'STRING'
           && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
       );
-      assert.ok(register, `${key} has a served numeric holding register`);
+      assert.ok(register, `${key} has a served numeric register`);
       client.setID(unitId);
-      const response = await client.readHoldingRegisters(register.address, register.length);
-      const expectedWords = device.createVector().getMultipleHoldingRegisters(register.address, register.length, unitId);
+      const isHolding = register.registerType === 'HOLDING_REGISTER';
+      const response = isHolding
+        ? await client.readHoldingRegisters(register.address, register.length)
+        : await client.readInputRegisters(register.address, register.length);
+      const expectedWords = isHolding
+        ? device.createVector().getMultipleHoldingRegisters(register.address, register.length, unitId)
+        : device.createVector().getMultipleInputRegisters(register.address, register.length, unitId);
       assert.deepEqual(response.data, expectedWords, `${key} FC03 on unit ${unitId} returns its own words`);
       const decoded = decodeRegister(register, response.data);
       assert.ok(decoded.value !== undefined, `${key} words decode with its profile`);
@@ -238,7 +234,7 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
   }
 });
 
-test('meter coupling sums Knox and all six generic inverters; meter is started last', async () => {
+test('meter coupling sums Knox and all eight generic inverters; meters start last', async () => {
   const saved = snapshot();
   const port = await unusedTcpPort();
   const startOrder = [];
@@ -258,13 +254,13 @@ test('meter coupling sums Knox and all six generic inverters; meter is started l
     simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
     await startAll();
     assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
-    assert.equal(startOrder.length, 11);
+    assert.equal(startOrder.length, 16);
 
     const meter = simulatorDevices.em500;
     const all = meter.defaultCoupledInverterKw();
     assert.ok(all > 0);
 
-    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv']) {
+    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu']) {
       const device = simulatorDevices[key];
       device.state = 'STOPPED';
       const without = meter.defaultCoupledInverterKw();
@@ -287,11 +283,13 @@ test('operator power control uses each profile\'s documented registers and funct
       device.model.startedAt = new Date();
       device.tick();
     }
-    assert.equal(simulatorDevices.em500.capabilities().powerControl, null, 'meter has no power control');
-    assert.throws(() => simulatorDevices.em500.applyControl({ limitPercent: 50 }));
+    for (const key of ['em500', 'cn310', 'wm15', 'djsf1352rn']) {
+      assert.equal(simulatorDevices[key].capabilities().powerControl, null, key + ' meter has no power control');
+      assert.throws(() => simulatorDevices[key].applyControl({ limitPercent: 50 }));
+    }
 
     // Percent-limited inverters: limit must reach the model through Modbus decoding.
-    for (const key of ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe']) {
+    for (const key of ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'goodwe-grid', 'growattrtu']) {
       const device = simulatorDevices[key];
       const capabilities = device.capabilities();
       if (capabilities.powerControl.enableRegister) device.applyControl({ powerControlEnabled: true });
@@ -302,7 +300,7 @@ test('operator power control uses each profile\'s documented registers and funct
     }
 
     // FC16-only profiles must never be driven with FC06.
-    for (const key of ['sofar', 'deye', 'goodwe']) {
+    for (const key of ['sofar', 'deye', 'goodwe', 'goodwe-grid']) {
       assert.equal(simulatorDevices[key].applyControl({ limitPercent: 60 }).functionCode, 16, `${key} FC16 only`);
     }
     assert.equal(simulatorDevices.knox.applyControl({ limitPercent: 60 }).functionCode, 6, 'Knox FC06 only');
@@ -317,7 +315,7 @@ test('operator power control uses each profile\'s documented registers and funct
     const sofar = simulatorDevices.sofar;
     sofar.applyControl({ powerControlEnabled: false });
     assert.equal(sofar.controlState().powerControlEnabled, false);
-    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'esinv']) {
+    for (const key of ['knox', 'sofar', 'growatt', 'deye', 'esinv', 'growattrtu']) {
       const device = simulatorDevices[key];
       device.applyControl({ remoteOn: false });
       assert.equal(device.controlState().remoteOn, false, `${key} remote OFF`);
@@ -325,7 +323,7 @@ test('operator power control uses each profile\'s documented registers and funct
       assert.equal(device.controlState().remoteOn, true, `${key} remote ON`);
     }
     // Profiles without a documented remote on/off register reject the command.
-    for (const key of ['huawei', 'foxess', 'goodwe']) {
+    for (const key of ['huawei', 'foxess', 'goodwe', 'goodwe-grid']) {
       assert.throws(() => simulatorDevices[key].applyControl({ remoteOn: false }), /remote on\/off/);
     }
   } finally {

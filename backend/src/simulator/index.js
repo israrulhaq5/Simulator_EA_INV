@@ -8,6 +8,7 @@ const { SOLIS_PROFILE } = require('../seed/solis-inverter.profile');
 const { SUNGROW_PROFILE } = require('../seed/sungrow-inverter.profile');
 const { KNOX_ASW110_PROFILE } = require('../seed/knox-asw110.profile');
 const { EXTENDED_INVERTER_PROFILES } = require('../seed/extended-inverter-profiles');
+const { METER_SIMULATOR_PROFILES } = require('../seed/meter-profiles');
 
 const MODBUS_TCP_PORT = 502;
 const LEGACY_DEFAULT_PORTS = Object.freeze({
@@ -105,23 +106,29 @@ const baseSimulatorDevices = {
 
 const extendedSimulatorDevices = Object.fromEntries(
   EXTENDED_INVERTER_PROFILES.map((profile, index) => {
-    const key = profile.identifier.split('-')[0];
-    const ratingKw = Number(profile.metadata?.simulator?.ratingKw) || 100;
+    const simulator = profile.metadata?.simulator || {};
+    const key = simulator.deviceKey || profile.identifier.split('-')[0];
+    const ratingKw = Number(simulator.ratingKw) || 100;
     return [key, new SimulatorDevice({
-      key,
-      deviceType: profile.name,
-      profile,
+      key, deviceType: profile.name, profile,
       defaultConfiguration: {
-        host: '0.0.0.0',
-        port: MODBUS_TCP_PORT,
-        unitId: index + 5,
+        host: '0.0.0.0', port: MODBUS_TCP_PORT,
+        unitId: Number(simulator.unitId) || index + 5,
         updateIntervalMs: 1000,
-        options: {
-          ratingKw,
-          availabilityPct: 80,
-          loadKw: 100,
-          zeroFillGaps: false,
-        },
+        options: { ratingKw, availabilityPct: 80, loadKw: 100, zeroFillGaps: false },
+      },
+    })];
+  }),
+);
+const meterSimulatorDevices = Object.fromEntries(
+  METER_SIMULATOR_PROFILES.map((profile) => {
+    const simulator = profile.metadata?.simulator || {};
+    const key = simulator.deviceKey;
+    return [key, new SimulatorDevice({
+      key, deviceType: profile.name, profile,
+      defaultConfiguration: {
+        host: '0.0.0.0', port: MODBUS_TCP_PORT, unitId: Number(simulator.unitId),
+        updateIntervalMs: 1000, options: { loadKw: 100, zeroFillGaps: false },
       },
     })];
   }),
@@ -142,12 +149,13 @@ function endpointsOverlap(left, right) {
 const simulatorDevices = Object.freeze({
   ...baseSimulatorDevices,
   ...extendedSimulatorDevices,
+  ...meterSimulatorDevices,
 });
 
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
   'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
-  'em500',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'em500',
 ]);
 
 // host:port -> { server, devices: Set }
