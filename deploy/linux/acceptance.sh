@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+APP_DIR=${APP_DIR:-/opt/automatrix/zero-export}
+STATE_DIR=${STATE_DIR:-/var/lib/automatrix/zero-export}
+RUNTIME_DIR=${RUNTIME_DIR:-/opt/automatrix/node-v22}
+HTTP_PORT=${HTTP_PORT:-8080}
+API_PORT=${API_PORT:-3001}
+SIMULATOR_TCP_PORT=${SIMULATOR_TCP_PORT:-502}
+SIMULATOR_BIND_ADDRESS=${SIMULATOR_BIND_ADDRESS:-127.0.0.1}
+SQLITE_PATH=${SQLITE_PATH:-$STATE_DIR/zero-export.sqlite}
+NODE_BIN=${NODE_BIN:-$RUNTIME_DIR/bin/node}
+PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://127.0.0.1:$HTTP_PORT}
+SIMULATOR_API=${SIMULATOR_API:-http://127.0.0.1:$API_PORT}
+
+curl -fsS "$PUBLIC_BASE_URL/" >/dev/null
+curl -fsS "$PUBLIC_BASE_URL/ready" | python3 -c '
+import json, sys
+payload = json.load(sys.stdin)
+assert payload["success"], payload
+database = payload["data"]["database"]
+assert database["engine"] == "sqlite" and database["connected"], database
+'
+
+curl -fsS "$PUBLIC_BASE_URL/api/v1/register-profiles/export" | python3 -c '
+import json, sys
+payload = json.load(sys.stdin)
+assert payload["profileCount"] >= 18, payload.get("profileCount")
+'
+
+curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | SIMULATOR_TCP_PORT="$SIMULATOR_TCP_PORT" python3 -c '
+import json, os, sys
+devices = json.load(sys.stdin)["data"]["devices"]
+assert len(devices) == 18, len(devices)
+expected_port = int(os.environ["SIMULATOR_TCP_PORT"])
+unit_ids = []
+for key, device in devices.items():
+    assert device["state"] == "RUNNING", (key, device["state"])
+    assert device["port"] == expected_port, (key, device["port"], expected_port)
+    unit_ids.append(device["unitId"])
+assert len(set(unit_ids)) == 18, unit_ids
+'
+
+for path in gateway zero-export; do
+  curl -fsS "$PUBLIC_BASE_URL/api/v1/$path" | python3 -c '
+import json, sys
+payload = json.load(sys.stdin)
+assert payload["success"], payload
+configuration = payload["data"]["configuration"]
+status = payload["data"]["status"]
+assert configuration["enabled"] is False and status["running"] is False, payload
+'
+done
+
+sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
+
+(
+  cd "$APP_DIR/backend"
+  SIMULATOR_HOST="$SIMULATOR_BIND_ADDRESS" \
+  SIMULATOR_PORT="$SIMULATOR_TCP_PORT" \
+  SIMULATOR_API="$SIMULATOR_API" \
+  "$NODE_BIN" scripts/verify-farm-port502.js
+)
+
+echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 18 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
