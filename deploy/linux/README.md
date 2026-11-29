@@ -84,7 +84,7 @@ All 20 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 15 | GoodWe XS G3 |
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
-| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
+| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
 
 The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–20.
 
