@@ -26,8 +26,8 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'goodwe-xs-g3-grid': { count: 32, holding: 32, input: 0 },
     'growatt-rtu-ii-v105': { count: 31, holding: 2, input: 29 },
     'sma-core1-stp50-40': { count: 38, holding: 4, input: 34 },
-    'aotai-asp500ktl': { count: 35, holding: 35, input: 0 },
-    'aotai-asp630ktl': { count: 35, holding: 35, input: 0 },
+    'aotai-asp500ktl': { count: 36, holding: 36, input: 0 },
+    'aotai-asp630ktl': { count: 36, holding: 36, input: 0 },
   };
 
   const expectedFunctions = {
