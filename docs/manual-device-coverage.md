@@ -1,6 +1,6 @@
 # Simulator manual coverage — 2026-11-29
 
-## Integrated in the 20-device Modbus TCP farm
+## Integrated in the 21-device Modbus TCP farm
 
 All devices share the configured TCP port (default 502) and use distinct Unit IDs.
 
@@ -49,7 +49,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Device/document | Reason |
 |---|---|
 | KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
-| AOTAI ASP-500/630KTL | Implemented from the existing protocol 1.5.8.1 because its high-power section explicitly names ASP-500K/TL and ASP-630K/KTL. The profile is FC03 read-only; FC06 control addresses remain disabled. Physical firmware confirmation is still required before field use. |
+| AOTAI ASP-500/630KTL | Implemented as separate FC03 read-only profiles from protocol 1.5.8.1 because its high-power section explicitly names both models. ASP-500KTL MPPT power scale is 20 W/count; ASP-630KTL is 25 W/count. FC06 control addresses remain disabled. Physical firmware confirmation is still required before field use. |
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
 | Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
 | Generic three-phase energy analyzer | The KLEA/POWYS family has its own profile. It is not assigned to the separately recorded generic analyzer (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout) because the available nameplate/model does not match. |
@@ -62,7 +62,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
 - SMA's separate write-only external-control activation command is disabled; the two documented active-power setpoints are simulated independently.
-- AOTAI ASP-500/630KTL is simulated read-only from protocol 1.5.8.1; no FC06 control writes are enabled.
+- AOTAI ASP-500KTL and ASP-630KTL use separate model-specific MPPT power scales; no FC06 control writes are enabled.
 - The Solis S6 compiled reference is not treated as sufficient evidence for engineering-value scaling or live control.
 
 ## Iskra MC3x0x mapping boundary
@@ -82,4 +82,4 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 
 ## Portable Linux package boundary
 
-The 20 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 20 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–20. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 21 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 21 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–21. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
