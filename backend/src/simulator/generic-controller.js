@@ -8,6 +8,10 @@ function createGenericControllerModel(profile) {
   model.genericController = true;
   model.manufacturer = 'SICES';
   model.generatorFrequency = 50.01;
+  model.mainsEnergyCounter86 = 12345.6;
+  model.mainsEnergyCounter88 = 5678.9;
+  model.mainsEnergyCounter90 = 321.4;
+  model.mainsEnergyCounter92 = 98.7;
   model.generatorLineVoltageAB = 400.5;
   model.generatorLineVoltageBC = 399.8;
   model.generatorLineVoltageCA = 401.1;
