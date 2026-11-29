@@ -4,8 +4,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Included software
 
-- 18 manual-derived device/register profiles and 18 corresponding simulator devices.
-- One shared Modbus TCP listener (default port 502), Unit IDs 1–18.
+- 20 manual-derived device/register profiles and 20 corresponding simulator devices.
+- One shared Modbus TCP listener (default port 502), Unit IDs 1–20.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -33,7 +33,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 15 | GoodWe XS G3 |
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
-| 18 | SMA CORE1 STP 50-40 |
+| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
 
 All devices share the configured simulator TCP port and have distinct Unit IDs. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
@@ -89,7 +89,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The portable-package feature branch has passed 174 backend tests with zero failures, portable installer shell-syntax checks, and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 18 simulator Unit IDs.
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The portable-package feature branch has passed 174 backend tests with zero failures, portable installer shell-syntax checks, and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 20 simulator Unit IDs.
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
@@ -100,6 +100,6 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 ## Device evidence boundary
 
-The 18 profiles listed above are integrated. Five other requested device families remain documented but are not promoted to production profiles because their available documents do not establish a complete, model-matched protocol/register map. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
+The 20 profiles listed above are integrated. KPM37, Axpert VM IV and Solis S6 remain documented as evidence-gated: the available KPM37 manual omits its register map, the Axpert manual describes BMS communications rather than inverter Modbus, and the Solis S6 compiled map does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.
