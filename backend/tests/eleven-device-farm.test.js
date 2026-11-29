@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Regression coverage for the integrated 11-device simulator farm:
+ * Regression coverage for the integrated 16-device simulator farm:
  * Unit ID allocation, legacy Knox migration, shared-listener routing of every
  * device over real Modbus TCP, meter coupling and inverter-before-meter start.
  */
@@ -211,7 +211,7 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
       const expectedWords = isHolding
         ? device.createVector().getMultipleHoldingRegisters(register.address, register.length, unitId)
         : device.createVector().getMultipleInputRegisters(register.address, register.length, unitId);
-      assert.deepEqual(response.data, expectedWords, `${key} FC03 on unit ${unitId} returns its own words`);
+      assert.deepEqual(response.data, expectedWords, `${key} FC03/FC04 on unit ${unitId} returns its own words`);
       const decoded = decodeRegister(register, response.data);
       assert.ok(decoded.value !== undefined, `${key} words decode with its profile`);
     }

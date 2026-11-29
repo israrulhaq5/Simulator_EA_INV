@@ -219,7 +219,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
         availabilityPct: Number(form.availabilityPct),
       };
     }
-    if (device?.capabilities?.role === "meter") {
+    if (device?.capabilities?.role === "meter" && device?.capabilities?.meterKind !== "dc") {
       const loadKw = Number(form.loadKw);
       payload.options = { loadKw };
       // Every inverter mirrors the same grid point; keep their load in sync.

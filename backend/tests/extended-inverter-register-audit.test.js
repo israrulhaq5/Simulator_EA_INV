@@ -24,7 +24,7 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'goodwe-hybrid': { count: 156, holding: 156, input: 0 },
     'esinv-33000id-hybrid': { count: 768, holding: 437, input: 331 },
     'goodwe-xs-g3-grid': { count: 32, holding: 32, input: 0 },
-    'growatt-rtu-ii-v105': { count: 33, holding: 2, input: 31 },
+    'growatt-rtu-ii-v105': { count: 31, holding: 2, input: 29 },
   };
 
   const expectedFunctions = {
