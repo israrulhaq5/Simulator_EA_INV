@@ -85,8 +85,9 @@ All 21 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
 | 18 | SMA CORE1 STP 50-40 |
-| 19 | AOTAI ASP-500KTL / ASP-630KTL |
-| 20 | KLEA 220P / POWYS 3121 / 3122 |
+| 19 | AOTAI ASP-500KTL |
+| 20 | AOTAI ASP-630KTL |
+| 21 | KLEA 220P / POWYS 3121 / 3122 |
 | 19 | AOTAI ASP-500KTL / ASP-630KTL |
 | 20 | KLEA 220P / POWYS 3121 / 3122 |
 
