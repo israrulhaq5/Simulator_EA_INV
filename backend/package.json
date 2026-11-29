@@ -14,7 +14,8 @@
     "test": "node --test",
     "lint": "eslint .",
     "check": "npm run lint && npm test",
-    "db:create-indexes": "node src/scripts/create-indexes.js"
+    "db:create-indexes": "node src/scripts/create-indexes.js",
+    "verify:farm": "node scripts/verify-farm-port502.js"
   },
   "dependencies": {
     "compression": "^1.8.1",
