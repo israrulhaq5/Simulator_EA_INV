@@ -25,6 +25,7 @@ test('portable Linux install and acceptance scripts pass bash syntax validation'
   const scripts = [
     'deploy/linux/install.sh',
     'deploy/linux/acceptance.sh',
+    'deploy/linux/backup.sh',
     'deploy/pi/install.sh',
     'deploy/pi/acceptance.sh',
   ];
