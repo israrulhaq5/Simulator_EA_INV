@@ -18,7 +18,7 @@ not an exhaustive register database.
 |---|---:|---|
 | Server bind | `0.0.0.0` | Yes |
 | Modbus TCP port | `502` | Yes (1–65535) |
-| Unit/slave ID | `3` | Yes (1–247) |
+| Unit/slave ID | `11` | Yes (1–247) |
 | Rated output | 110 kW | Yes |
 | Solar availability | 80% | Yes |
 | Update interval | 1000 ms | Yes |
