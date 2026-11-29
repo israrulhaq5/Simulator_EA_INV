@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - "orange-pi/sqlite"
-      - "fix/orange-pi-sqlite-release-gates-20261129"
+      - "chore/update-simulator-ci-actions-node24-20261129"
       - "feat/orange-pi-18-device-package-20261129"
   workflow_dispatch:
 
@@ -27,9 +27,9 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
