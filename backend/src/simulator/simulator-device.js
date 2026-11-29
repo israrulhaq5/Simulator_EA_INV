@@ -8,6 +8,7 @@ const { decodeRegister } = require('../modbus/register-decoder');
 const { initialKnoxModel, computeKnox } = require('./knox-model');
 const { createGenericInverterModel, computeGenericInverter, applyGenericInverterWrite } = require('./generic-inverter');
 const { createGenericMeterModel, computeGenericMeter } = require('./generic-meter');
+const { createGenericControllerModel, computeGenericController } = require('./generic-controller');
 
 const SIMULATOR_STATES = Object.freeze({
   STOPPED: 'STOPPED',
@@ -169,6 +170,7 @@ class SimulatorDevice {
 
   createModel() {
     if (this.key === 'knox') return initialKnoxModel();
+    if (this.profile?.metadata?.simulator?.genericController === true) return createGenericControllerModel(this.profile);
     if (this.profile?.metadata?.simulator?.genericMeter === true) {
       return createGenericMeterModel(this.profile);
     }
@@ -562,8 +564,10 @@ class SimulatorDevice {
   /** Recompute simulated values and refresh the raw register memory. */
   tick() {
     const now = new Date();
-    const values = this.model?.genericMeter === true
-      ? computeGenericMeter(this)
+    const values = this.model?.genericController === true
+      ? computeGenericController(this)
+      : this.model?.genericMeter === true
+        ? computeGenericMeter(this)
       : this.model?.genericInverter === true
         ? computeGenericInverter(this)
         : this.key === 'knox'
@@ -1204,8 +1208,9 @@ class SimulatorDevice {
   capabilities() {
     const profile = this.profile || {};
     const simulator = profile.metadata?.simulator || {};
-    const isMeter = this.deviceType === 'EM500 meter' || profile.identifier === 'em500'
-      || simulator.genericMeter === true;
+    const isController = simulator.genericController === true;
+    const isMeter = !isController && (this.deviceType === 'EM500 meter' || profile.identifier === 'em500'
+      || simulator.genericMeter === true);
     const legacy = LEGACY_POWER_CONTROL[this.key] || null;
     const control = simulator.genericInverter === true
       ? {
@@ -1225,7 +1230,7 @@ class SimulatorDevice {
         : null;
     };
     return {
-      role: isMeter ? 'meter' : 'inverter',
+      role: isController ? 'controller' : isMeter ? 'meter' : 'inverter',
       meterKind: isMeter ? (simulator.meterKind || 'three-phase-ac') : null,
       profile: {
         identifier: profile.identifier || null,

@@ -10,6 +10,7 @@ const { SUNGROW_PROFILE } = require('../seed/sungrow-inverter.profile');
 const { KNOX_ASW110_PROFILE } = require('../seed/knox-asw110.profile');
 const { EXTENDED_INVERTER_PROFILES } = require('../seed/extended-inverter-profiles');
 const { METER_SIMULATOR_PROFILES } = require('../seed/meter-profiles');
+const { SICES_MC200_PROFILE } = require('../seed/sices-mc200.profile');
 
 const MODBUS_TCP_PORT = config.simulator.tcpPort;
 const SIMULATOR_BIND_ADDRESS = config.simulator.bindAddress;
@@ -124,6 +125,20 @@ const extendedSimulatorDevices = Object.fromEntries(
     })];
   }),
 );
+const controllerSimulatorDevices = {
+  'sices-mc200': new SimulatorDevice({
+    key: 'sices-mc200',
+    deviceType: 'SICES MC200 generator controller',
+    profile: SICES_MC200_PROFILE,
+    defaultConfiguration: {
+      host: SIMULATOR_BIND_ADDRESS,
+      port: MODBUS_TCP_PORT,
+      unitId: 23,
+      updateIntervalMs: 1000,
+      options: { loadKw: 100, zeroFillGaps: false },
+    },
+  }),
+};
 const meterSimulatorDevices = Object.fromEntries(
   METER_SIMULATOR_PROFILES.map((profile) => {
     const simulator = profile.metadata?.simulator || {};
@@ -159,12 +174,13 @@ const simulatorDevices = Object.freeze({
   ...baseSimulatorDevices,
   ...extendedSimulatorDevices,
   ...meterSimulatorDevices,
+  ...controllerSimulatorDevices,
 });
 
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
   'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
-  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'aotai-asp500', 'aotai-asp630', 'klea-powys', 'em500',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'aotai-asp500', 'aotai-asp630', 'solis-grid', 'klea-powys', 'sices-mc200', 'em500',
 ]);
 
 // host:port -> { server, devices: Set }

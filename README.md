@@ -4,8 +4,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Included software
 
-- 21 manual-derived device/register profiles and 21 corresponding simulator devices.
-- One shared Modbus TCP listener (default port 502), Unit IDs 1–21.
+- 23 manual-derived device/register profiles and 23 corresponding simulator devices.
+- One shared Modbus TCP listener (default port 502), Unit IDs 1–23.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -37,6 +37,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
+| 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |
+| 23 | SICES MC200 generator controller (read-only input registers) |
 
 All devices share the configured simulator TCP port and have distinct Unit IDs. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
@@ -92,7 +94,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The latest portable-package verification is recorded in the GitHub Actions run linked below; this device-profile extension is awaiting its exact-head Mac CI result. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 21 simulator Unit IDs.
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The latest portable-package verification is recorded in the GitHub Actions run linked below; this device-profile extension is awaiting its exact-head Mac CI result. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 23 simulator Unit IDs.
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
@@ -103,6 +105,6 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 ## Device evidence boundary
 
-The 21 profiles listed above are integrated. KPM37, Axpert VM IV and Solis S6 remain documented as evidence-gated: the available KPM37 manual omits its register map, the Axpert manual describes BMS communications rather than inverter Modbus, and the Solis S6 compiled map does not establish raw data types and scales. Those gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are added.
+The 23 profiles listed above are integrated. KPM37 and Axpert VM IV remain evidence-gated because the available manuals do not provide a usable inverter Modbus register map. Solis S6 Hybrid 80–125 kW remains separate from the implemented legacy Solis grid-tied protocol because its compiled reference does not establish raw data types and scales. The brand-neutral analyzer candidate map is preserved separately in [candidate-register-maps](docs/candidate-register-maps/brand-neutral-energy-analyzer.json); it is not enabled until FC03/FC04 selection and word order are verified. Remaining evidence gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are activated.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.

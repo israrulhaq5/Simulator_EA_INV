@@ -8,7 +8,7 @@ const { BUILTIN_PROFILES, seedBuiltinProfiles } = require('../src/seed/builtin-p
 const { buildSharedVector, simulatorDevices } = require('../src/simulator');
 const { encodeRegister } = require('../src/modbus/register-encoder');
 
-const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu', 'sma-core1', 'aotai-asp500', 'aotai-asp630'];
+const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu', 'sma-core1', 'aotai-asp500', 'aotai-asp630', 'solis-grid'];
 
 function restoreDevice(device) {
   device.state = 'STOPPED';
@@ -22,9 +22,9 @@ function restoreDevice(device) {
   device.lastRequestAt = null;
 }
 
-test('eleven extended inverter profiles are valid, unique and included in built-ins', () => {
-  assert.equal(EXTENDED_INVERTER_PROFILES.length, 11);
-  assert.equal(BUILTIN_PROFILES.length, 21);
+test('twelve extended inverter profiles are valid, unique and included in built-ins', () => {
+  assert.equal(EXTENDED_INVERTER_PROFILES.length, 12);
+  assert.equal(BUILTIN_PROFILES.length, 23);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -63,9 +63,9 @@ test('eleven extended inverter profiles are valid, unique and included in built-
   assert.equal(foxess.registers.filter((register) => register.enabled === false && register.dataType === 'UINT32').length, 3);
 });
 
-test('eleven extended inverter devices are registered on TCP 502 with unit IDs 5-10, 15-16 and 18-20', () => {
+test('twelve extended inverter devices are registered on TCP 502 with unit IDs 5-10, 15-16 and 18-20, 22', () => {
   const units = EXTENDED_KEYS.map((key) => simulatorDevices[key].configuration.unitId);
-  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16, 18, 19, 20]);
+  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16, 18, 19, 20, 22]);
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].configuration.port === 502));
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].model.genericInverter === true));
 
@@ -74,10 +74,10 @@ test('eleven extended inverter devices are registered on TCP 502 with unit IDs 5
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 21);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 23);
 });
 
-test('all eleven profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
+test('all twelve profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
   const devices = Object.values(simulatorDevices);
   const vector = buildSharedVector(devices);
 
@@ -104,19 +104,19 @@ test('all eleven profiles generate telemetry and serve FC03/FC04 reads by unit I
       }
 
       const holding = activeRegisters.find((register) => register.registerType === 'HOLDING_REGISTER');
-      assert.ok(holding, key + ' must expose holding registers');
-      const holdingWords = vector.getMultipleHoldingRegisters(
-        holding.address,
-        holding.length,
-        device.configuration.unitId,
-      );
-      assert.equal(holdingWords.length, holding.length);
-      assert.ok(holdingWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
-
       const input = activeRegisters.find((register) => register.registerType === 'INPUT_REGISTER');
       const readFunctionCodes = profile.metadata.simulator.readFunctionCodes;
-      assert.ok(readFunctionCodes.includes(3), key + ' must support FC03');
+      assert.equal(Boolean(holding), readFunctionCodes.includes(3), key + ' manual FC03 support');
       assert.equal(Boolean(input), readFunctionCodes.includes(4), key + ' manual FC04 support');
+      if (holding) {
+        const holdingWords = vector.getMultipleHoldingRegisters(
+          holding.address,
+          holding.length,
+          device.configuration.unitId,
+        );
+        assert.equal(holdingWords.length, holding.length);
+        assert.ok(holdingWords.every((word) => Number.isInteger(word) && word >= 0 && word <= 0xffff));
+      }
       if (input) {
         const inputWords = vector.getMultipleInputRegisters(
           input.address,
@@ -316,7 +316,7 @@ test('SMA CORE1 STP 50-40 uses the exact SMA map and enforces the absolute activ
   }
 });
 
-test('built-in seeding creates all 21 profiles and upgrades older built-in versions', async () => {
+test('built-in seeding creates all 23 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,
