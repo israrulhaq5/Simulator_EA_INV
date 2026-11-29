@@ -24,8 +24,10 @@ const LEGACY_DEFAULT_PORTS = Object.freeze({
  * Devices that share the same host:port are served by ONE shared TCP server
  * and are distinguished by unit ID — exactly like an RS485 bus bridged over
  * TCP. All built-in devices share the standard Modbus TCP port 502 and are
- * distinguished by unique unit IDs: EM500 meter (unit 1), Huawei SUN2000
- * inverter (unit 2), Solis inverter (unit 3), Sungrow inverter (unit 4), and Knox inverter (unit 11).
+ *  distinguished by unique unit IDs: EM500 (1), Huawei SUN2000 (2), Solis (3),
+ *  Sungrow (4), SOFAR 110KTL (5), Growatt MAX (6), Deye/NITROX (7), FoxESS (8),
+ *  GoodWe Hybrid (9), ESINV (10), Knox/AISWEI (11), CN310 (12), WM15 (13),
+ *  DJSF1352-RN (14), GoodWe XS G3 (15), Growatt RTU II V1.05 (16), Iskra MC3x0x (17).
  */
 const baseSimulatorDevices = {
   em500: new SimulatorDevice({

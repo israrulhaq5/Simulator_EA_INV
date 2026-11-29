@@ -52,7 +52,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 
 ## Iskra MC3x0x mapping boundary
 
-The Iskra profile implements the manual's normalized measurement table using PDU offsets 801–880 (73 listed registers). The manual's 3xxxx input-register references start at 30000, so source reference 30801 is read at FC04 PDU address 801; these are not literal wire addresses. The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
+The Iskra profile implements the manual's normalized measurement table using PDU offsets 801–880 (73 listed registers). The simulator defaults its configurable CT primary rating to 1,000 A (rated voltage 230 V, frequency 50 Hz); adjust these to match the actual installation. The manual's 3xxxx input-register references start at 30000, so source reference 30801 is read at FC04 PDU address 801; these are not literal wire addresses. The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
 
 ## External-source review and remaining evidence needed
 
