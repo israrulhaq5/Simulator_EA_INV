@@ -55,7 +55,7 @@ The UI has no application login. Keep the Nginx allow-list restricted to a trust
 | `NGINX_CONF` | `/etc/nginx/conf.d/automatrix-simulator.conf` | UI/API reverse proxy |
 | `HTTP_PORT` | `8080` | Nginx UI/API entry |
 | `API_PORT` | `3001` | Loopback-only Express API |
-| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 22 devices |
+| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 23 devices |
 | `SIMULATOR_BIND_ADDRESS` | `127.0.0.1` | Modbus listener address |
 | `SIMULATOR_LAN_CIDR` | `127.0.0.1/32` | Nginx source allow-list |
 
@@ -63,7 +63,7 @@ Paths must be absolute and contain no spaces. The three TCP ports must be distin
 
 ## Device farm
 
-All 22 documented profiles use one shared Modbus TCP listener and unique Unit IDs. The default allocation is:
+All 23 documented profiles use one shared Modbus TCP listener and unique Unit IDs. The default allocation is:
 
 | Unit ID | Device |
 |---:|---|
@@ -88,10 +88,10 @@ All 22 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
-| 22 | Solis grid-tied 3-phase legacy protocol |
+| 22 | Solis grid-tied 3-phase legacy protocol |\n| 23 | SICES MC200 generator controller (read-only) |
 
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–22.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–23.
 
 ## Acceptance and operations
 
@@ -106,10 +106,10 @@ curl -fsS http://127.0.0.1:8080/ready
 sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 ```
 
-For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 22 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
+For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 23 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
 
 Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 
 ## Device documentation boundary
 
-The 22 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 22-device software package.
+The 23 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 23-device software package.
