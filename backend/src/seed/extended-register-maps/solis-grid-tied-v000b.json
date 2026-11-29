@@ -2,7 +2,7 @@
   "manufacturer": "Solis",
   "model": "Grid-tied 3-phase protocol type 1020 / protocol model 10 (INV-3000ID / EPM-36000ID family)",
   "source": "Solics RS485_MODBUS Communication Protocol.pdf, protocol version V000B000D032; sections 5.2–5.3, pages 10–15 and 17",
-  "registerCount": 49,
+  "registerCount": 48,
   "maxReadQuantity": 50,
   "notes": "FC04-only, read-only subset. Protocol type register 35000 is read at its literal address (no offset) and 1020 denotes three-phase inverter; protocol model 10 identifies the INV-3000ID / EPM-36000ID family. For 3X registers 3000–39999, the manual explicitly requires PDU address = manual address - 1. Registers documented as unsupported for 15 kW-and-below models, control words and all FC05/FC06/FC10 writable functions are excluded. This is a distinct legacy Solis grid-tied protocol, not the Solis S6 Hybrid 80–125 kW map.",
   "registers": [
@@ -608,24 +608,6 @@
       "writable": false,
       "enabled": true,
       "sortOrder": 3052
-    },
-    {
-      "key": "reactive_power_limitation",
-      "name": "Reactive power limitation",
-      "description": "Solis RS485_MODBUS Communication Protocol, register 3053; FC04 input register. PDU address is manual address minus one, per section 5.3.",
-      "address": 3052,
-      "dataType": "INT16",
-      "length": 1,
-      "byteOrder": "BIG_ENDIAN",
-      "wordOrder": "BIG_ENDIAN",
-      "scaleFactor": 0.01,
-      "offset": 0,
-      "unit": "%",
-      "group": "Control feedback",
-      "registerType": "INPUT_REGISTER",
-      "writable": false,
-      "enabled": true,
-      "sortOrder": 3053
     },
     {
       "key": "fault_code_01",
