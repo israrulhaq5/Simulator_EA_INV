@@ -9,7 +9,7 @@ const { decodeRegister } = require('../src/modbus/register-decoder');
 test('AOTAI ASP-500/630KTL FC03 profile follows protocol 1.5.8.1 high-power scales', () => {
   const profile = AOTAI_ASP500_PROFILE;
   const byKey = new Map(profile.registers.map((register) => [register.key, register]));
-  assert.equal(profile.model, 'ASP-500KTL / ASP-630KTL');
+  assert.equal(profile.model, 'ASP-500KTL');
   assert.deepEqual(profile.metadata.simulator.readFunctionCodes, [3]);
   assert.deepEqual(profile.metadata.simulator.writeFunctionCodes, []);
   assert.equal(profile.metadata.simulator.unitId, 19);
@@ -47,4 +47,16 @@ test('AOTAI simulator serves documented FC03 telemetry and rejects FC06 writes',
   device.model = device.createModel();
   device.memory.clear();
   device.values.clear();
+});
+
+test('AOTAI ASP-630KTL uses its documented 25-watt MPPT power count', () => {
+  const { AOTAI_ASP630_PROFILE } = require('../src/seed/extended-inverter-profiles');
+  const byKey = new Map(AOTAI_ASP630_PROFILE.registers.map((register) => [register.key, register]));
+  assert.equal(AOTAI_ASP630_PROFILE.model, 'ASP-630KTL');
+  assert.equal(AOTAI_ASP630_PROFILE.metadata.simulator.unitId, 20);
+  assert.equal(AOTAI_ASP630_PROFILE.metadata.simulator.ratingKw, 630);
+  for (const key of ['mppt1_power', 'mppt2_power', 'mppt3_power', 'mppt4_power']) {
+    assert.equal(byKey.get(key).scaleFactor, 25, key);
+  }
+  assert.deepEqual(AOTAI_ASP630_PROFILE.metadata.simulator.writeFunctionCodes, []);
 });
