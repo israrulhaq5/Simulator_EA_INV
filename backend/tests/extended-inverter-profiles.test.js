@@ -24,7 +24,7 @@ function restoreDevice(device) {
 
 test('eleven extended inverter profiles are valid, unique and included in built-ins', () => {
   assert.equal(EXTENDED_INVERTER_PROFILES.length, 12);
-  assert.equal(BUILTIN_PROFILES.length, 22);
+  assert.equal(BUILTIN_PROFILES.length, 23);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -316,7 +316,7 @@ test('SMA CORE1 STP 50-40 uses the exact SMA map and enforces the absolute activ
   }
 });
 
-test('built-in seeding creates all 22 profiles and upgrades older built-in versions', async () => {
+test('built-in seeding creates all 23 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,
