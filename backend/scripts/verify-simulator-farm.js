@@ -8,7 +8,7 @@ const EXPECTED = Object.freeze({
   em500: 1, huawei: 2, solis: 3, sungrow: 4, sofar: 5, growatt: 6,
   deye: 7, foxess: 8, goodwe: 9, esinv: 10, knox: 11, cn310: 12,
   wm15: 13, djsf1352rn: 14, 'goodwe-grid': 15, growattrtu: 16,
-  'iskra-mc3x0x': 17, 'sma-core1': 18,
+  'iskra-mc3x0x': 17, 'sma-core1': 18, 'aotai-asp500': 19, 'aotai-asp630': 20, 'klea-powys': 21,
 });
 const HOST = process.env.SIMULATOR_HOST || '127.0.0.1';
 const PORT = Number(process.env.SIMULATOR_PORT || 502);
@@ -20,8 +20,8 @@ async function main() {
   const payload = await response.json();
   assert.equal(payload.success, true);
   const live = payload.data.devices;
-  assert.deepEqual(Object.keys(live).sort(), Object.keys(EXPECTED).sort(), '18 device keys');
-  assert.deepEqual(Object.keys(simulatorDevices).sort(), Object.keys(EXPECTED).sort(), '18 source profiles');
+  assert.deepEqual(Object.keys(live).sort(), Object.keys(EXPECTED).sort(), '21 device keys');
+  assert.deepEqual(Object.keys(simulatorDevices).sort(), Object.keys(EXPECTED).sort(), '21 source profiles');
 
   const client = new ModbusRTU();
   client.setTimeout(4000);
@@ -49,7 +49,7 @@ async function main() {
   } finally {
     if (client.isOpen) await new Promise((resolve) => client.close(resolve));
   }
-  process.stdout.write('PASS: all 18 simulator profiles served over one Modbus TCP port ' + PORT + '\n');
+  process.stdout.write('PASS: all 21 simulator profiles served over one Modbus TCP port ' + PORT + '\n');
 }
 
 main().catch((error) => {

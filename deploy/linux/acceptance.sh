@@ -25,20 +25,20 @@ assert database["engine"] == "sqlite" and database["connected"], database
 curl -fsS "$PUBLIC_BASE_URL/api/v1/register-profiles/export" | python3 -c '
 import json, sys
 payload = json.load(sys.stdin)
-assert payload["profileCount"] >= 18, payload.get("profileCount")
+assert payload["profileCount"] >= 21, payload.get("profileCount")
 '
 
 curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | SIMULATOR_TCP_PORT="$SIMULATOR_TCP_PORT" python3 -c '
 import json, os, sys
 devices = json.load(sys.stdin)["data"]["devices"]
-assert len(devices) == 18, len(devices)
+assert len(devices) == 21, len(devices)
 expected_port = int(os.environ["SIMULATOR_TCP_PORT"])
 unit_ids = []
 for key, device in devices.items():
     assert device["state"] == "RUNNING", (key, device["state"])
     assert device["port"] == expected_port, (key, device["port"], expected_port)
     unit_ids.append(device["unitId"])
-assert len(set(unit_ids)) == 18, unit_ids
+assert len(set(unit_ids)) == 21, unit_ids
 '
 
 for path in gateway zero-export; do
@@ -62,4 +62,4 @@ sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
   "$NODE_BIN" scripts/verify-simulator-farm.js
 )
 
-echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 18 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
+echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 21 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."

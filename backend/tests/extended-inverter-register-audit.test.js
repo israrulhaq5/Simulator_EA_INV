@@ -26,6 +26,8 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'goodwe-xs-g3-grid': { count: 32, holding: 32, input: 0 },
     'growatt-rtu-ii-v105': { count: 31, holding: 2, input: 29 },
     'sma-core1-stp50-40': { count: 38, holding: 4, input: 34 },
+    'aotai-asp500ktl': { count: 36, holding: 36, input: 0 },
+    'aotai-asp630ktl': { count: 36, holding: 36, input: 0 },
   };
 
   const expectedFunctions = {
@@ -38,9 +40,11 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'goodwe-xs-g3-grid': { read: [3], write: [16] },
     'growatt-rtu-ii-v105': { read: [3, 4], write: [6, 16] },
     'sma-core1-stp50-40': { read: [3, 4], write: [6, 16] },
+    'aotai-asp500ktl': { read: [3], write: [] },
+    'aotai-asp630ktl': { read: [3], write: [] },
   };
 
-  assert.equal(byId.size, 9);
+  assert.equal(byId.size, 11);
   for (const [identifier, counts] of Object.entries(expected)) {
     const profile = byId.get(identifier);
     assert.ok(profile, 'profile ' + identifier + ' exists');

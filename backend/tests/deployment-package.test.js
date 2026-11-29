@@ -46,7 +46,7 @@ test('portable Linux install and acceptance scripts pass bash syntax validation'
   }
 });
 
-test('simulator TCP listener and bind address are configurable without changing the 18 Unit IDs', () => {
+test('simulator TCP listener and bind address are configurable without changing the 21 Unit IDs', () => {
   const source = `
     const { config } = require('./src/config/environment');
     const { simulatorDevices } = require('./src/simulator');
@@ -69,10 +69,10 @@ test('simulator TCP listener and bind address are configurable without changing 
   const value = JSON.parse(result.stdout);
   assert.equal(value.port, 1502);
   assert.equal(value.bindAddress, '127.0.0.1');
-  assert.equal(value.count, 18);
+  assert.equal(value.count, 21);
   assert.deepEqual(value.ports, [1502]);
   assert.deepEqual(value.hosts, ['127.0.0.1']);
-  assert.deepEqual(value.unitIds, Array.from({ length: 18 }, (_, index) => index + 1));
+  assert.deepEqual(value.unitIds, Array.from({ length: 21 }, (_, index) => index + 1));
 });
 
 test('invalid simulator TCP ports and bind addresses fail configuration validation', () => {
