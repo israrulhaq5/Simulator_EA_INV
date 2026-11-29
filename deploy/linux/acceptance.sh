@@ -59,7 +59,7 @@ sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
   SIMULATOR_HOST="$SIMULATOR_BIND_ADDRESS" \
   SIMULATOR_PORT="$SIMULATOR_TCP_PORT" \
   SIMULATOR_API="$SIMULATOR_API" \
-  "$NODE_BIN" scripts/verify-farm-port502.js
+  "$NODE_BIN" scripts/verify-simulator-farm.js
 )
 
 echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 18 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
