@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Regression coverage for the integrated 18-device simulator farm:
+ * Regression coverage for the integrated 20-device simulator farm:
  * Unit ID allocation, legacy Knox migration, shared-listener routing of every
  * device over real Modbus TCP, meter coupling and inverter-before-meter start.
  */
@@ -24,7 +24,7 @@ const { decodeRegister } = require('../src/modbus/register-decoder');
 
 const EXPECTED_UNIT_IDS = Object.freeze({
   em500:1,huawei:2,solis:3,sungrow:4,sofar:5,growatt:6,deye:7,foxess:8,goodwe:9,esinv:10,knox:11,
-  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,'iskra-mc3x0x':17,'sma-core1':18,
+  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,'iskra-mc3x0x':17,'sma-core1':18,'aotai-asp500':19,'klea-powys':20,
 });
 
 function snapshot() {
@@ -85,7 +85,7 @@ function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
   };
 }
 
-test('all 18 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
+test('all 20 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(simulatorDevices).map(([key, device]) => [key, device.configuration.unitId])),
     EXPECTED_UNIT_IDS,
@@ -94,7 +94,7 @@ test('all 18 devices default to shared TCP 502 with the agreed unique Unit IDs',
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
   }
   assert.deepEqual(findUnitConflicts(), []);
-  assert.equal(BUILTIN_PROFILES.length, 18);
+  assert.equal(BUILTIN_PROFILES.length, 20);
 });
 
 test('API validator and settings model accept every runtime simulator device', () => {
