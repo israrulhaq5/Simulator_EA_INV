@@ -5,6 +5,7 @@ const SimulatorController = require('../controllers/simulator.controller');
 const validateRequest = require('../middleware/validate-request');
 const asyncHandler = require('../utils/async-handler');
 const {
+  simulatorDeviceControlSchema,
   simulatorDeviceKeyParamSchema,
   simulatorDeviceUpdateSchema,
   simulatorValuesQuerySchema,
@@ -37,6 +38,11 @@ router.post(
   '/devices/:deviceKey/stop',
   validateRequest({ params: simulatorDeviceKeyParamSchema }),
   asyncHandler(simulatorController.stopDevice),
+);
+router.post(
+  '/devices/:deviceKey/control',
+  validateRequest({ params: simulatorDeviceKeyParamSchema, body: simulatorDeviceControlSchema }),
+  asyncHandler(simulatorController.controlDevice),
 );
 
 module.exports = router;
