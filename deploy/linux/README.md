@@ -55,7 +55,7 @@ The UI has no application login. Keep the Nginx allow-list restricted to a trust
 | `NGINX_CONF` | `/etc/nginx/conf.d/automatrix-simulator.conf` | UI/API reverse proxy |
 | `HTTP_PORT` | `8080` | Nginx UI/API entry |
 | `API_PORT` | `3001` | Loopback-only Express API |
-| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 18 devices |
+| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 20 devices |
 | `SIMULATOR_BIND_ADDRESS` | `127.0.0.1` | Modbus listener address |
 | `SIMULATOR_LAN_CIDR` | `127.0.0.1/32` | Nginx source allow-list |
 
@@ -63,7 +63,7 @@ Paths must be absolute and contain no spaces. The three TCP ports must be distin
 
 ## Device farm
 
-All 18 documented profiles use one shared Modbus TCP listener and unique Unit IDs. The default allocation is:
+All 20 documented profiles use one shared Modbus TCP listener and unique Unit IDs. The default allocation is:
 
 | Unit ID | Device |
 |---:|---|
@@ -84,9 +84,9 @@ All 18 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 15 | GoodWe XS G3 |
 | 16 | Growatt RTU II V1.05 |
 | 17 | Iskra MC3x0x |
-| 18 | SMA CORE1 STP 50-40 |
+| 18 | SMA CORE1 STP 50-40 |\n| 19 | AOTAI ASP-500KTL / ASP-630KTL |\n| 20 | KLEA 220P / POWYS 3121 / 3122 |
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–18.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–20.
 
 ## Acceptance and operations
 
@@ -107,4 +107,4 @@ Fresh-install only: the installer refuses to overwrite an existing app, state di
 
 ## Device documentation boundary
 
-The 18 profiles in `docs/manual-device-coverage.md` are implemented. Five other model requests remain evidence-gated because their available documents do not establish a complete, model-matched register map. No registers or scaling are guessed. This does not prevent deployment of the existing 18-device software package.
+The 20 profiles in `docs/manual-device-coverage.md` are implemented. KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the existing 18-device software package.
