@@ -7,9 +7,9 @@
   "notes": "FC04-only, read-only subset. Protocol type register 35000 is read at its literal address (no offset) and 1020 denotes three-phase inverter; protocol model 10 identifies the INV-3000ID / EPM-36000ID family. For 3X registers 3000–39999, the manual explicitly requires PDU address = manual address - 1. Registers documented as unsupported for 15 kW-and-below models, control words and all FC05/FC06/FC10 writable functions are excluded. This is a distinct legacy Solis grid-tied protocol, not the Solis S6 Hybrid 80–125 kW map. The 36 kW rating is only a simulator default for the largest model in the protocol family; set the device's configured rating to its actual nameplate before using its telemetry.",
   "registers": [
     {
-      "key": "inverter_type",
+      "key": "model_id_35000",
       "name": "Solis inverter type code",
-      "description": "Solis RS485_MODBUS Communication Protocol, register 35000; FC04 input register. No offset is applied by section 5.2.",
+      "description": "Solis RS485_MODBUS Communication Protocol register 35000; 1020 identifies a three-phase inverter; no PDU offset.",
       "address": 35000,
       "dataType": "UINT16",
       "length": 1,
@@ -343,7 +343,7 @@
     },
     {
       "key": "phase_a_voltage",
-      "name": "AB line voltage / A phase voltage",
+      "name": "AB line voltage / A phase voltage (per AC output type 3003)",
       "description": "Solis RS485_MODBUS Communication Protocol, register 3034; FC04 input register. PDU address is manual address minus one, per section 5.3.",
       "address": 3033,
       "dataType": "UINT16",
@@ -361,7 +361,7 @@
     },
     {
       "key": "phase_b_voltage",
-      "name": "BC line voltage / B phase voltage",
+      "name": "BC line voltage / B phase voltage (per AC output type 3003)",
       "description": "Solis RS485_MODBUS Communication Protocol, register 3035; FC04 input register. PDU address is manual address minus one, per section 5.3.",
       "address": 3034,
       "dataType": "UINT16",
@@ -379,7 +379,7 @@
     },
     {
       "key": "phase_c_voltage",
-      "name": "CA line voltage / C phase voltage",
+      "name": "CA line voltage / C phase voltage (per AC output type 3003)",
       "description": "Solis RS485_MODBUS Communication Protocol, register 3036; FC04 input register. PDU address is manual address minus one, per section 5.3.",
       "address": 3035,
       "dataType": "UINT16",
