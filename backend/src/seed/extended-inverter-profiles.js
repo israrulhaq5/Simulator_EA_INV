@@ -9,6 +9,7 @@ const ESINV_MAP = require('./extended-register-maps/esinv-33000id-hybrid.json');
 const GOODWE_XS_G3_MAP = require('./extended-register-maps/goodwe-xs-g3-grid.json');
 const GROWATT_RTU_II_MAP = require('./extended-register-maps/growatt-rtu-ii-v105.json');
 const SMA_CORE1_MAP = require('./extended-register-maps/sma-core1-stp50-40.json');
+const AOTAI_ASP500_MAP = require('./extended-register-maps/aotai-asp500-630ktl.json');
 
 function keyAt(registers, address, registerType = 'HOLDING_REGISTER') {
   return registers.find(
@@ -170,6 +171,21 @@ const GROWATT_RTU_II_PROFILE = makeProfile(
   },
 );
 
+
+const AOTAI_ASP500_PROFILE = makeProfile(
+  'aotai-asp500-630ktl',
+  'AOTAI ASP-500KTL / ASP-630KTL inverter',
+  AOTAI_ASP500_MAP,
+  {
+    sourceUrl: 'Gmail attachment: AOTAI Inverter Modbus communication protocol 1.5.8.1.pdf',
+    readFunctionCodes: [3],
+    writeFunctionCodes: [],
+    deviceKey: 'aotai-asp500',
+    unitId: 19,
+    ratingKw: 500,
+    statusValues: { running: 1, stopped: 2 },
+  },
+);
 
 const SMA_CORE1_PROFILE = makeProfile(
   'sma-core1-stp50-40',
