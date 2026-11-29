@@ -4,7 +4,7 @@
   "source": "Solics RS485_MODBUS Communication Protocol.pdf, protocol version V000B000D032; sections 5.2–5.3, pages 10–15 and 17",
   "registerCount": 48,
   "maxReadQuantity": 50,
-  "notes": "FC04-only, read-only subset. Protocol type register 35000 is read at its literal address (no offset) and 1020 denotes three-phase inverter; protocol model 10 identifies the INV-3000ID / EPM-36000ID family. For 3X registers 3000–39999, the manual explicitly requires PDU address = manual address - 1. Registers documented as unsupported for 15 kW-and-below models, control words and all FC05/FC06/FC10 writable functions are excluded. This is a distinct legacy Solis grid-tied protocol, not the Solis S6 Hybrid 80–125 kW map.",
+  "notes": "FC04-only, read-only subset. Protocol type register 35000 is read at its literal address (no offset) and 1020 denotes three-phase inverter; protocol model 10 identifies the INV-3000ID / EPM-36000ID family. For 3X registers 3000–39999, the manual explicitly requires PDU address = manual address - 1. Registers documented as unsupported for 15 kW-and-below models, control words and all FC05/FC06/FC10 writable functions are excluded. This is a distinct legacy Solis grid-tied protocol, not the Solis S6 Hybrid 80–125 kW map. The 36 kW rating is only a simulator default for the largest model in the protocol family; set the device's configured rating to its actual nameplate before using its telemetry.",
   "registers": [
     {
       "key": "inverter_type",
@@ -855,5 +855,6 @@
       "enabled": true,
       "sortOrder": 3093
     }
-  ]
+  ],
+  "ratingKw": 36
 }
