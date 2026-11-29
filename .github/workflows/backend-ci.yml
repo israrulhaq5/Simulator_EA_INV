@@ -36,7 +36,7 @@ jobs:
             backend/package-lock.json
             frontend/package-lock.json
       - name: Validate portable deployment scripts
-        run: bash -n deploy/linux/install.sh deploy/linux/acceptance.sh deploy/pi/install.sh deploy/pi/acceptance.sh
+        run: bash -n deploy/linux/install.sh deploy/linux/acceptance.sh deploy/linux/backup.sh deploy/pi/install.sh deploy/pi/acceptance.sh
         working-directory: .
       - name: Verify built-in SQLite runtime
         run: node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (value INTEGER); INSERT INTO probe VALUES (22)'); if (db.prepare('SELECT value FROM probe').get().value !== 22) process.exit(1); db.close();"
