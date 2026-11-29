@@ -25,6 +25,7 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'esinv-33000id-hybrid': { count: 768, holding: 437, input: 331 },
     'goodwe-xs-g3-grid': { count: 32, holding: 32, input: 0 },
     'growatt-rtu-ii-v105': { count: 31, holding: 2, input: 29 },
+    'sma-core1-stp50-40': { count: 38, holding: 4, input: 34 },
   };
 
   const expectedFunctions = {
@@ -36,9 +37,10 @@ test('manual register counts and FC03/FC04 partitions are reconciled', () => {
     'esinv-33000id-hybrid': { read: [3, 4], write: [6, 16] },
     'goodwe-xs-g3-grid': { read: [3], write: [16] },
     'growatt-rtu-ii-v105': { read: [3, 4], write: [6, 16] },
+    'sma-core1-stp50-40': { read: [3, 4], write: [6, 16] },
   };
 
-  assert.equal(byId.size, 8);
+  assert.equal(byId.size, 9);
   for (const [identifier, counts] of Object.entries(expected)) {
     const profile = byId.get(identifier);
     assert.ok(profile, 'profile ' + identifier + ' exists');
