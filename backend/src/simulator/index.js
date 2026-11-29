@@ -85,7 +85,7 @@ const simulatorDevices = Object.freeze({
     deviceType: 'Knox 110 kW inverter',
     profile: KNOX_ASW110_PROFILE,
     defaultConfiguration: {
-      host: '0.0.0.0', port: 502, unitId: 3, updateIntervalMs: 1000,
+      host: '0.0.0.0', port: 502, unitId: 11, updateIntervalMs: 1000,
       options: { ratingKw: 110, availabilityPct: 80, loadKw: 100 },
     },
   }),
