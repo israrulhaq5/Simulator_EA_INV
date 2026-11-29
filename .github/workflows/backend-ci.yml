@@ -2,12 +2,16 @@ name: Simulator Backend CI
 
 on:
   pull_request:
+    branches: ["orange-pi/sqlite"]
   push:
-    branches: ["feat/orange-pi-18-device-package-20261129"]
+    branches:
+      - "orange-pi/sqlite"
+      - "fix/orange-pi-sqlite-release-gates-20261129"
+      - "feat/orange-pi-18-device-package-20261129"
   workflow_dispatch:
 
 concurrency:
-  group: simulator-backend-${{ github.ref }}
+  group: simulator-backend-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -32,13 +36,15 @@ jobs:
           cache-dependency-path: |
             backend/package-lock.json
             frontend/package-lock.json
-      - name: Install dependencies
+      - name: Verify built-in SQLite runtime
+        run: node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (value INTEGER); INSERT INTO probe VALUES (22)'); if (db.prepare('SELECT value FROM probe').get().value !== 22) process.exit(1); db.close();"
+      - name: Install backend dependencies
         run: npm ci --no-audit --no-fund
-      - name: Lint and test
+      - name: Backend lint and regression tests
         run: npm run check
       - name: Install frontend dependencies
         run: npm ci --prefix frontend --no-audit --no-fund
         working-directory: .
-      - name: Build frontend
+      - name: Frontend production build
         run: npm run build --prefix frontend
         working-directory: .
