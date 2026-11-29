@@ -87,7 +87,8 @@ All 22 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 18 | SMA CORE1 STP 50-40 |
 | 19 | AOTAI ASP-500KTL |
 | 20 | AOTAI ASP-630KTL |
-| 21 | KLEA 220P / POWYS 3121 / 3122 |\n| 22 | Solis grid-tied 3-phase legacy protocol |
+| 21 | KLEA 220P / POWYS 3121 / 3122 |
+| 22 | Solis grid-tied 3-phase legacy protocol |
 
 
 The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–22.
