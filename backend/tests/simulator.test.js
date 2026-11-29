@@ -182,11 +182,12 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
 
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
-  assert.deepEqual(Object.keys(status.devices).sort(), ['em500', 'huawei', 'solis', 'sungrow']);
+  assert.deepEqual(Object.keys(status.devices).sort(), ['deye', 'em500', 'esinv', 'foxess', 'goodwe', 'growatt', 'huawei', 'knox', 'sofar', 'solis', 'sungrow']);
   // Stopped devices serve no values until started and ticked.
   assert.equal(getValues('em500').length, 0);
   assert.equal(getValues('huawei').length, 0);
   assert.equal(getValues('solis').length, 0);
+  assert.equal(getValues('knox').length, 0);
   assert.equal(getValues('unknown').length, 0);
   for (const key of ['em500', 'huawei', 'solis', 'sungrow']) {
     assert.equal(simulatorDevices[key].getStatus().port, 502, `${key} uses the shared Modbus TCP port`);
@@ -198,6 +199,32 @@ test('simulator manager exposes every device and their values', async () => {
   assert.equal(simulatorDevices.solis.getStatus().deviceType, 'Solis inverter');
   assert.equal(simulatorDevices.sungrow.getStatus().unitId, 4);
   assert.equal(simulatorDevices.sungrow.getStatus().deviceType, 'Sungrow inverter');
+  assert.equal(simulatorDevices.knox.getStatus().port, 502);
+  assert.equal(simulatorDevices.knox.getStatus().unitId, 11);
+  assert.equal(simulatorDevices.knox.getStatus().deviceType, 'Knox 110 kW inverter');
+});
+
+test('shared-group duplicate IDs are rejected before stopping a live device', async () => {
+  const { simulatorDevices, startDevice, stopAll } = require('../src/simulator');
+  const em500 = simulatorDevices.em500;
+  const knox = simulatorDevices.knox;
+  const originalEm500 = em500.getStatus();
+  const originalKnox = knox.getStatus();
+  await stopAll();
+  em500.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
+  knox.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
+  em500.state = 'RUNNING';
+  knox.state = 'RUNNING';
+  try {
+    await assert.rejects(startDevice('knox'), /Duplicate unit ID 11/);
+    assert.equal(em500.getStatus().state, 'RUNNING');
+    assert.equal(knox.getStatus().state, 'RUNNING');
+  } finally {
+    em500.state = 'STOPPED';
+    knox.state = 'STOPPED';
+    em500.configure({ host: originalEm500.host, port: originalEm500.port, unitId: originalEm500.unitId, updateIntervalMs: originalEm500.updateIntervalMs, options: originalEm500.options });
+    knox.configure({ host: originalKnox.host, port: originalKnox.port, unitId: originalKnox.unitId, updateIntervalMs: originalKnox.updateIntervalMs, options: originalKnox.options });
+  }
 });
 
 test('legacy simulator ports migrate to shared Modbus TCP 502 and linked EMS devices sync', async () => {

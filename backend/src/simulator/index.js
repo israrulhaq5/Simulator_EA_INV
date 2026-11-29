@@ -6,6 +6,7 @@ const { EM500_PROFILE } = require('../seed/em500.profile');
 const { HUAWEI_SUN2000_PROFILE } = require('../seed/huawei-sun2000.profile');
 const { SOLIS_PROFILE } = require('../seed/solis-inverter.profile');
 const { SUNGROW_PROFILE } = require('../seed/sungrow-inverter.profile');
+const { KNOX_ASW110_PROFILE } = require('../seed/knox-asw110.profile');
 const { EXTENDED_INVERTER_PROFILES } = require('../seed/extended-inverter-profiles');
 
 const MODBUS_TCP_PORT = 502;
@@ -23,7 +24,7 @@ const LEGACY_DEFAULT_PORTS = Object.freeze({
  * and are distinguished by unit ID — exactly like an RS485 bus bridged over
  * TCP. All built-in devices share the standard Modbus TCP port 502 and are
  * distinguished by unique unit IDs: EM500 meter (unit 1), Huawei SUN2000
- * inverter (unit 2), Solis inverter (unit 3), and Sungrow inverter (unit 4).
+ * inverter (unit 2), Solis inverter (unit 3), Sungrow inverter (unit 4), and Knox inverter (unit 11).
  */
 const baseSimulatorDevices = {
   em500: new SimulatorDevice({
@@ -86,6 +87,18 @@ const baseSimulatorDevices = {
         availabilityPct: 80,
         loadKw: 100,
       },
+    },
+  }),
+  knox: new SimulatorDevice({
+    key: 'knox',
+    deviceType: 'Knox 110 kW inverter',
+    profile: KNOX_ASW110_PROFILE,
+    defaultConfiguration: {
+      host: '0.0.0.0',
+      port: MODBUS_TCP_PORT,
+      unitId: 11,
+      updateIntervalMs: 1000,
+      options: { ratingKw: 110, availabilityPct: 80, loadKw: 100 },
     },
   }),
 };
@@ -194,12 +207,9 @@ function closeSharedServer(key) {
 async function startSharedGroup(devices) {
   if (devices.length === 0) return;
 
-  // Release any self-owned servers first.
-  await Promise.all(devices.map((device) => device.stop()));
-
   const key = portKeyOf(devices[0]);
 
-  // Unit IDs must be unique within a shared port.
+  // Validate collisions before stopping any device or disrupting a live listener.
   const units = new Set();
   for (const device of devices) {
     const unitId = device.configuration.unitId;
@@ -211,6 +221,7 @@ async function startSharedGroup(devices) {
     units.add(unitId);
   }
 
+  await Promise.all(devices.map((device) => device.stop()));
   await closeSharedServer(key);
 
   const vector = buildSharedVector(devices);

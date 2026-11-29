@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   backend:
-    name: Backend lint and tests (self-hosted Mac)
+    name: Backend tests and frontend build (self-hosted Mac)
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 30
     defaults:
@@ -27,8 +27,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Lint and test
         run: npm run check
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend --no-audit --no-fund
+        working-directory: .
+      - name: Build frontend
+        run: npm run build --prefix frontend
+        working-directory: .

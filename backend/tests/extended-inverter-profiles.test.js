@@ -24,7 +24,7 @@ function restoreDevice(device) {
 
 test('six extended inverter profiles are valid, unique and included in built-ins', () => {
   assert.equal(EXTENDED_INVERTER_PROFILES.length, 6);
-  assert.equal(BUILTIN_PROFILES.length, 10);
+  assert.equal(BUILTIN_PROFILES.length, 11);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -279,8 +279,8 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
     updateById: async () => assert.fail('new profiles should not update'),
   };
   const results = await seedBuiltinProfiles(repository);
-  assert.equal(created.length, 10);
-  assert.equal(results.filter((result) => result.action === 'CREATED').length, 10);
+  assert.equal(created.length, 11);
+  assert.equal(results.filter((result) => result.action === 'CREATED').length, 11);
 
   const existing = {
     _id: 'sofar-id',
