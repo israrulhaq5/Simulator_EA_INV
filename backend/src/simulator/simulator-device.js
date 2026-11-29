@@ -573,7 +573,7 @@ class SimulatorDevice {
   defaultCoupledInverterKw() {
     try {
       const { getDevice } = require('../simulator');
-      const keys = ['huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv'];
+      const keys = ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv'];
       let total = 0;
       for (const key of keys) {
         const inverter = getDevice(key);
@@ -585,8 +585,7 @@ class SimulatorDevice {
         }
         const value = inverter.values.get('active_power');
         if (value) {
-          // Huawei publishes kW; Solis and Sungrow publish W (scale 1).
-          total += ['solis', 'sungrow'].includes(key)
+          // Huawei publishes kW; Solis, Sungrow and Knox publish W (scale 1).          total += ['solis', 'sungrow', 'knox'].includes(key)
             ? Number(value.value) / 1000
             : Number(value.value);
           continue;
