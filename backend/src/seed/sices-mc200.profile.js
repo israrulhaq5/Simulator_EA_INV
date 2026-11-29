@@ -1177,7 +1177,7 @@ const SICES_MC200_PROFILE = {
     profileVersion: 1,
     source: "Modbus Manual MC200.pdf, revision 00.06 (09/2022), valid from controller software 01.21; input-register sections, pages 3–5.",
     registerCount: 65,
-    notes: "Only documented INPUT REGISTERS are included. UL_08/SL_08 use two 16-bit words and scale 1/256; US_08/SS_08 use one word and scale 1/256; UL_00 uses two words with scale 1. All registers are read-only in this simulator profile. No holding-register password, breaker, emergency-stop, governor, voltage-regulator, or configuration writes are exposed.",
+    notes: "Only documented INPUT REGISTERS are included. UL_08/SL_08 use two 16-bit words and scale 1/256; US_08/SS_08 use one word and scale 1/256; UL_00 uses two words with scale 1. All registers are read-only in this simulator profile. The manual defines UL_08/SL_08 as two-word values and US_08/SS_08 as one-word values; big-endian word order is provisional and requires physical confirmation. No holding-register password, breaker, emergency-stop, governor, voltage-regulator, or configuration writes are exposed.",
     simulator: {
       genericController: true,
       deviceKey: "sices-mc200",
