@@ -249,6 +249,7 @@ test('GoodWe grid-tied G3 and Growatt RTU II V1.05 stay separate from hybrid/MAX
   assert.equal(get(goodwe, 40480, 'HOLDING_REGISTER').writable, true);
   assert.equal(goodwe.metadata.simulator.deviceKey, 'goodwe-grid');
   assert.equal(goodwe.metadata.simulator.unitId, 15);
+  assert.equal(goodwe.metadata.simulator.maxPowerControlPercent, 100);
   assert.deepEqual(goodwe.metadata.simulator.readFunctionCodes, [3]);
   assert.deepEqual(goodwe.metadata.simulator.writeFunctionCodes, [16]);
 
@@ -260,5 +261,6 @@ test('GoodWe grid-tied G3 and Growatt RTU II V1.05 stay separate from hybrid/MAX
   assert.equal(get(growatt, 37, 'INPUT_REGISTER').scaleFactor, 0.01);
   assert.equal(growatt.metadata.simulator.deviceKey, 'growattrtu');
   assert.equal(growatt.metadata.simulator.unitId, 16);
+  assert.equal(growatt.metadata.simulator.maxPowerControlPercent, 100);
   assert.equal(growatt.metadata.simulator.powerControlMode, 'percent-255-unlimited');
 });

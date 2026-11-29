@@ -152,7 +152,7 @@ const GOODWE_XS_G3_PROFILE = makeProfile(
   {
     readFunctionCodes: [3], writeFunctionCodes: [16],
     powerControlKey: keyAt(GOODWE_XS_G3_MAP.registers, 40480),
-    powerControlMode: 'percent', deviceKey: 'goodwe-grid', unitId: 15,
+    powerControlMode: 'percent', maxPowerControlPercent: 100, deviceKey: 'goodwe-grid', unitId: 15,
     statusValues: { running: 1, stopped: 0 },
   },
 );
@@ -164,7 +164,7 @@ const GROWATT_RTU_II_PROFILE = makeProfile(
     readFunctionCodes: [3, 4], writeFunctionCodes: [6, 16],
     powerControlKey: keyAt(GROWATT_RTU_II_MAP.registers, 3),
     remoteOnOffKey: keyAt(GROWATT_RTU_II_MAP.registers, 0),
-    powerControlMode: 'percent-255-unlimited', deviceKey: 'growattrtu', unitId: 16,
+    powerControlMode: 'percent-255-unlimited', maxPowerControlPercent: 100, deviceKey: 'growattrtu', unitId: 16,
     statusValues: { running: 1, stopped: 0 },
   },
 );

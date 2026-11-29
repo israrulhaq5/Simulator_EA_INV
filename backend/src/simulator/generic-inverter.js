@@ -78,7 +78,8 @@ function applyGenericInverterWrite(device, definition, value) {
     } else if (simulator.powerControlMode === 'percent-255-unlimited' && Math.round(numeric) === 255) {
       model.deratingPct = 100;
     } else {
-      model.deratingPct = clamp(numeric, 0, 110);
+      const maxPercent = Number(simulator.maxPowerControlPercent ?? 110);
+      model.deratingPct = clamp(numeric, 0, maxPercent);
     }
   }
 }
