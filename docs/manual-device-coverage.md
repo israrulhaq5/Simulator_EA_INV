@@ -1,6 +1,6 @@
 # Simulator manual coverage — 2026-11-29
 
-## Integrated in the 22-device Modbus TCP farm
+## Integrated in the 23-device Modbus TCP farm
 
 All devices share the configured TCP port (default 502) and use distinct Unit IDs.
 
@@ -27,7 +27,7 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 19 | AOTAI ASP-500KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 20 W/count; no FC06 writes enabled |
 | 20 | AOTAI ASP-630KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 25 W/count; no FC06 writes enabled |
 | 21 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
-| 22 | Solis grid-tied 3-phase legacy protocol — FC04 read-only subset; 3X addresses use the manual's -1 PDU offset, type register 35000 uses no offset |
+| 22 | Solis grid-tied 3-phase legacy protocol — FC04 read-only subset; 3X addresses use the manual's -1 PDU offset, type register 35000 uses no offset |\n| 23 | SICES MC200 generator controller — 65 documented FC04 input registers, read-only; holding-register passwords, breaker/emergency-stop/governor/voltage-regulator commands excluded |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The five added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x and KLEA/POWYS) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
@@ -84,4 +84,4 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 
 ## Portable Linux package boundary
 
-The 22 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 22 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–22. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 23 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 23 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
