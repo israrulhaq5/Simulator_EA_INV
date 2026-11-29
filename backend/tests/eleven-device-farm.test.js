@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Regression coverage for the integrated 21-device simulator farm:
+ * Regression coverage for the integrated 22-device simulator farm:
  * Unit ID allocation, legacy Knox migration, shared-listener routing of every
  * device over real Modbus TCP, meter coupling and inverter-before-meter start.
  */
