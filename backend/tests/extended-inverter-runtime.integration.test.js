@@ -118,7 +118,7 @@ test('all twelve extended profiles enforce documented FC03/FC04 and only support
       if (!simulator.writeFunctionCodes.includes(16)) {
         assert.deepEqual(simulator.writeFunctionCodes, [], profile.identifier + ' read-only profiles must advertise no writes');
         assert.ok(profile.registers.every((register) => !register.writable), profile.identifier + ' must remain read-only');
-        await assert.rejects(client.writeRegister(holding.address, 1), /exception|modbus/i, profile.identifier + ' must reject FC06');
+        await assert.rejects(client.writeRegister(holding?.address ?? input?.address ?? profile.registers[0].address, 1), /exception|modbus/i, profile.identifier + ' must reject FC06');
         continue;
       }
 
