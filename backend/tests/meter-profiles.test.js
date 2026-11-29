@@ -6,9 +6,9 @@ const {CN310_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,METER_SIMULATOR_PROFILES,W
 const {simulatorDevices}=require('../src/simulator');
 const {SIMULATOR_DEVICE_KEYS}=require('../src/validators/simulator.validator');
 
-test('three new meter profiles validate and are included in the built-in seed',()=>{
+test('four new meter profiles validate and are included in the built-in seed',()=>{
  for(const p of METER_SIMULATOR_PROFILES){const v=createRegisterProfileBodySchema.parse(p);assert.equal(v.registers.length,p.registers.length);assert.equal(new Set(v.registers.map(x=>x.key)).size,v.registers.length);}
- assert.equal(CN310_PROFILE.registers.length,33);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(BUILTIN_PROFILES.length,17);
+ assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(BUILTIN_PROFILES.length,17);
 });
 test('CN310 uses FC03 measurement addresses and documented scaling',()=>{
  const m=new Map(CN310_PROFILE.registers.map(r=>[r.key,r]));assert.deepEqual(CN310_PROFILE.metadata.simulator.readFunctionCodes,[3]);
@@ -34,7 +34,7 @@ test('new meter simulators produce values and correct meter roles',()=>{
  const dj=new Map(simulatorDevices.djsf1352rn.getValues().map(x=>[x.registerKey,x.value]));assert.equal(dj.get('dc_voltage_value'),750);assert.equal(dj.get('power_value'),63750);assert.equal(dj.get('power_decimal_point'),4);
  const iskra=new Map(simulatorDevices['iskra-mc3x0x'].getValues().map(x=>[x.registerKey,x.value]));assert.ok(iskra.get('voltage_u1')>95&&iskra.get('voltage_u1')<105);assert.equal(iskra.get('power_factor_total'),95);assert.equal(iskra.get('internal_temperature'),36.5);
 });
-test('simulator key validator and runtime registry contain the same 16 devices',()=>{
+test('simulator key validator and runtime registry contain the same 17 devices',()=>{
  assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(),Object.keys(simulatorDevices).sort());assert.equal(Object.keys(simulatorDevices).length,17);
 });
 
@@ -42,9 +42,11 @@ test('Iskra MC3x0x normalized table follows manual V8.00 addresses, T16/T17 widt
  const m=new Map(ISKRA_PROFILE.registers.map(r=>[r.key,r]));
  assert.deepEqual(ISKRA_PROFILE.metadata.simulator.readFunctionCodes,[4]);
  assert.equal(ISKRA_PROFILE.metadata.simulator.unitId,17);
- assert.equal(m.get('voltage_u1').address,30801);assert.equal(m.get('voltage_u1').dataType,'UINT16');assert.equal(m.get('voltage_u1').scaleFactor,0.01);
- assert.equal(m.get('active_power_p1').address,30816);assert.equal(m.get('active_power_p1').dataType,'INT16');
- assert.equal(m.get('power_factor_total').address,30831);assert.equal(m.get('frequency_normalized').address,30843);
- assert.equal(m.get('energy_counter_1').address,30870);assert.equal(m.get('active_tariff').address,30879);
+ assert.equal(m.get('voltage_u1').address,801);assert.equal(m.get('voltage_u1').dataType,'UINT16');assert.equal(m.get('voltage_u1').scaleFactor,0.01);
+ assert.equal(ISKRA_PROFILE.metadata.addressReferenceBase,30000);
+ assert.equal(m.get('active_power_p1').address,816);assert.equal(m.get('active_power_p1').dataType,'INT16');
+ assert.equal(m.get('power_factor_total').address,831);assert.equal(m.get('frequency_normalized').address,843);
+ assert.equal(m.get('energy_counter_1').address,870);assert.equal(m.get('active_tariff').address,879);assert.equal(m.get('internal_temperature').address,880);
  assert.ok(ISKRA_PROFILE.metadata.notes.includes('T5/T6/T7'));
+ assert.ok(ISKRA_PROFILE.registers.every(r=>r.registerType==='INPUT_REGISTER'&&!r.writable));
 });

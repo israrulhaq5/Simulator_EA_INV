@@ -182,7 +182,7 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
 
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
-  assert.deepEqual(Object.keys(status.devices).sort(), ['deye', 'em500', 'esinv', 'foxess', 'goodwe', 'growatt', 'huawei', 'knox', 'sofar', 'solis', 'sungrow']);
+  assert.deepEqual(Object.keys(status.devices).sort(), ['cn310', 'deye', 'djsf1352rn', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'knox', 'sofar', 'solis', 'sungrow', 'wm15']);
   // Stopped devices serve no values until started and ticked.
   assert.equal(getValues('em500').length, 0);
   assert.equal(getValues('huawei').length, 0);

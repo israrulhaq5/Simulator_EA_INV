@@ -1,6 +1,6 @@
 # Simulator manual coverage — 2026-11-29
 
-## Integrated in the 16-device Modbus TCP farm
+## Integrated in the 17-device Modbus TCP farm
 
 All devices share TCP port 502 by default and use distinct Unit IDs.
 
@@ -17,12 +17,12 @@ All devices share TCP port 502 by default and use distinct Unit IDs.
 | 9 | GoodWe Hybrid EN / 3EM |
 | 10 | ESINV-33000ID |
 | 11 | Knox 110 kW / AISWEI ASW GEN |
-| 12 | CN310 Series meter — FC03 measurement block, addresses 0x0042–0x0080 |
+| 12 | CN310 Series meter — FC03 measurement block, 34 measurements at addresses 0x0042–0x0080 |
 | 13 | Carlo Gavazzi WM15 — FC04 physical-address map; 32-bit LSW-first word order |
 | 14 | DJSF1352-RN DC meter — FC03; high-word-first 32-bit energy |
 | 15 | GoodWe XS G3 / DNS G3 / MS G3 / SDT G3 — customer protocol V1.3 |
 | 16 | Growatt Modbus RTU Protocol II V1.05 — separate legacy profile |
-| 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers |
+| 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers; manual references 30801–30880 map to PDU offsets 801–880 |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The four added meter profiles (CN310, WM15, DJSF1352-RN and Iskra MC3x0x) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
@@ -48,7 +48,7 @@ CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The four ad
 
 ## Iskra MC3x0x mapping boundary
 
-The Iskra profile implements the manual's normalized measurement table at 30801–30880 (73 listed registers). The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
+The Iskra profile implements the manual's normalized measurement table using PDU offsets 801–880 (73 listed registers). The manual's 3xxxx input-register references start at 30000, so source reference 30801 is read at FC04 PDU address 801; these are not literal wire addresses. The raw measurement tables use T5/T6/T7 packed 32-bit formats and two selectable compatibility maps via holding register 40100; those raw maps are not part of this profile. The normalized values are expressed relative to the manual's Un/In/Pn/Pt/100% references, not presented as direct volts/amps/watts.
 
 ## External-source review and remaining evidence needed
 
@@ -69,4 +69,4 @@ The Iskra profile implements the manual's normalized measurement table at 30801�
 5. SMA CORE1/STP 50-40 device-specific Modbus parameter/measured-value list.
 6. Generic three-phase analyzer exact manufacturer, model and firmware, plus its protocol table.
 
-No empty or guessed profiles are added for these blockers. Once the corresponding register tables are available, they can be implemented as separate, tested profiles without changing the 16 existing Unit IDs.
+No empty or guessed profiles are added for these blockers. Once the corresponding register tables are available, they can be implemented as separate, tested profiles without changing the 17 existing Unit IDs.

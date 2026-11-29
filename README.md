@@ -5,9 +5,9 @@ Modbus TCP and RTU telemetry. The implementation is being built in reviewed
 increments: each capability is isolated behind controller, service,
 repository/model, route, and validation boundaries.
 
-## 11-device simulator farm
+## 17-device simulator farm
 
-All simulators share one Modbus TCP listener (default `0.0.0.0:502`) and are routed by Unit ID: EM500 1, Huawei 2, Solis 3, Sungrow 4, SOFAR 5, Growatt 6, Deye/NITROX 7, FoxESS 8, GoodWe 9, ESINV 10, Knox 11. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for environment variables, port-502 privileges, startup and rollback.
+All simulators share one Modbus TCP listener (default `0.0.0.0:502`) and are routed by Unit ID: EM500 1, Huawei 2, Solis 3, Sungrow 4, SOFAR 5, Growatt MAX 6, Deye/NITROX 7, FoxESS 8, GoodWe Hybrid 9, ESINV 10, Knox 11, CN310 12, Carlo Gavazzi WM15 13, DJSF1352-RN 14, GoodWe XS G3 15, Growatt RTU II V1.05 16, and Iskra MC3x0x 17. See [docs/manual-device-coverage.md](docs/manual-device-coverage.md) for manual coverage and remaining evidence gaps, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deployment instructions.
 
 ## Completed backend increments
 

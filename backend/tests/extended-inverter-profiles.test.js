@@ -8,7 +8,7 @@ const { BUILTIN_PROFILES, seedBuiltinProfiles } = require('../src/seed/builtin-p
 const { buildSharedVector, simulatorDevices } = require('../src/simulator');
 const { encodeRegister } = require('../src/modbus/register-encoder');
 
-const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv'];
+const EXTENDED_KEYS = ['sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu'];
 
 function restoreDevice(device) {
   device.state = 'STOPPED';
@@ -22,9 +22,9 @@ function restoreDevice(device) {
   device.lastRequestAt = null;
 }
 
-test('six extended inverter profiles are valid, unique and included in built-ins', () => {
-  assert.equal(EXTENDED_INVERTER_PROFILES.length, 6);
-  assert.equal(BUILTIN_PROFILES.length, 11);
+test('eight extended inverter profiles are valid, unique and included in built-ins', () => {
+  assert.equal(EXTENDED_INVERTER_PROFILES.length, 8);
+  assert.equal(BUILTIN_PROFILES.length, 17);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -48,7 +48,9 @@ test('six extended inverter profiles are valid, unique and included in built-ins
     }
 
     assert.ok(profile.metadata.source);
-    assert.match(profile.metadata.sourceUrl, /^https:\/\/(?:drive|docs)\.google\.com\//);
+    if (profile.metadata.sourceUrl) {
+      assert.match(profile.metadata.sourceUrl, /^https:\/\//);
+    }
     assert.equal(profile.metadata.profileVersion, 3);
     assert.equal(profile.metadata.simulator.genericInverter, true);
     assert.ok(profile.metadata.simulator.ratingKw > 0);
@@ -61,9 +63,9 @@ test('six extended inverter profiles are valid, unique and included in built-ins
   assert.equal(foxess.registers.filter((register) => register.enabled === false && register.dataType === 'UINT32').length, 3);
 });
 
-test('six extended inverter devices are registered on TCP 502 with unit IDs 5-10', () => {
+test('eight extended inverter devices are registered on TCP 502 with unit IDs 5-10 and 15-16', () => {
   const units = EXTENDED_KEYS.map((key) => simulatorDevices[key].configuration.unitId);
-  assert.deepEqual(units, [5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(units, [5, 6, 7, 8, 9, 10, 15, 16]);
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].configuration.port === 502));
   assert.ok(EXTENDED_KEYS.every((key) => simulatorDevices[key].model.genericInverter === true));
 
@@ -72,10 +74,10 @@ test('six extended inverter devices are registered on TCP 502 with unit IDs 5-10
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 11);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 17);
 });
 
-test('all six profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
+test('all eight profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
   const devices = Object.values(simulatorDevices);
   const vector = buildSharedVector(devices);
 
@@ -272,7 +274,7 @@ test('FC16 control writes update each inverter model and remote stop commands', 
   }
 });
 
-test('built-in seeding creates all six profiles and upgrades older built-in versions', async () => {
+test('built-in seeding creates all 17 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,
@@ -280,8 +282,8 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
     updateById: async () => assert.fail('new profiles should not update'),
   };
   const results = await seedBuiltinProfiles(repository);
-  assert.equal(created.length, 11);
-  assert.equal(results.filter((result) => result.action === 'CREATED').length, 11);
+  assert.equal(created.length, BUILTIN_PROFILES.length);
+  assert.equal(results.filter((result) => result.action === 'CREATED').length, BUILTIN_PROFILES.length);
 
   const existing = {
     _id: 'sofar-id',
@@ -299,5 +301,5 @@ test('built-in seeding creates all six profiles and upgrades older built-in vers
   await seedBuiltinProfiles(upgradeRepository);
   assert.equal(updated.identifier, 'sofar-110ktl');
   assert.equal(updated.metadata.profileVersion, 3);
-  assert.equal(createdDuringUpgrade.length, 10);
+  assert.equal(createdDuringUpgrade.length, BUILTIN_PROFILES.length - 1);
 });

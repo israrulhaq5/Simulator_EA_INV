@@ -306,11 +306,11 @@ test('built-in profile seed upgrades stale built-in profiles to the shipped vers
   };
 
   const results = await seedBuiltinProfiles(repository);
-  // All four built-ins ship above version 1, so stale v1 built-ins upgrade.
-  assert.deepEqual(
-    results.map((result) => result.action),
-    Array(BUILTIN_PROFILES.length).fill('UPDATED'),
+  // Only shipped profiles with a higher version than the stored v1 are upgraded.
+  const expectedActions = BUILTIN_PROFILES.map((profile) =>
+    (profile.metadata.profileVersion ?? 0) > 1 ? 'UPDATED' : 'SKIPPED',
   );
+  assert.deepEqual(results.map((result) => result.action), expectedActions);
 
   const em500Upgrade = updated.find((profile) => profile.identifier === 'em500');
   assert.equal(em500Upgrade.metadata.profileVersion, CURRENT_PROFILE_VERSION);
