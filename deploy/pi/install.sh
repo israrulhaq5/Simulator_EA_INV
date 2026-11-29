@@ -24,7 +24,7 @@ lan="${SIMULATOR_LAN_CIDR:-127.0.0.1/32}"
 [[ ! -e /etc/zero-export-pi.env && ! -e "$runtime" && ! -e "$app" && ! -e "$state" && ! -e /etc/systemd/system/$service.service && ! -e /etc/nginx/conf.d/$service.conf ]] || {
   echo "Existing deployment detected. This installer is fresh-install only; refusing to overwrite data or configuration."; exit 1;
 }
-if ss -H -lnt "( sport = :$port or sport = :3001 or sport = :15020 or sport = :15021 or sport = :15022 or sport = :15023 )" | grep -q .; then echo "Required HTTP or simulator port already in use"; exit 1; fi
+if ss -H -lnt "( sport = :$port or sport = :3001 or sport = :502 or sport = :15020 or sport = :15021 or sport = :15022 or sport = :15023 )" | grep -q .; then echo "Required HTTP or simulator port already in use"; exit 1; fi
 if [[ $(df -Pm /opt | awk 'NR==2{print $4}') -lt 1800 ]]; then echo "At least 1800 MB free on /opt required"; exit 1; fi
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl xz-utils git build-essential python3 nginx-light sqlite3 rsync iproute2
