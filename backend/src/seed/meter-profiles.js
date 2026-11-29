@@ -166,7 +166,7 @@ const KLEA_POWYS_PROFILE = P(
  'KLEA 220P / POWYS 3121 / POWYS 3122',
  'KLEA-220P / POWYS 3121-3122 User Manual, section 4.1, pages 37–48',
  'FC03 read-only core measurement table (39 FLOAT32 values, register addresses 0–76). The source specifies 32-bit float values but does not state the float word-order convention; the simulator encodes standard big-endian Modbus words and this must be confirmed against a physical meter before claiming wire parity. This is a KLEA/POWYS-specific profile, not a substitute for the separately specified generic 450V/5A analyzer.',
- 'three-phase-ac','klea-powys',20,[3],125,KLEA_REGISTERS,KLEA_VALUES);
+ 'three-phase-ac','klea-powys',21,[3],125,KLEA_REGISTERS,KLEA_VALUES);
 const ISKRA_PROFILE = P('iskra-mc3x0x-normalized','Iskra MC320 / MC330 / MC350 / MC350H normalized measurement centre','Iskra','MC3x0x series',
  'Iskra MC3x0x User Manual V8.00 (February 2017), Appendix A, normalized actual measurements, pages 55-58',
  'This profile implements the manual\'s normalized input-register table (T16/T17/T1) via FC04. The separate raw measurement maps selected by holding register 40100 use packed custom T5/T6/T7 formats and MC7x0/MI71x0 compatibility variants; those raw maps are deliberately not exposed here. Normalized values are percentages of the manual\'s Un/In/Pn/Pt reference values.',
