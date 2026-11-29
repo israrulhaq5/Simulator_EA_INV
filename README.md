@@ -89,7 +89,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The release branch has passed 171 backend tests with zero failures and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 18 simulator Unit IDs.
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. The portable-package feature branch has passed 174 backend tests with zero failures, portable installer shell-syntax checks, and a successful Vite production build. Target-side installer acceptance runs the same backend tests and then performs live local Modbus reads against all 18 simulator Unit IDs.
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
