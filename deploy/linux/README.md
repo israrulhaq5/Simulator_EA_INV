@@ -103,7 +103,7 @@ sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 
 For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 18 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
 
-Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Back up the SQLite database with SQLite's online backup API before any manual update. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
+Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 
 ## Device documentation boundary
 
