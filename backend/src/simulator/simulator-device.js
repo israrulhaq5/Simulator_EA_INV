@@ -466,10 +466,11 @@ class SimulatorDevice {
       );
     }
 
-    if (definition.key === 'active_power_set' && (rawValues[0] < 0 || rawValues[0] > 10000)) {
+    if (this.key === 'knox' && definition.key === 'active_power_set' && (rawValues[0] < 0 || rawValues[0] > 10000)) {
       throw modbusError('Knox active power setpoint must be 0..10000.', 0x03);
     }
     if (
+      this.key === 'knox' &&
       ['remote_switch_command', 'active_power_control_enable'].includes(definition.key) &&
       ![0, 1].includes(rawValues[0])
     ) {
@@ -488,9 +489,17 @@ class SimulatorDevice {
       return rawValues;
     }
 
-    if (definition.key === 'active_power_set') this.model.deratingRaw = Math.round(decoded.value * 100);
-    if (definition.key === 'active_power_control_enable') this.model.activePowerControlEnabled = Math.round(decoded.value);
-    if (definition.key === 'remote_switch_command') this.model.remotePowerSwitch = Math.round(decoded.value);
+    if (this.key === 'knox') {
+      if (definition.key === 'active_power_set') {
+        this.model.deratingRaw = Math.round(decoded.value * 100);
+      }
+      if (definition.key === 'active_power_control_enable') {
+        this.model.activePowerControlEnabled = Math.round(decoded.value);
+      }
+      if (definition.key === 'remote_switch_command') {
+        this.model.remotePowerSwitch = Math.round(decoded.value);
+      }
+    }
     if (definition.key === 'active_power_derating') {
       this.model.deratingRaw = Math.round(decoded.value / 0.1);
     }
