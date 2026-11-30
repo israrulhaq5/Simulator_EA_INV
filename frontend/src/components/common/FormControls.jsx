@@ -1,11 +1,31 @@
+import { cloneElement, isValidElement, useId } from "react";
 import { CircleHelp } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
-export function Field({ label, hint, required, children }) {
+export function Field({
+  label,
+  hint,
+  required,
+  children,
+  id,
+  className = "",
+}) {
+  const generatedId = useId();
+  const controlId = id || generatedId;
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const control = isValidElement(children)
+    ? cloneElement(children, {
+        id: children.props.id || controlId,
+        "aria-describedby": [children.props["aria-describedby"], hintId]
+          .filter(Boolean)
+          .join(" ") || undefined,
+      })
+    : children;
+
   return (
-    <div className="space-y-1.5">
-      <Label className="flex items-center gap-1">
+    <div className={`min-w-0 space-y-1.5 ${className}`}>
+      <Label htmlFor={controlId} className="flex items-center gap-1">
         {label}
         {required && <span className="text-rose-500">*</span>}
         {hint && (
@@ -15,9 +35,11 @@ export function Field({ label, hint, required, children }) {
           />
         )}
       </Label>
-      {children}
+      {control}
       {hint && (
-        <p className="text-[11px] leading-relaxed text-slate-500">{hint}</p>
+        <p id={hintId} className="text-[11px] leading-relaxed text-slate-500">
+          {hint}
+        </p>
       )}
     </div>
   );
@@ -54,10 +76,16 @@ export function Select({
   );
 }
 
-export function SwitchRow({ label, description, checked, onCheckedChange }) {
+export function SwitchRow({
+  label,
+  description,
+  checked,
+  onCheckedChange,
+  disabled = false,
+}) {
   return (
     <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-      <div>
+      <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
         {description && (
           <p className="mt-0.5 text-xs text-slate-500">{description}</p>
@@ -67,6 +95,7 @@ export function SwitchRow({ label, description, checked, onCheckedChange }) {
         checked={checked}
         onCheckedChange={onCheckedChange}
         aria-label={label}
+        disabled={disabled}
       />
     </div>
   );
