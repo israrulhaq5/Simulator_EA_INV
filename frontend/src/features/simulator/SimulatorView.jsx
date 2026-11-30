@@ -185,6 +185,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         const statusOk = statusResult.status === "fulfilled";
         if (statusOk) {
           setStatus(statusResult.value.data);
+          setError("");
           setPollError("");
           setLastUpdatedAt(Date.now());
         } else {
@@ -581,10 +582,16 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       if (created.length > 0) parts.push(`Created and polling: ${created.join(", ")}.`);
       if (skipped.length > 0) parts.push(`Skipped: ${skipped.join("; ")}.`);
       notify(parts.length > 0 ? parts.join(" ") : "All simulator devices already exist; open them from the Devices page.", skipped.length > 0 ? "error" : undefined);
-      if (created.length > 0) await onRefresh?.();
     } catch (createError) {
       notify(createError?.message || "Unable to create simulator devices.", "error");
     } finally {
+      if (created.length > 0) {
+        try {
+          await onRefresh?.();
+        } catch (refreshError) {
+          notify(`Simulator devices were created, but the EMS device list did not refresh: ${refreshError?.message || "refresh failed"}`, "error");
+        }
+      }
       setWorking((current) => {
         const next = { ...current };
         delete next.create;
