@@ -668,9 +668,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     }
 
     const maxReadQuantity = form.maxReadQuantity.trim();
-    if (maxReadQuantity !== "") {
-      payload.options = { ...payload.options, maxReadQuantity: Number(maxReadQuantity) };
-    }
+    const effectiveMaxReadQuantity = maxReadQuantity === ""
+      ? Number(device.capabilities?.profile?.maxReadQuantity ?? 125)
+      : Number(maxReadQuantity);
+    payload.options = { ...payload.options, maxReadQuantity: effectiveMaxReadQuantity };
 
     return run(
       deviceKey,
@@ -857,6 +858,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             throw new Error(`${key}: Max read quantity must be 1–125.`);
           }
           if (options.maxReadQuantity !== undefined) options.maxReadQuantity = Number(options.maxReadQuantity);
+          else options.maxReadQuantity = Number(current.capabilities?.profile?.maxReadQuantity ?? 125);
           return {
             key,
             payload: {
@@ -1500,7 +1502,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   )}
                   <Field
                     label="Max read quantity"
-                    hint={`Default: ${deviceStatus.capabilities?.profile?.maxReadQuantity ?? 125} words per read; maximum 125. Lower it only when the device requires smaller batches.`}
+                    hint={`Effective limit: ${form.maxReadQuantity || deviceStatus.capabilities?.profile?.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the profile default.`}
                   >
                     <Input
                       type="number"
