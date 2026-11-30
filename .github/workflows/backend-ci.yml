@@ -74,3 +74,28 @@ jobs:
       - name: Frontend production build
         run: npm run build --prefix frontend
         working-directory: .
+      - name: Install Python Playwright and Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/simulator-playwright-venv"
+          "$RUNNER_TEMP/simulator-playwright-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/simulator-playwright-venv/bin/python" -m pip install -r e2e/requirements.txt
+          "$RUNNER_TEMP/simulator-playwright-venv/bin/python" -m playwright install chromium
+          echo "SIMULATOR_PLAYWRIGHT_PYTHON=$RUNNER_TEMP/simulator-playwright-venv/bin/python" >> "$GITHUB_ENV"
+        working-directory: .
+      - name: Run Chromium and Playwright simulator UI acceptance
+        run: "$SIMULATOR_PLAYWRIGHT_PYTHON" e2e/simulator_ui_playwright.py
+        working-directory: .
+      - name: Package production UI for isolated Linux container acceptance
+        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
+        run: |
+          mkdir -p "$RUNNER_TEMP/simulator-container-snapshot/frontend-dist"
+          cp -R frontend/dist/. "$RUNNER_TEMP/simulator-container-snapshot/frontend-dist/"
+          cp e2e/simulator_ui_playwright.py "$RUNNER_TEMP/simulator-container-snapshot/"
+        working-directory: .
+      - name: Upload isolated container browser-test snapshot
+        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-container-playwright-${{ github.sha }}
+          path: ${{ runner.temp }}/simulator-container-snapshot/
+          retention-days: 1
