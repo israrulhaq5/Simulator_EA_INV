@@ -25,9 +25,8 @@ import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { api } from "@/lib/api";
 import { formatValue } from "@/lib/formatters";
 
-// Default shared Modbus TCP port for devices using exact Unit ID routing.
+// One shared Modbus TCP port; each device profile can own multiple explicit Slave IDs.
 const MODBUS_TCP_PORT = 502;
-const FIRST_DEDICATED_ANY_SLAVE_PORT = 1502;
 const WILDCARD_HOSTS = ["0.0.0.0", "::"];
 
 function hostsOverlap(left, right) {
@@ -47,7 +46,9 @@ function formFromStatus(device, previous = {}) {
     host: device.host ?? previous.host ?? "0.0.0.0",
     port: String(device.port ?? previous.port ?? MODBUS_TCP_PORT),
     unitId: String(device.unitId ?? previous.unitId ?? ""),
-    respondOnAnyUnitId: Boolean(device.respondOnAnyUnitId ?? previous.respondOnAnyUnitId ?? false),
+    unitIds: Array.isArray(device.unitIds) && device.unitIds.length > 0
+      ? device.unitIds.map(Number)
+      : [Number(device.unitId ?? previous.unitId ?? 1)],
     updateIntervalMs: String(device.updateIntervalMs ?? previous.updateIntervalMs ?? 1000),
     ratingKw: String(device.options?.ratingKw ?? previous.ratingKw ?? 100),
     availabilityPct: String(device.options?.availabilityPct ?? previous.availabilityPct ?? 80),
@@ -60,6 +61,107 @@ function formFromStatus(device, previous = {}) {
     maxReadQuantity: String(device.options?.maxReadQuantity ?? previous.maxReadQuantity ?? ""),
     limit: previous.limit ?? "100",
   };
+}
+
+function UnitIdMultiSelect({ value, primaryId, onChange, occupiedBy = {} }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const selected = Array.isArray(value) ? value : [];
+  const ids = Array.from({ length: 247 }, (_, index) => index + 1);
+  const needle = search.trim().toLowerCase();
+  const visibleIds = ids.filter((unitId) => {
+    const owner = occupiedBy[unitId];
+    return !needle || String(unitId).includes(needle) || String(owner || "").toLowerCase().includes(needle);
+  });
+  const toggle = (unitId, checked) => {
+    if (checked) {
+      onChange([...new Set([...selected, unitId])].sort((a, b) => a - b));
+      return;
+    }
+    if (selected.length === 1) return;
+    onChange(selected.filter((candidate) => candidate !== unitId));
+  };
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full justify-between font-normal"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+      >
+        <span>{selected.length} Slave ID{selected.length === 1 ? "" : "s"} selected</span>
+        <span className="max-w-[65%] truncate text-xs text-slate-500">
+          {selected.join(", ")}
+        </span>
+      </Button>
+      {open && (
+        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search Slave ID (1–247)"
+              aria-label="Search Slave IDs"
+              className="min-w-[180px] flex-1"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={selected.length <= 1}
+              onClick={() => onChange([selected.includes(primaryId) ? primaryId : selected[0]])}
+            >
+              Keep primary
+            </Button>
+          </div>
+          <div className="grid max-h-48 grid-cols-4 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-6">
+            {visibleIds.map((unitId) => {
+              const owner = occupiedBy[unitId];
+              const checked = selected.includes(unitId);
+              return (
+                <label
+                  key={unitId}
+                  className={`flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs ${owner && !checked ? "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400" : "cursor-pointer border-slate-200 hover:bg-slate-50"}`}
+                  title={owner && !checked ? `Already assigned to ${owner}` : `Slave ID ${unitId}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={Boolean(owner && !checked)}
+                    onChange={(event) => toggle(unitId, event.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span className="font-mono">{unitId}</span>
+                  {owner && !checked && <span className="truncate text-[9px]">used</span>}
+                </label>
+              );
+            })}
+            {visibleIds.length === 0 && (
+              <p className="col-span-full py-3 text-center text-xs text-slate-500">No matching Slave IDs.</p>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Choose one or more IDs. IDs assigned to another simulator on this endpoint are disabled.
+            At least one ID must remain selected.
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-1.5">
+        {selected.map((unitId) => (
+          <Badge
+            key={unitId}
+            variant={unitId === primaryId ? "default" : "secondary"}
+            className="font-mono"
+            title={unitId === primaryId ? "Primary EMS polling Slave ID" : "Additional Slave ID"}
+          >
+            {unitId}{unitId === primaryId ? " · primary" : ""}
+          </Badge>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function deviceLabel(device) {
@@ -170,42 +272,20 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     [devices, deviceKeys],
   );
 
-  // Client-side preview of the backend's host/port/Unit ID routing rules.
+  // Every selected Slave ID must belong to exactly one profile on a shared endpoint.
   const unitConflicts = useMemo(() => {
     const conflicts = {};
     for (const [key, form] of Object.entries(forms)) {
-      const clash = Object.entries(forms).find(
-        ([otherKey, other]) =>
-          otherKey !== key &&
-          sameEndpoint(other, form) &&
-          other.unitId === form.unitId,
-      );
-      if (clash) conflicts[key] = clash[0];
-    }
-    return conflicts;
-  }, [forms]);
-
-  const endpointPeers = useMemo(() => {
-    const peers = {};
-    for (const [key, form] of Object.entries(forms)) {
-      peers[key] = Object.entries(forms)
-        .filter(([otherKey, other]) => otherKey !== key && sameEndpoint(other, form))
-        .map(([otherKey]) => otherKey);
-    }
-    return peers;
-  }, [forms]);
-
-  const wildcardConflicts = useMemo(() => {
-    const conflicts = {};
-    for (const [key, form] of Object.entries(forms)) {
-      if (!form.respondOnAnyUnitId) continue;
-      const clash = Object.entries(forms).find(
-        ([otherKey, other]) =>
-          otherKey !== key &&
-          other.respondOnAnyUnitId &&
-          sameEndpoint(other, form),
-      );
-      if (clash) conflicts[key] = clash[0];
+      const selectedIds = form.unitIds || [Number(form.unitId)];
+      for (const [otherKey, other] of Object.entries(forms)) {
+        if (otherKey === key || !sameEndpoint(other, form)) continue;
+        const otherIds = other.unitIds || [Number(other.unitId)];
+        const duplicate = selectedIds.find((unitId) => otherIds.includes(Number(unitId)));
+        if (duplicate !== undefined) {
+          conflicts[key] = { deviceKey: otherKey, unitId: Number(duplicate) };
+          break;
+        }
+      }
     }
     return conflicts;
   }, [forms]);
@@ -223,7 +303,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       const synced = response.meta?.syncedDevice;
       notify(
         synced
-          ? `${successMessage} (linked EMS device ${synced.identifier} synced to the same port/Unit ID.)`
+          ? `${successMessage} (linked EMS device ${synced.identifier} synced to the primary Slave ID.)`
           : successMessage,
       );
       return response;
@@ -239,16 +319,15 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
   const save = (deviceKey) => {
     const form = forms[deviceKey];
     const device = status?.devices?.[deviceKey];
-    if (unitConflicts[deviceKey]) {
-      notify(
-        `Port ${form.port} / Unit ID ${form.unitId} is already used by ${deviceLabel(status?.devices?.[unitConflicts[deviceKey]])}.`,
-        "error",
-      );
+    const selectedUnitIds = [...new Set((form.unitIds || []).map(Number))].sort((a, b) => a - b);
+    if (selectedUnitIds.length === 0) {
+      notify("Select at least one Modbus Slave ID.", "error");
       return undefined;
     }
-    if (wildcardConflicts[deviceKey]) {
+    if (unitConflicts[deviceKey]) {
+      const conflict = unitConflicts[deviceKey];
       notify(
-        `Any Slave ID mode is already enabled by ${deviceLabel(status?.devices?.[wildcardConflicts[deviceKey]])} on this shared endpoint.`,
+        `Slave ID ${conflict.unitId} is already assigned to ${deviceLabel(status?.devices?.[conflict.deviceKey])} on TCP port ${form.port}.`,
         "error",
       );
       return undefined;
@@ -256,8 +335,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     const payload = {
       host: form.host.trim(),
       port: Number(form.port),
-      unitId: Number(form.unitId),
-      respondOnAnyUnitId: Boolean(form.respondOnAnyUnitId),
+      unitId: selectedUnitIds.includes(Number(form.unitId)) ? Number(form.unitId) : selectedUnitIds[0],
+      unitIds: selectedUnitIds,
       updateIntervalMs: Number(form.updateIntervalMs),
     };
     if (device?.capabilities?.role === "inverter") {
@@ -325,44 +404,21 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       [deviceKey]: { ...current[deviceKey], [field]: value },
     }));
 
-  // A wildcard responder consumes every valid Unit ID on its TCP endpoint.
-  // Isolate it automatically when other simulator devices share that endpoint.
-  const setRespondOnAnyUnitId = (deviceKey, enabled) => {
-    const form = forms[deviceKey];
-    if (!form) return;
-
-    let assignedPort = null;
-    if (enabled && (endpointPeers[deviceKey] || []).length > 0) {
-      const occupiedPorts = new Set(
-        Object.entries(forms)
-          .filter(([otherKey, other]) =>
-            otherKey !== deviceKey && hostsOverlap(other.host, form.host))
-          .map(([, other]) => Number(other.port))
-          .filter((port) => Number.isInteger(port) && port >= 1 && port <= 65535),
-      );
-      let candidate = FIRST_DEDICATED_ANY_SLAVE_PORT;
-      while (candidate <= 65535 && occupiedPorts.has(candidate)) candidate += 1;
-      if (candidate > 65535) {
-        notify("No free TCP port is available for another Any Slave ID simulator.", "error");
-        return;
-      }
-      assignedPort = candidate;
-    }
-
+  const setUnitIds = (deviceKey, unitIds) => {
+    const normalized = [...new Set(unitIds.map(Number))].sort((a, b) => a - b);
+    if (normalized.length === 0) return;
     setForms((current) => ({
       ...current,
       [deviceKey]: {
         ...current[deviceKey],
-        respondOnAnyUnitId: enabled,
-        ...(assignedPort === null ? {} : { port: String(assignedPort) }),
+        unitIds: normalized,
+        unitId: String(
+          normalized.includes(Number(current[deviceKey]?.unitId))
+            ? Number(current[deviceKey].unitId)
+            : normalized[0],
+        ),
       },
     }));
-
-    if (assignedPort !== null) {
-      notify(
-        `Assigned dedicated TCP port ${assignedPort}. This device can run alongside other Any Slave ID devices in the same Simulator instance.`,
-      );
-    }
   };
 
   /** Create one linked EMS polling device per simulator, never duplicating an
@@ -473,10 +529,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running). Devices can share
-            the default listener (TCP {MODBUS_TCP_PORT}) using unique Unit IDs, or use dedicated TCP ports.
-            Any Slave ID devices are automatically isolated onto separate ports so multiple inverters can
-            run together in this Simulator instance. Register maps and power controls follow each profile.
+            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running) share one TCP
+            listener on port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}. Assign one or more unique Slave IDs to each profile;
+            every selected ID returns that device&apos;s own register map and simulated values.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -510,7 +565,16 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           const linked = linkedDevices[key];
           const profile = profileFor(key);
           const conflictWith = unitConflicts[key];
-          const wildcardConflictWith = wildcardConflicts[key];
+          const occupiedUnitIds = Object.fromEntries(
+            Object.entries(forms)
+              .filter(([otherKey, other]) => otherKey !== key && sameEndpoint(other, form))
+              .flatMap(([otherKey, other]) =>
+                (other.unitIds || [Number(other.unitId)]).map((unitId) => [
+                  Number(unitId),
+                  deviceLabel(status?.devices?.[otherKey]),
+                ]),
+              ),
+          );
           const absoluteWatts = powerControl?.mode === "absolute-watts";
           return (
             <Card key={key} data-testid={`simulator-card-${key}`}>
@@ -537,9 +601,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                     {deviceStatus.host}:{deviceStatus.port}
                   </span>
                   <span>·</span>
-                  <span>{deviceStatus.respondOnAnyUnitId
-                    ? `Any Slave ID (preferred ${deviceStatus.unitId})`
-                    : `Unit ${deviceStatus.unitId}`}</span>
+                  <span>Slave IDs: {(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</span>
                   {isInverter && controlState?.limitPercent !== undefined && (
                     <>
                       <span>·</span>
@@ -561,26 +623,20 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Field
-                    label={form.respondOnAnyUnitId ? "Preferred Unit ID" : "Unit ID (Slave ID)"}
-                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : form.respondOnAnyUnitId ? "Saved ID remains the linked EMS default; Any Slave ID mode answers on 1–247." : "Editable Modbus Slave ID (1–247)."}
+                    label="Modbus Slave IDs"
+                    hint={conflictWith
+                      ? `Slave ID ${conflictWith.unitId} is already assigned to ${deviceLabel(status?.devices?.[conflictWith.deviceKey])}.`
+                      : `Primary EMS Slave ID: ${form.unitId}. Select additional IDs (1–247); each responds with this device's register map on the shared TCP listener.`}
                   >
-                    <Input
-                      type="number"
-                      min="1"
-                      max="247"
-                      value={form.unitId}
-                      aria-invalid={Boolean(conflictWith)}
-                      onChange={(event) => setField(key, "unitId", event.target.value)}
+                    <UnitIdMultiSelect
+                      value={form.unitIds || [Number(form.unitId)]}
+                      primaryId={Number(form.unitId)}
+                      onChange={(unitIds) => setUnitIds(key, unitIds)}
+                      occupiedBy={occupiedUnitIds}
                     />
                   </Field>
-                  <Field label="TCP port" hint={`Default shared ${MODBUS_TCP_PORT}. Any Slave ID devices use separate ports. Linux ports below 1024 need CAP_NET_BIND_SERVICE.`}>
-                    <Input
-                      type="number"
-                      min="1"
-                      max="65535"
-                      value={form.port}
-                      onChange={(event) => setField(key, "port", event.target.value)}
-                    />
+                  <Field label="Shared TCP port" hint="All simulator devices use the same Modbus TCP listener. Slave ID selects the device profile.">
+                    <Input type="number" value={form.port} readOnly aria-readonly="true" />
                   </Field>
                   <Field label="Update (ms)">
                     <Input
@@ -657,24 +713,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                   </Field>
                 </div>
 
-                <SwitchRow
-                  label="Respond on Any Slave ID"
-                  description="Accept every valid Unit ID (1–247). Multiple devices can use this mode in one Simulator instance when each has a different TCP port."
-                  checked={Boolean(form.respondOnAnyUnitId)}
-                  onCheckedChange={(checked) => setRespondOnAnyUnitId(key, checked)}
-                />
-                {form.respondOnAnyUnitId && (
-                  <p className={`text-xs ${(endpointPeers[key] || []).length ? "text-amber-700" : "text-sky-700"}`}>
-                    {(endpointPeers[key] || []).length
-                      ? `This endpoint is shared with ${(endpointPeers[key] || []).map((peer) => deviceLabel(status?.devices?.[peer])).join(", ")}. This device takes priority for every valid Unit ID (1–247); those other devices will not receive requests. Use a dedicated TCP port to test them together.`
-                      : `Dedicated Any Slave ID endpoint at ${form.host}:${form.port}. Other Any Slave ID devices can run at the same time in this Simulator instance on their own TCP ports.`}
-                  </p>
-                )}
-                {deviceStatus.shadowedByAnyUnitId && (
-                  <p className="text-xs text-amber-700">
-                    Requests for this device are currently routed to {deviceLabel(status?.devices?.[deviceStatus.shadowedByAnyUnitId])} because its Any Slave ID mode is active.
-                  </p>
-                )}
+
 
                 {isInverter && powerControl && (
                   <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
@@ -746,7 +785,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith) || Boolean(wildcardConflictWith)}>
+                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith) || !(form.unitIds || []).length}>
                     <Save className="h-4 w-4" /> Save
                   </Button>
                   {running ? (

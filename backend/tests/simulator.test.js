@@ -416,10 +416,20 @@ test('simulator configure refuses changes while running and merges patches', asy
 });
 
 test('simulator device schema validates settings and options', () => {
-  const parsed = simulatorDeviceUpdateSchema.parse({ port: 15021, respondOnAnyUnitId: true, options: { ratingKw: 100 } });
+  const parsed = simulatorDeviceUpdateSchema.parse({
+    port: 15021,
+    unitId: 1,
+    unitIds: [1, 36, 4, 32],
+    options: { ratingKw: 100 },
+  });
   assert.equal(parsed.port, 15021);
-  assert.equal(parsed.respondOnAnyUnitId, true);
+  assert.deepEqual(parsed.unitIds, [1, 36, 4, 32]);
   assert.equal(parsed.options.ratingKw, 100);
+  assert.throws(
+    () => simulatorDeviceUpdateSchema.parse({ unitIds: [1, 1, 36] }),
+    (error) => error.name === 'ZodError',
+    'duplicate IDs in one profile are rejected',
+  );
 
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ port: 70000 }), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ unitId: 0 }), (error) => error.name === 'ZodError');
@@ -612,17 +622,18 @@ test('simulator settings update syncs the linked EMS device unit ID and port', a
   const req = {
     validated: {
       params: { deviceKey: 'sungrow' },
-      body: { host: '0.0.0.0', port: 15024, unitId: 7, respondOnAnyUnitId: true, updateIntervalMs: 1000 },
+      body: { host: '0.0.0.0', port: 502, unitId: 100, unitIds: [100, 132, 136], updateIntervalMs: 1000 },
     },
   };
   await controller.updateDevice(req, res);
 
-  assert.equal(simulatorDevices.sungrow.getStatus().unitId, 7);
-  assert.equal(simulatorDevices.sungrow.getStatus().port, 15024);
-  assert.equal(simulatorDevices.sungrow.getStatus().respondOnAnyUnitId, true);
-  assert.equal(updatedPatch.unitId, 7);
-  assert.equal(updatedPatch.connection.port, 15024);
+  assert.equal(simulatorDevices.sungrow.getStatus().unitId, 100);
+  assert.deepEqual(simulatorDevices.sungrow.getStatus().unitIds, [100, 132, 136]);
+  assert.equal(simulatorDevices.sungrow.getStatus().port, 502);
+  assert.equal(simulatorDevices.sungrow.getStatus().respondOnAnyUnitId, false);
+  assert.equal(updatedPatch.unitId, 100);
+  assert.equal(updatedPatch.connection.port, 502);
   // restore defaults
   await require('../src/simulator').stopDevice('sungrow');
-  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, respondOnAnyUnitId: false, updateIntervalMs: 1000 });
+  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, unitIds: [4], respondOnAnyUnitId: false, updateIntervalMs: 1000 });
 });

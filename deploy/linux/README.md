@@ -17,7 +17,7 @@ The managed installer requires Linux, systemd, apt-get, Nginx-compatible Debian 
 Clone the release branch on the target host:
 
 ```bash
-git clone --branch orange-pi/sqlite --single-branch https://github.com/israrulhaq5/Simulator_EA_INV.git /tmp/automatrix-simulator
+git clone --branch deploy/simulator-page-20261130 --single-branch https://github.com/israrulhaq5/Simulator_EA_INV.git /tmp/automatrix-simulator
 cd /tmp/automatrix-simulator
 ```
 
@@ -63,7 +63,7 @@ Paths must be absolute and contain no spaces. The three TCP ports must be distin
 
 ## Device farm
 
-All 32 documented profiles use the shared Modbus TCP listener by default and unique Unit IDs; dedicated per-device ports are also supported. The default allocation is:
+All 32 documented profiles use one shared Modbus TCP listener by default; each profile can own multiple explicitly selected Slave IDs (1–247), unique across profiles on that endpoint. The default allocation is:
 
 | Unit ID | Device |
 |---:|---|
@@ -97,7 +97,7 @@ All 32 documented profiles use the shared Modbus TCP listener by default and uni
 | 30 | Lovato DMED330 digital energy meter |
 
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. By default, devices share port 502 and retain unique editable Unit IDs 1–18 and 21–34. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and Any Slave ID mode. Multiple Any Slave ID devices can run concurrently in one Simulator process by using a separate TCP port per device; enabling the mode on a shared endpoint automatically assigns a free dedicated port. A single host:port can have only one wildcard responder because the Modbus request carries no additional device selector.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port to move the entire farm together. Every simulator profile can have one or more selected Slave IDs (1–247); requests on any selected ID are routed to that profile's own register map and simulated values. IDs must not overlap between profiles on the shared endpoint. The linked EMS polling record uses the profile's primary selected ID. IDs 19 and 20 are not allocated by default but remain selectable for any existing profile; no undocumented AOTAI device map is inferred.
 
 ## Acceptance and operations
 
@@ -112,7 +112,7 @@ curl -fsS http://127.0.0.1:8080/ready
 sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 ```
 
-For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 32 RUNNING devices, unique Unit IDs within each shared endpoint, dedicated Any Slave ID endpoints, live Modbus reads across every configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
+For custom paths, pass the shared port to `deploy/linux/acceptance.sh`. The script verifies all 32 devices on that one TCP port, every selected Slave ID is unique and routes successfully to its profile, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
 
 Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 

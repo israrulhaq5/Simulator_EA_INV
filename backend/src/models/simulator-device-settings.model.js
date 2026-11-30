@@ -12,6 +12,16 @@ const simulatorDeviceSettingsSchema = new mongoose.Schema(
     host: { type: String, trim: true, maxlength: 253, default: '0.0.0.0' },
     port: { type: Number, min: 1, max: 65535, required: true },
     unitId: { type: Number, min: 1, max: 247, required: true },
+    unitIds: {
+      type: [{ type: Number, min: 1, max: 247 }],
+      default: undefined,
+      validate: {
+        validator: (ids) => ids === undefined || (
+          ids.length > 0 && new Set(ids).size === ids.length
+        ),
+        message: 'Slave IDs must contain at least one unique value from 1–247.',
+      },
+    },
     respondOnAnyUnitId: { type: Boolean, default: false },
     updateIntervalMs: { type: Number, min: 250, max: 60000, default: 1000 },
     options: { type: mongoose.Schema.Types.Mixed, default: {} },
