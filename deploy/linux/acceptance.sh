@@ -48,7 +48,8 @@ for index, (key, device) in enumerate(entries):
     configured = device.get("configured") is True
     enabled = device.get("enabled") is True
     assert not enabled or configured, (key, "enabled before configured")
-    assert (device["state"] == "RUNNING") == (configured and enabled), (key, device["state"], configured, enabled)
+    expected_state = "RUNNING" if configured and enabled else "STOPPED"
+    assert device["state"] == expected_state, (key, device["state"], configured, enabled)
     if configured and enabled:
         active.append(key)
     ids = selected_ids(key, device)
