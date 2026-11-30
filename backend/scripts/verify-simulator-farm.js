@@ -56,7 +56,7 @@ async function main() {
     assert.equal(typeof status.enabled, 'boolean', key + ' desired ON/OFF flag');
     assert.ok(!status.enabled || status.configured, key + ' cannot be enabled before configuration');
     const shouldRun = status.configured && status.enabled;
-    assert.equal(status.state === 'RUNNING', shouldRun, key + ' runtime must match saved desired state');
+    assert.equal(status.state, shouldRun ? 'RUNNING' : 'STOPPED', key + ' runtime must match saved desired state');
     if (shouldRun) activeEntries.push([key, status]);
     for (const [otherKey, other] of entries.slice(index + 1)) {
       const overlap = ids.filter((unitId) => selectedUnitIds(otherKey, other).includes(unitId));
