@@ -1,8 +1,8 @@
-# Simulator manual coverage — 2026-11-29
+# Simulator manual coverage — 2026-11-30
 
-## Integrated in the 23-device Modbus TCP farm
+## Integrated in the 21-device Modbus TCP farm
 
-All devices share the configured TCP port (default 502) and use distinct Unit IDs.
+All devices share the configured TCP port (default 502) and use distinct Unit IDs. IDs 19 and 20 are intentionally unallocated because the available AOTAI Library guide contains no register map.
 
 | Unit ID | Device/profile |
 |---:|---|
@@ -24,8 +24,6 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 16 | Growatt Modbus RTU Protocol II V1.05 — separate legacy profile |
 | 17 | Iskra MC320 / MC330 / MC350 / MC350H — normalized FC04 input-register table (T16/T17/T1), 73 registers; manual references 30801–30880 map to PDU offsets 801–880 |
 | 18 | SMA Sunny Tripower CORE1 STP 50-40 — 38 core definitions from the official SMA register list; firmware 3.11.02.R and country data set year < 2018 |
-| 19 | AOTAI ASP-500KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 20 W/count; no FC06 writes enabled |
-| 20 | AOTAI ASP-630KTL — FC03 read-only map from protocol 1.5.8.1; MPPT power scale 25 W/count; no FC06 writes enabled |
 | 21 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
 | 22 | Solis grid-tied 3-phase legacy protocol — FC04 read-only subset; 3X addresses use the manual's -1 PDU offset, type register 35000 uses no offset |
 | 23 | SICES MC200 generator controller — 65 documented FC04 input registers, read-only; holding-register passwords, breaker/emergency-stop/governor/voltage-regulator commands excluded |
@@ -52,11 +50,11 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Device/document | Reason |
 |---|---|
 | KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
-| AOTAI ASP-500/630KTL | Implemented as separate FC03 read-only profiles from protocol 1.5.8.1 because its high-power section explicitly names both models. ASP-500KTL MPPT power scale is 20 W/count; ASP-630KTL is 25 W/count. FC06 control addresses remain disabled. Physical firmware confirmation is still required before field use. |
+| AOTAI ASP-500/630KTL | The Library contains the ASP-500/630KTL field commissioning guide only. It confirms RS485 Modbus RTU, 9600 bit/s, 8N1, address range 1–254 and daisy-chain wiring, but explicitly states that it does not contain register addresses, function codes, data types or scaling. No simulator profile is enabled. |
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
 | Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
 | Generic three-phase energy analyzer | The KLEA/POWYS family has its own profile. It is not assigned to the separately recorded generic analyzer (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout) because the available nameplate/model does not match. |
-| SICES MC200 | Implemented as a separate controller role with 65 read-only FC04 input-register measurements. Holding-register passwords, breaker, emergency-stop, governor, voltage-regulator and configuration writes are excluded. |
+| INV1–INV6 aggregation map | The Library workbook defines one FC03 4X slave with six 200-register FLOAT32 inverter blocks. It is retained as a candidate only: word order is explicitly unspecified, source Unit ID 1 conflicts with EM500, status/fault dictionaries and several units are missing, and the workbook does not define write function codes. |
 
 ## Safety boundaries
 
@@ -65,7 +63,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
 - SMA's separate write-only external-control activation command is disabled; the two documented active-power setpoints are simulated independently.
-- AOTAI ASP-500KTL and ASP-630KTL use separate model-specific MPPT power scales; no FC06 control writes are enabled.
+- AOTAI ASP-500/630KTL remains unimplemented because the available Library guide contains no Modbus register map.
 - The Solis S6 compiled reference is not treated as sufficient evidence for engineering-value scaling or live control.
 
 ## Iskra MC3x0x mapping boundary
@@ -75,18 +73,23 @@ The Iskra profile implements the manual's normalized measurement table using PDU
 ## Required before remaining device profiles can be implemented safely
 
 1. KPM37 official Modbus-RTU register map from the manufacturer, including data types, scaling, word order and function codes.
-2. Written AOTAI confirmation that protocol 1.5.8.1 applies to ASP-500/630KTL and the exact firmware.
+2. Official AOTAI ASP-500/630KTL Modbus register map from the manufacturer, including exact firmware applicability, addresses, data types, scales, word order and function codes.
 3. Axpert VM IV protocol selection: Voltronic serial-command emulator versus a confirmed inverter Modbus interface.
 4. Original Solis S6-EH3P(80-125)K10-NV-YD-H register table for the exact inverter/logger firmware, including data types, signedness, word order, scaling, function codes and write permissions.
 5. Generic analyzer exact manufacturer, model and firmware, plus its matching protocol table.
 6. SMA CORE1 physical nameplate and firmware confirmation before field commissioning; the current software profile is for STP 50-40 / STP 50-JP-40 only.
+7. INV1–INV6 map: confirm FLOAT32 byte/word order, assign a non-conflicting Unit ID, resolve source mapping anomalies and missing status/fault/energy semantics, and define safe write function codes.
 
 No empty or guessed profiles are added for these blockers. The implemented SMA profile is a software simulation only; no physical commissioning has been performed.
 
 ## Portable Linux package boundary
 
-The 23 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 23 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 21 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 21 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
 
+
+## INV1–INV6 aggregation candidate map
+
+The Library workbook `INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx` defines one slave (source Unit ID 1), FC03 holding registers, and six 200-register inverter blocks. The common offsets include V1/V2/V3 at 2/4/6, phase currents at 8/10/12, active power at 14, PF at 18, frequency at 20, 20 PV-string voltage/current pairs from 56–135, status at 136 and configured capacity at 138. Each FLOAT32 value occupies two consecutive 16-bit registers with direct scale 1.0. The workbook explicitly states that byte/word order is not defined and lists ABCD/CDAB/BADC/DCBA as possibilities to verify. It also leaves status/fault dictionaries, efficiency/temperature units and some energy semantics unresolved; INV2 has irregular source addresses for String_A19/String_V20/String_A20. Its source Unit ID 1 conflicts with the existing EM500 profile. The complete evidence summary is retained in [inv1-inv6-aggregation.json](candidate-register-maps/inv1-inv6-aggregation.json). It is not activated, and no write functions are enabled.
 
 ## Brand-neutral three-phase analyzer candidate map
 

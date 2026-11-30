@@ -9,8 +9,6 @@ const ESINV_MAP = require('./extended-register-maps/esinv-33000id-hybrid.json');
 const GOODWE_XS_G3_MAP = require('./extended-register-maps/goodwe-xs-g3-grid.json');
 const GROWATT_RTU_II_MAP = require('./extended-register-maps/growatt-rtu-ii-v105.json');
 const SMA_CORE1_MAP = require('./extended-register-maps/sma-core1-stp50-40.json');
-const AOTAI_ASP500_MAP = require('./extended-register-maps/aotai-asp500-630ktl.json');
-const AOTAI_ASP630_MAP = require('./extended-register-maps/aotai-asp630ktl.json');
 const SOLIS_GRID_TIED_MAP = require('./extended-register-maps/solis-grid-tied-v000b.json');
 
 function keyAt(registers, address, registerType = 'HOLDING_REGISTER') {
@@ -174,34 +172,6 @@ const GROWATT_RTU_II_PROFILE = makeProfile(
 );
 
 
-const AOTAI_ASP500_PROFILE = makeProfile(
-  'aotai-asp500ktl',
-  'AOTAI ASP-500KTL inverter',
-  AOTAI_ASP500_MAP,
-  {
-    readFunctionCodes: [3],
-    writeFunctionCodes: [],
-    deviceKey: 'aotai-asp500',
-    unitId: 19,
-    ratingKw: 500,
-    statusValues: { running: 1, stopped: 2 },
-  },
-);
-
-const AOTAI_ASP630_PROFILE = makeProfile(
-  'aotai-asp630ktl',
-  'AOTAI ASP-630KTL inverter',
-  AOTAI_ASP630_MAP,
-  {
-    readFunctionCodes: [3],
-    writeFunctionCodes: [],
-    deviceKey: 'aotai-asp630',
-    unitId: 20,
-    ratingKw: 630,
-    statusValues: { running: 1, stopped: 2 },
-  },
-);
-
 const SMA_CORE1_PROFILE = makeProfile(
   'sma-core1-stp50-40',
   'SMA Sunny Tripower CORE1 STP 50-40 inverter',
@@ -245,8 +215,6 @@ const EXTENDED_INVERTER_PROFILES = Object.freeze([
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
   SMA_CORE1_PROFILE,
-  AOTAI_ASP500_PROFILE,
-  AOTAI_ASP630_PROFILE,
   SOLIS_GRID_TIED_PROFILE,
 ]);
 
@@ -261,7 +229,5 @@ module.exports = {
   GOODWE_XS_G3_PROFILE,
   GROWATT_RTU_II_PROFILE,
   SMA_CORE1_PROFILE,
-  AOTAI_ASP500_PROFILE,
-  AOTAI_ASP630_PROFILE,
   SOLIS_GRID_TIED_PROFILE,
 };
