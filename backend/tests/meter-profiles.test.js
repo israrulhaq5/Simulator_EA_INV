@@ -66,7 +66,7 @@ test('Janitza UMG 96-S2 follows the manufacturer FLOAT32 measurement table and F
  assert.ok(values.get('active_energy_total')>0);
  const words=d.createVector().getMultipleHoldingRegisters(19000,2,24);
  const decoded=decodeRegister(m.get('voltage_l1_n'),words);
- assert.equal(decoded.value,values.get('voltage_l1_n'),'wire words decode using documented Motorola order');
+ assert.ok(Math.abs(decoded.value-values.get('voltage_l1_n'))<0.001,'wire words decode using documented Motorola order within FLOAT32 precision');
  assert.ok(values.get('thd_voltage_l1_n')>0);
 });
 
