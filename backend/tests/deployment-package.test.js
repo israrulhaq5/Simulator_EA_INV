@@ -133,6 +133,9 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes('SIMULATOR_BIND_ADDRESS'));
   assert.ok(source.includes('CORS_ORIGINS'));
   assert.ok(source.includes('Get-LocalIPv4Addresses'));
+  assert.ok(source.includes('Assert-EndpointBindings'));
+  assert.ok(source.includes('Get-NetTCPConnection -State Listen -LocalPort $ApiPort'));
+  assert.ok(source.includes('Get-NetTCPConnection -State Listen -LocalPort $UiPort'));
   assert.ok(source.includes('AutomatrixSimulator.exe'));
   assert.ok(source.includes('windows-host.js'));
   assert.ok(source.includes('deployment-result.json'));
