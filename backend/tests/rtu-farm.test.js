@@ -21,11 +21,11 @@ class FakePort extends EventEmitter {
   close(cb) { this.isOpen = false; this.emit('close'); cb(); }
   write(bytes, cb) { this.writes.push(Buffer.from(bytes)); cb(); }
 }
-function setup() {
+function setup(profiles = { huawei: simulatorDevices.huawei, solis: simulatorDevices.solis }) {
   FakePort.instances = [];
   const store = new Map();
   const repository = { get: async key => store.get(key), save: async (key, data) => store.set(key, structuredClone(data)) };
-  const farm = new RtuFarm({ profiles: { huawei: simulatorDevices.huawei, solis: simulatorDevices.solis }, repository, getSerial: () => FakePort });
+  const farm = new RtuFarm({ profiles, repository, getSerial: () => FakePort });
   return { farm, store, repository };
 }
 const settings = (unitIds, path = 'COM3') => ({ path, baudRate: 9600, parity: 'even', stopBits: 1, unitIds });
@@ -85,7 +85,7 @@ test('RTU restart restores enabled profiles only and reports missing adapter wit
 });
 
 test('all 32 registered simulator profiles have independent RTU settings', async () => {
-  const { farm } = setup();
+  const { farm } = setup(simulatorDevices);
   const keys = Object.keys(simulatorDevices);
   assert.equal(keys.length, 32);
   assert.deepEqual(Object.keys(farm.getStatus()).sort(), keys.sort());
