@@ -11,7 +11,7 @@ const { pollingScheduler } = require('./jobs/polling-scheduler');
 const { gatewayService } = require('./services/gateway.service');
 const { zeroExportService } = require('./services/zero-export.service');
 const { ensureBuiltinProfiles } = require('./seed/builtin-profiles');
-const { startAll, stopAll, applyPersistedSettings } = require('./simulator');
+const { startEnabledDevices, stopAll, applyPersistedSettings } = require('./simulator');
 const SimulatorSettingsRepository = require('./repositories/simulator-settings.repository');
 const DeviceRepository = require('./repositories/device.repository');
 
@@ -69,28 +69,36 @@ async function bootstrap() {
     await ensureBuiltinProfiles();
   }
 
-  if (config.simulator.autoStart) {
-    try {
-      // Persisted simulator settings (port, unit ID, options) win over defaults.
-      const settingsResults = await applyPersistedSettings(new SimulatorSettingsRepository(), new DeviceRepository());
-      for (const result of settingsResults) {
-        if (result.migratedPort || result.migratedUnitId) {
-          logger.info('Migrated legacy simulator settings', result);
-        }
-        if (result.error) {
-          logger.warn('Simulator settings need operator attention', result);
-        }
+  try {
+    // Load configuration even when every simulator is intentionally OFF.
+    // Only the per-device persisted enabled + configured flags control recovery.
+    const settingsResults = await applyPersistedSettings(
+      new SimulatorSettingsRepository(),
+      new DeviceRepository(),
+    );
+    for (const result of settingsResults) {
+      if (result.migratedHost || result.migratedPort || result.migratedUnitId || result.migratedUnitIds) {
+        logger.info('Migrated legacy simulator settings', result);
       }
-      const status = await startAll();
-      logger.info(
-        'Device simulators started',
-        Object.fromEntries(Object.entries(status.devices).map(([key, device]) => [key, `${device.state} unit ${device.unitId} port ${device.port}`])),
-      );
-    } catch (error) {
-      logger.error('Unable to start the device simulators', {
-        error: error.stack || error.message,
-      });
+      if (result.error) {
+        logger.warn('Simulator settings need operator attention', result);
+      }
     }
+    const status = await startEnabledDevices();
+    const devices = Object.entries(status.devices);
+    logger.info('Restored persisted simulator states', {
+      configured: devices.filter(([, device]) => device.configured).length,
+      enabled: devices.filter(([, device]) => device.enabled).length,
+      running: devices.filter(([, device]) => device.state === 'RUNNING').length,
+      devices: Object.fromEntries(devices.map(([key, device]) => [
+        key,
+        `${device.state} desired=${device.enabled ? 'ON' : 'OFF'} configured=${device.configured} unitIds=${(device.unitIds || [device.unitId]).join(',')} port=${device.port}`,
+      ])),
+    });
+  } catch (error) {
+    logger.error('Unable to restore persisted simulator states', {
+      error: error.stack || error.message,
+    });
   }
 
   await gatewayService.initialize().catch((error) => {
