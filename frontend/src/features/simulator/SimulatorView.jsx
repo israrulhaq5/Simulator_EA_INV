@@ -741,9 +741,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{status && !error ? "Simulator API online" : "Connecting to simulator"}
-            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{status && !error ? "Simulator API online" : "Connecting to simulator"}</span>
             <span className="text-xs text-slate-400">Shared Modbus TCP · Port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Smart Energy Simulator</h2>
@@ -771,9 +769,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             <button key={label} type="button" onClick={onClick} className={`group flex min-w-0 items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-4 ${
               tone === "blue" ? "border-blue-100 bg-blue-50/80" : tone === "violet" ? "border-violet-100 bg-violet-50/80" : tone === "green" ? "border-emerald-100 bg-emerald-50/80" : tone === "red" ? "border-rose-100 bg-rose-50/80" : "border-slate-200 bg-slate-50"
             }`}>
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm ${
-                tone === "blue" ? "text-blue-600" : tone === "violet" ? "text-violet-600" : tone === "green" ? "text-emerald-600" : tone === "red" ? "text-rose-600" : "text-slate-600"
-              }`}><Icon className="h-5 w-5" /></span>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm ${tone === "blue" ? "text-blue-600" : tone === "violet" ? "text-violet-600" : tone === "green" ? "text-emerald-600" : tone === "red" ? "text-rose-600" : "text-slate-600"}`}><Icon className="h-5 w-5" /></span>
               <span className="min-w-0"><span className="block text-2xl font-bold leading-none tracking-tight text-slate-950 tabular-nums">{value}</span><span className="mt-1 block truncate text-xs font-medium text-slate-600">{label}</span></span>
             </button>
           ))}
@@ -856,7 +852,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 ? "Controller"
                 : "Device";
           return (
-            <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setCo              <CardHeader className="min-w-0 gap-4 p-4 sm:p-4">
+            <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setConfiguringDeviceKey(open ? key : null)}>
+              <Card data-testid={`simulator-card-${key}`} className={`group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg ${viewMode === "list" ? "sm:flex sm:items-stretch" : ""}`}>
+
+              <CardHeader className="min-w-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
                   <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${isInverter ? "bg-amber-50 text-amber-600 ring-amber-100" : isMeter ? "bg-blue-50 text-blue-600 ring-blue-100" : "bg-violet-50 text-violet-600 ring-violet-100"}`}><DeviceTypeIcon device={deviceStatus} className="h-6 w-6" /></div>
                   <div className="min-w-0 flex-1">
@@ -891,15 +890,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   </div>
                 </div>
               </CardHeader>
- Disable
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                {deviceStatus.lastError?.message && (
-                  <p className="text-xs text-rose-700" role="alert">{deviceStatus.lastError.message}</p>
-                )}
-              </CardHeader>
+              </Card>
               <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto rounded-2xl border-slate-200 p-0 sm:max-h-[88vh]">
                 <DialogHeader className="sticky top-0 z-10 border-b border-slate-200 bg-white px-5 py-4 pr-12 text-left">
                   <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-950"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700"><DeviceTypeIcon device={deviceStatus} className="h-5 w-5" /></span>Configure {deviceLabel(deviceStatus)}</DialogTitle>
