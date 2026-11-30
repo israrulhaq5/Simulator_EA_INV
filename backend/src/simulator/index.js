@@ -310,8 +310,18 @@ async function startSharedGroup(devices) {
   }
 }
 
+function assertNoWildcardConflicts() {
+  const conflict = findUnitConflicts().find((entry) => entry.wildcard);
+  if (conflict) {
+    throw new Error(
+      `Only one simulator can respond on any Slave ID per shared Modbus TCP endpoint (${conflict.endpoint}).`,
+    );
+  }
+}
+
 /** Group every farm device by host:port and start one shared server per port. */
 async function startAll() {
+  assertNoWildcardConflicts();
   const groups = new Map();
   // Preserve inverter-before-meter order inside each shared host:port group.
   for (const device of orderedDevices()) {
@@ -334,6 +344,7 @@ async function stopAll() {
 
 /** Start the shared server of the port group this device belongs to. */
 async function startDevice(key) {
+  assertNoWildcardConflicts();
   const device = getDevice(key);
   if (!device) return getStatus();
   const groupKey = portKeyOf(device);
