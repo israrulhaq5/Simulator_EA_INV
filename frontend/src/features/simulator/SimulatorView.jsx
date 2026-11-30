@@ -712,6 +712,14 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         </div>
       )}
 
+      {!loading && error && deviceEntries.length === 0 && (
+        <EmptyState
+          title="Unable to load simulators"
+          description="The simulator status request failed. Check the API connection and retry."
+          action={<Button variant="outline" onClick={() => void load()}>Retry</Button>}
+        />
+      )}
+
       {!loading && !error && deviceEntries.length === 0 && (
         <EmptyState
           title="No simulator devices found"
