@@ -172,6 +172,10 @@ class SimulatorDevice {
     this.lastError = null;
     this.state = SIMULATOR_STATES.STOPPED;
     this.startedAt = null;
+    // Desired state is durable in SQLite; runtime state is process-local.
+    // Fresh profiles are deliberately disabled and unconfigured.
+    this.enabled = false;
+    this.configured = false;
 
     for (const register of profile.registers) {
       if (!this.servesRegister(register)) continue;
@@ -286,6 +290,20 @@ class SimulatorDevice {
     if (!assigned.includes(unitId)) {
       throw modbusError(`Unexpected unit id ${unitId}; assigned IDs are ${assigned.join(', ')}.`, 0x02);
     }
+  }
+
+  setDesiredState(patch = {}) {
+    if (typeof patch.configured === 'boolean') {
+      this.configured = patch.configured;
+    }
+    if (typeof patch.enabled === 'boolean') {
+      if (patch.enabled && !this.configured) {
+        throw new Error('Configure and save this device before enabling it.');
+      }
+      this.enabled = patch.enabled;
+    }
+    if (!this.configured) this.enabled = false;
+    return this.getStatus();
   }
 
   configure(patch) {
@@ -1208,6 +1226,17 @@ class SimulatorDevice {
       key: this.key,
       deviceType: this.deviceType,
       state: this.state,
+      enabled: this.enabled,
+      configured: this.configured,
+      desiredState: this.enabled ? 'ON' : 'OFF',
+      connectionState: this.state === SIMULATOR_STATES.RUNNING
+        ? 'LISTENING'
+        : this.state === SIMULATOR_STATES.ERROR
+          ? 'ERROR'
+          : 'STOPPED',
+      uptimeMs: this.startedAt
+        ? Math.max(0, Date.now() - new Date(this.startedAt).getTime())
+        : 0,
       host: this.configuration.host,
       port: this.configuration.port,
       unitId: this.configuration.unitId,

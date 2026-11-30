@@ -20,7 +20,6 @@ function runNode(source, extraEnvironment = {}) {
     env: {
       ...process.env,
       NODE_ENV: 'test',
-      SIMULATOR_AUTO_START: 'false',
       ...extraEnvironment,
     },
   });

@@ -41,14 +41,22 @@ def selected_ids(key, device):
     assert device["unitId"] in ids, (key, device["unitId"], ids)
     assert all(isinstance(value, int) and 1 <= value <= 247 for value in ids), (key, ids)
     return set(ids)
+active = []
 for index, (key, device) in enumerate(entries):
-    assert device["state"] == "RUNNING", (key, device["state"])
     assert device["host"] == shared_host, (key, device["host"], shared_host)
     assert device["port"] == expected_port, (key, device["port"], expected_port)
+    configured = device.get("configured") is True
+    enabled = device.get("enabled") is True
+    assert not enabled or configured, (key, "enabled before configured")
+    expected_state = "RUNNING" if configured and enabled else "STOPPED"
+    assert device["state"] == expected_state, (key, device["state"], configured, enabled)
+    if configured and enabled:
+        active.append(key)
     ids = selected_ids(key, device)
     for other_key, other in entries[index + 1:]:
         overlap = ids.intersection(selected_ids(other_key, other))
         assert not overlap, (key, other_key, "duplicate Slave IDs", sorted(overlap))
+print("Configured and enabled profiles:", len(active), active)
 '
 
 for path in gateway zero-export; do
@@ -72,4 +80,4 @@ sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
   "$NODE_BIN" scripts/verify-simulator-farm.js
 )
 
-echo "ACCEPTANCE PASS: all 32 profiles on shared TCP $SIMULATOR_TCP_PORT, unique multi-Slave-ID routing, SQLite integrity, and disabled physical controls."
+echo "ACCEPTANCE PASS: 32 profiles loaded; only configured/enabled devices run on shared TCP $SIMULATOR_TCP_PORT; SQLite integrity and disabled physical controls verified."

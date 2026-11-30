@@ -180,6 +180,15 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
   await instance.stop();
 });
 
+test('fresh simulator farm is OFF and unconfigured by default', () => {
+  const status = getStatus();
+  for (const [key, device] of Object.entries(status.devices)) {
+    assert.equal(device.state, 'STOPPED', key + ' runtime starts stopped');
+    assert.equal(device.enabled, false, key + ' desired state defaults OFF');
+    assert.equal(device.configured, false, key + ' requires explicit configuration');
+  }
+});
+
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
   assert.deepEqual(Object.keys(status.devices).sort(), ['chint-dtsu666', 'cn310', 'deye', 'djsf1352rn', 'eastron-sdm630-modbus', 'eastron-sdm630mct', 'eastron-sdm630mct-tcp', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'janitza-umg96-pa', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-rm-pn', 'janitza-umg96-s2', 'klea-powys', 'knox', 'lovato-dmed330', 'lovato-dmg210', 'sices-mc200', 'sma-core1', 'sofar', 'solis', 'solis-grid', 'sungrow', 'wm15']);
@@ -226,6 +235,8 @@ test('shared-group duplicate IDs are rejected before stopping a live device', as
   await stopAll();
   em500.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
   knox.configure({ host: '127.0.0.1', port: 0, unitId: 11 });
+  em500.setDesiredState({ enabled: true, configured: true });
+  knox.setDesiredState({ enabled: true, configured: true });
   em500.state = 'RUNNING';
   knox.state = 'RUNNING';
   try {
@@ -291,6 +302,58 @@ test('legacy simulator ports migrate to shared Modbus TCP 502 and linked EMS dev
   }
   assert.equal(results.filter((result) => result.migratedPort).length, 4);
   assert.equal(results.filter((result) => result.linkedDeviceSynced).length, 4);
+  for (const key of keys) {
+    assert.equal(simulatorDevices[key].getStatus().configured, true, key + ' legacy saved settings count as configured');
+    assert.equal(simulatorDevices[key].getStatus().enabled, false, key + ' legacy settings do not auto-start');
+    assert.equal(savedWrites[key].configured, true);
+    assert.equal(savedWrites[key].enabled, false);
+  }
+});
+
+test('startup restores only configured devices with persisted ON intent', async () => {
+  const { simulatorDevices, startEnabledDevices, stopAll } = require('../src/simulator');
+  const originals = Object.entries(simulatorDevices).map(([key, device]) => [key, device.getStatus()]);
+  await stopAll();
+  try {
+    for (const device of Object.values(simulatorDevices)) {
+      device.setDesiredState({ enabled: false });
+    }
+    const target = simulatorDevices.solis;
+    target.configure({
+      host: '127.0.0.1',
+      port: 15025,
+      unitId: 3,
+      unitIds: [3],
+      updateIntervalMs: 60000,
+    });
+    target.setDesiredState({ configured: true, enabled: true });
+
+    const status = await startEnabledDevices();
+    assert.equal(status.devices.solis.state, 'RUNNING');
+    assert.equal(status.devices.solis.enabled, true);
+    assert.equal(status.devices.solis.configured, true);
+    for (const [key, device] of Object.entries(status.devices)) {
+      if (key === 'solis') continue;
+      assert.equal(device.state, 'STOPPED', key + ' remains stopped unless explicitly enabled');
+    }
+  } finally {
+    await stopAll();
+    for (const [key, original] of originals) {
+      const device = simulatorDevices[key];
+      device.configure({
+        host: original.host,
+        port: original.port,
+        unitId: original.unitId,
+        unitIds: original.unitIds,
+        updateIntervalMs: original.updateIntervalMs,
+        options: original.options,
+      });
+      device.setDesiredState({
+        enabled: false,
+        configured: original.configured === true,
+      });
+    }
+  }
 });
 
 test('Solis simulator serves FC04 inputs and accepts active power limit writes', async () => {
@@ -652,7 +715,69 @@ test('simulator settings update syncs the linked EMS device unit ID and port', a
   assert.equal(simulatorDevices.sungrow.getStatus().respondOnAnyUnitId, false);
   assert.equal(updatedPatch.unitId, 100);
   assert.equal(updatedPatch.connection.port, 502);
+  assert.equal(simulatorDevices.sungrow.getStatus().configured, true, 'saving settings marks the profile configured');
+  assert.equal(simulatorDevices.sungrow.getStatus().enabled, false, 'saving does not implicitly start the profile');
   // restore defaults
   await require('../src/simulator').stopDevice('sungrow');
   simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, unitIds: [4], respondOnAnyUnitId: false, updateIntervalMs: 1000 });
+  simulatorDevices.sungrow.setDesiredState({ enabled: false, configured: false });
+});
+
+test('Start and Stop persist the per-device desired state', async () => {
+  const SimulatorController = require('../src/controllers/simulator.controller');
+  const { simulatorDevices } = require('../src/simulator');
+  const device = simulatorDevices.sungrow;
+  const original = device.getStatus();
+  await require('../src/simulator').stopDevice('sungrow');
+  const writes = [];
+  const settingsRepository = {
+    save: async (key, settings) => {
+      writes.push({ key, settings });
+      return settings;
+    },
+  };
+  const fakeRuntime = {
+    getDevice: (key) => simulatorDevices[key],
+    getStatus: () => require('../src/simulator').getStatus(),
+    getValues: () => [],
+  };
+  const controller = new SimulatorController(fakeRuntime, settingsRepository, {
+    findOne: async () => null,
+    updateById: async () => null,
+  });
+  const res = { status: () => res, json: (payload) => payload };
+  const req = { validated: { params: { deviceKey: 'sungrow' } } };
+
+  try {
+    device.configure({
+      host: '127.0.0.1',
+      port: 15026,
+      unitId: original.unitId,
+      unitIds: original.unitIds,
+      updateIntervalMs: 60000,
+    });
+    device.setDesiredState({ configured: true, enabled: false });
+    const started = await controller.startDevice(req, res);
+    assert.equal(started.data.state, 'RUNNING');
+    assert.equal(started.data.enabled, true);
+    assert.equal(writes.at(-1).settings.enabled, true);
+    assert.equal(writes.at(-1).settings.configured, true);
+
+    const stopped = await controller.stopDevice(req, res);
+    assert.equal(stopped.data.state, 'STOPPED');
+    assert.equal(stopped.data.enabled, false);
+    assert.equal(writes.at(-1).settings.enabled, false);
+    assert.equal(writes.at(-1).settings.configured, true);
+  } finally {
+    await require('../src/simulator').stopDevice('sungrow');
+    device.configure({
+      host: original.host,
+      port: original.port,
+      unitId: original.unitId,
+      unitIds: original.unitIds,
+      updateIntervalMs: original.updateIntervalMs,
+      options: original.options,
+    });
+    device.setDesiredState({ enabled: false, configured: original.configured === true });
+  }
 });

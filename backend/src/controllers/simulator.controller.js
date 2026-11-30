@@ -14,6 +14,21 @@ const AppError = require('../utils/app-error');
 const HTTP_STATUS = require('../constants/http-status');
 const ERROR_CODES = require('../constants/error-codes');
 
+function settingsFromStatus(status, overrides = {}) {
+  return {
+    host: status.host,
+    port: status.port,
+    unitId: status.unitId,
+    unitIds: [...(status.unitIds || [status.unitId])],
+    respondOnAnyUnitId: false,
+    updateIntervalMs: status.updateIntervalMs,
+    options: { ...(status.options || {}) },
+    enabled: status.enabled === true,
+    configured: status.configured === true,
+    ...overrides,
+  };
+}
+
 class SimulatorController {
   constructor(
     runtime = { getStatus, getValues, getDevice },
@@ -48,18 +63,12 @@ class SimulatorController {
     const body = req.validated.body;
     const device = this.runtime.getDevice(deviceKey);
     const previous = device.getStatus();
-    const previousSettings = {
-      host: previous.host,
-      port: previous.port,
-      unitId: previous.unitId,
-      unitIds: [...(previous.unitIds || [previous.unitId])],
-      respondOnAnyUnitId: false,
-      updateIntervalMs: previous.updateIntervalMs,
-      options: { ...previous.options },
-    };
+    const previousSettings = settingsFromStatus(previous);
     const desired = {
       ...previousSettings,
       ...body,
+      enabled: previousSettings.enabled,
+      configured: true,
       options: { ...previousSettings.options, ...(body.options || {}) },
     };
     const requestedUnitIds = Array.isArray(body.unitIds)
@@ -144,18 +153,26 @@ class SimulatorController {
           unitIds: desired.unitIds,
           respondOnAnyUnitId: false,
         });
+        device.setDesiredState({ enabled: desired.enabled, configured: true });
         if (wasRunning) await startDevice(deviceKey);
       } else {
         // Options-only changes are live: don't close port 502 or break a
         // zero-export controller currently polling the inverter.
         device.configure({ options: body.options || {} });
+        device.setDesiredState({ enabled: desired.enabled, configured: true });
       }
     } catch (error) {
       // Restore the last known-good listener/configuration and saved settings.
       // Preserve the root failure if recovery also fails.
       try {
         await stopDevice(deviceKey);
-        device.configure(previousSettings);
+        const {
+          enabled: previousEnabled,
+          configured: previousConfigured,
+          ...previousConfiguration
+        } = previousSettings;
+        device.configure(previousConfiguration);
+        device.setDesiredState({ enabled: previousEnabled, configured: previousConfigured });
         await this.settingsRepository.save(deviceKey, previousSettings);
         if (wasRunning) await startDevice(deviceKey);
       } catch (recoveryError) {
@@ -205,8 +222,21 @@ class SimulatorController {
 
   async startDevice(req, res) {
     const deviceKey = req.validated.params.deviceKey;
-    await startDevice(deviceKey);
     const device = this.runtime.getDevice(deviceKey);
+    const current = device.getStatus();
+    if (!current.configured) {
+      throw new AppError('Save a valid device configuration before starting this simulator.', {
+        statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        details: [{ field: 'configured', message: 'Save the device configuration first.' }],
+      });
+    }
+
+    const desired = settingsFromStatus(current, { enabled: true, configured: true });
+    // Persist the operator's desired state first so it survives power loss.
+    await this.settingsRepository.save(deviceKey, desired);
+    device.setDesiredState({ enabled: true, configured: true });
+    await startDevice(deviceKey);
     return sendSuccess(res, { data: device.getStatus() });
   }
 
@@ -229,8 +259,14 @@ class SimulatorController {
 
   async stopDevice(req, res) {
     const deviceKey = req.validated.params.deviceKey;
-    await stopDevice(deviceKey);
     const device = this.runtime.getDevice(deviceKey);
+    const current = device.getStatus();
+    const desired = settingsFromStatus(current, { enabled: false });
+    // A Stop is an explicit OFF command; unlike process shutdown, it clears
+    // the persisted ON intent so the simulator stays stopped after reboot.
+    await this.settingsRepository.save(deviceKey, desired);
+    device.setDesiredState({ enabled: false, configured: current.configured === true });
+    await stopDevice(deviceKey);
     return sendSuccess(res, { data: device.getStatus() });
   }
 }

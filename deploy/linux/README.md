@@ -101,7 +101,7 @@ The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port to
 
 ## Acceptance and operations
 
-The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, performs a real Modbus TCP read against each of the 28 simulated slaves, restarts the service, then repeats acceptance.
+The installer runs the backend regression suite and frontend production build on the target, starts the service, checks readiness and SQLite integrity, and performs real Modbus TCP reads only against profiles explicitly configured and enabled by the operator. A fresh install keeps all 32 profiles OFF. The acceptance script then restarts the service and verifies that the same enabled set is recovered from SQLite.
 
 Useful checks:
 
@@ -112,7 +112,7 @@ curl -fsS http://127.0.0.1:8080/ready
 sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 ```
 
-For custom paths, pass the shared port to `deploy/linux/acceptance.sh`. The script verifies all 32 devices on that one TCP endpoint, every selected Slave ID is unique and routes to its assigned profile, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
+For custom paths, pass the shared port to `deploy/linux/acceptance.sh`. The script verifies all 32 profile definitions, unique Slave IDs across the shared endpoint, and that only configured/enabled profiles are running and reachable. It also checks SQLite integrity and that gateway/zero-export physical-control services remain disabled.
 
 Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 

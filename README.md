@@ -53,6 +53,15 @@ The table below shows each profile's default primary Slave ID. The Simulator pag
 
 By default, all simulator profiles share one configured Modbus TCP listener (port 502). Each profile can be assigned one or more explicit Slave IDs (1–247); every selected ID routes to that profile's own register map and simulated values. Slave IDs must be unique across profiles on the shared endpoint. The linked EMS polling device uses the profile's primary selected ID. The default primary allocation remains editable; set `SIMULATOR_TCP_PORT` to move the entire farm to another shared port. Legacy Any Slave ID and dedicated-port settings are migrated to the shared endpoint and the previously configured primary ID.
 
+## Device activation and restart recovery
+
+- A fresh installation loads the 32 built-in profiles with every device **OFF** and **unconfigured**. The shared Modbus TCP listener is not opened until at least one device is explicitly enabled.
+- Open a device card, assign its Slave ID(s) and simulation parameters, then **Save**. Saving marks the profile as configured but does not start it.
+- **Start** persists the desired ON state to SQLite before opening the shared listener. **Stop** persists OFF before detaching that profile.
+- SQLite stores the device configuration, configured flag and desired ON/OFF state. On application/PC restart, saved configuration is loaded and only profiles with both `configured=true` and `enabled=true` are started.
+- A normal application shutdown stops process-local listeners without clearing the saved ON intent. An explicit per-device Stop clears that intent. This also allows recovery after an unexpected PC power loss.
+- Runtime-only details such as current uptime and last request time are recalculated after restart; they are not treated as durable device configuration.
+
 ## Runtime requirements
 
 - Node.js 22.13+ with built-in `node:sqlite`.
@@ -97,7 +106,6 @@ To expose the Modbus farm to a trusted private controller network, explicitly se
 | `PORT` | `3001` | HTTP API port |
 | `SIMULATOR_TCP_PORT` | `502` | Shared simulator Modbus TCP port |
 | `SIMULATOR_BIND_ADDRESS` | `0.0.0.0` | Simulator listener bind address |
-| `SIMULATOR_AUTO_START` | development: true | Start simulator farm on boot |
 | `POLLING_CONCURRENCY` | `10` | Scheduled device poll concurrency |
 | `COMMUNICATION_LOG_RETENTION_DAYS` | `90` | SQLite communication log retention |
 
