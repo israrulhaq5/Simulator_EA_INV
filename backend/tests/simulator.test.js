@@ -400,7 +400,7 @@ test('Solis simulator serves FC04 inputs and accepts active power limit writes',
     profile: SOLIS_PROFILE,
     deviceType: 'Solis inverter',
     configuration: { port: 15022, unitId: 3, updateIntervalMs: 60000 },
-    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100 },
+    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100, maxReadQuantity: 50 },
   });
   await instance.start();
 
@@ -661,7 +661,7 @@ test('Sungrow simulator serves FC04 telemetry and FC03 identity', async () => {
     profile: SUNGROW_PROFILE,
     deviceType: 'Sungrow inverter',
     configuration: { port: 15023, unitId: 4, updateIntervalMs: 60000 },
-    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100 },
+    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100, maxReadQuantity: 50 },
   });
   await instance.start();
 

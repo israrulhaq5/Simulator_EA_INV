@@ -34,10 +34,14 @@ test('RTU uses a single port for multiple profiles, routes IDs, and never starts
   try {
     await farm.configure('huawei', settings([2, 32]));
     await farm.configure('solis', settings([3]));
+    assert.deepEqual(farm.status('huawei').activeUnitIds, []);
+    assert.deepEqual(farm.status('solis').activeUnitIds, []);
     assert.equal(FakePort.instances.length, 0);
     assert.equal(farm.status('huawei').enabled, false);
     await farm.start('huawei');
     await farm.start('solis');
+    assert.deepEqual(farm.status('huawei').activeUnitIds, [2, 32]);
+    assert.deepEqual(farm.status('solis').activeUnitIds, [3]);
     assert.equal(FakePort.instances.length, 1);
     const port = FakePort.instances[0];
     const request = frame(32, Buffer.from([3, 0x75, 0x30, 0, 2]));
@@ -52,6 +56,8 @@ test('RTU uses a single port for multiple profiles, routes IDs, and never starts
     assert.equal(port.writes.length, 1);
     assert.equal(simulatorDevices.huawei.getStatus().state, 'STOPPED');
     await farm.stop('huawei');
+    assert.deepEqual(farm.status('huawei').activeUnitIds, []);
+    assert.deepEqual(farm.status('huawei').settings.unitIds, [2, 32]);
     assert.equal(store.get('huawei').enabled, false);
     assert.equal(port.isOpen, true);
     await farm.stop('solis');

@@ -10,6 +10,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
 - React operations console and Express REST API.
+- Simulator card/runtime semantics and browser UI acceptance: [Operations Center guide](docs/simulator-operations-center.md).
+- Active Slave IDs and current integration handoff: [Worker handoff](docs/WORKER_HANDOFF_ACTIVE_SLAVE_IDS_20261201.md).
 - Fresh-install Linux installer, service configuration, acceptance checks and portable deployment documentation.
 
 ## Device farm

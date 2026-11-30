@@ -1366,6 +1366,11 @@ class SimulatorDevice {
       port: this.configuration.port,
       unitId: this.configuration.unitId,
       unitIds: [...(this.configuration.unitIds || [this.configuration.unitId])],
+      activeUnitIds: this.state === SIMULATOR_STATES.RUNNING
+        && this.configured === true
+        && this.enabled === true
+        ? [...(this.configuration.unitIds || [this.configuration.unitId])]
+        : [],
       respondOnAnyUnitId: false,
       updateIntervalMs: this.configuration.updateIntervalMs,
       options: { ...this.configuration.options },

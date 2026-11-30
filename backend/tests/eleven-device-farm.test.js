@@ -106,6 +106,7 @@ test('all 32 devices default to shared TCP 502 with the agreed unique Unit IDs',
   for (const device of Object.values(simulatorDevices)) {
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
     assert.deepEqual(device.configuration.unitIds, [device.configuration.unitId], `${device.key} default Slave ID list`);
+    assert.equal(device.batchLimit(), 125, `${device.key} default max read quantity`);
   }
   assert.deepEqual(findUnitConflicts(), []);
   assert.equal(BUILTIN_PROFILES.length, 32);
@@ -542,6 +543,41 @@ test('operator power control uses each profile\'s documented registers and funct
       device.memory.clear();
       device.values.clear();
     }
+    restore(saved);
+  }
+});
+
+test('status exposes active Slave IDs only while a configured and enabled device is running', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const device = simulatorDevices.huawei;
+
+  try {
+    await stopAll();
+    for (const candidate of Object.values(simulatorDevices)) {
+      candidate.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
+      candidate.setDesiredState({ configured: false, enabled: false });
+    }
+
+    device.configure({ unitId: 200, unitIds: [200, 201, 202, 203] });
+    device.setDesiredState({ configured: true, enabled: true });
+
+    assert.deepEqual(
+      device.getStatus().activeUnitIds,
+      [],
+      'desired ON is not active until the shared Modbus listener is running',
+    );
+
+    await startDevice('huawei');
+    assert.equal(device.getStatus().state, 'RUNNING');
+    assert.deepEqual(device.getStatus().activeUnitIds, [200, 201, 202, 203]);
+
+    await stopDevice('huawei');
+    assert.equal(device.getStatus().state, 'STOPPED');
+    assert.deepEqual(device.getStatus().activeUnitIds, [], 'stopping immediately clears active Slave IDs');
+    assert.deepEqual(device.getStatus().unitIds, [200, 201, 202, 203], 'configured IDs remain visible while stopped');
+  } finally {
+    await stopAll();
     restore(saved);
   }
 });

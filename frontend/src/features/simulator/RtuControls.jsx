@@ -72,7 +72,15 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
         <span className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Cable className="h-4 w-4" /> RS485 / RTU</span>
         <span className={running ? "text-xs font-semibold text-emerald-700" : "text-xs text-slate-500"}>{state?.state || "Not loaded"}</span>
       </div>
-      {state?.settings && <p className="break-words text-xs text-slate-600">{state.settings.path} · {state.settings.baudRate} baud · IDs {state.settings.unitIds.join(", ")} · Desired {state.enabled ? "ON" : "OFF"}</p>}
+      {state?.settings && (
+        <div className="space-y-1">
+          <p className="break-words text-xs text-slate-600">{state.settings.path} · {state.settings.baudRate} baud · Desired {state.enabled ? "ON" : "OFF"}</p>
+          <p className="break-words text-xs text-slate-600">
+            <span className="font-semibold">{running ? "Active RTU Slave IDs" : "Configured RTU Slave IDs"}:</span>{" "}
+            {(running ? (state.activeUnitIds || state.settings.unitIds) : state.settings.unitIds).join(", ") || "—"}
+          </p>
+        </div>
+      )}
       {state?.error && <p role="alert" className="break-words text-xs text-rose-700">{state.error}</p>}
       {error && !open && <p role="alert" className="break-words text-xs text-rose-700">{error}</p>}
       <div className="flex flex-wrap gap-2">

@@ -62,6 +62,7 @@ class RtuFarm {
     return {
       configured: Boolean(settings), enabled: settings?.enabled === true,
       state: active ? 'RUNNING' : this.errors.has(key) ? 'ERROR' : 'STOPPED',
+      activeUnitIds: active?.device.getStatus().activeUnitIds || [],
       settings: settings ? { ...settings } : null,
       error: this.errors.get(key) || null,
       communication: active?.device.getStatus().communication || null,
