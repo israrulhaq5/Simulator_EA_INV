@@ -146,7 +146,7 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
     HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125,
     'the UI receives the vendor profile read limit',
   );
-  assert.equal(instance.batchLimit(), HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125);
+  assert.equal(instance.batchLimit(), 125);
   await instance.start();
 
   const vector = instance.createVector();
@@ -186,6 +186,9 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
   const meterPowerDecoded = decodeRegister(HUAWEI_BY_KEY.get('meter_grid_active_power'), meterPower);
   assert.ok(Number.isFinite(meterPowerDecoded.value), 'meter grid power served');
 
+  await instance.stop();
+  instance.configure({ options: { maxReadQuantity: 15 } });
+  await instance.start();
   assert.throws(
     () => vector.getMultipleHoldingRegisters(32066, 16, 2),
     (error) => error.modbusErrorCode === 0x03,
