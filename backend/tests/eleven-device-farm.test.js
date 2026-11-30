@@ -202,6 +202,7 @@ test('card-level Start activates only the selected device and preserves the shar
   const saved = snapshot();
   const port = await unusedTcpPort();
   const client = new ModbusRTU();
+  const movedClient = new ModbusRTU();
   const readOne = async (device, unitId) => {
     const register = device.profile.registers.find((candidate) =>
       device.servesRegister(candidate)
@@ -245,11 +246,42 @@ test('card-level Start activates only the selected device and preserves the shar
     assert.ok((await readOne(simulatorDevices.huawei, 42)).data.length > 0);
     await assert.rejects(readOne(simulatorDevices.huawei, 2), (error) => error.modbusCode === 0x0b);
 
+    // Moving a running device to another endpoint must detach it from the old
+    // listener while the other shared devices continue to answer.
+    const movedPort = await unusedTcpPort();
+    await stopDevice('huawei');
+    simulatorDevices.huawei.configure({ port: movedPort });
+    await startDevice('huawei');
+    const movedRegister = simulatorDevices.huawei.profile.registers.find((candidate) =>
+      simulatorDevices.huawei.servesRegister(candidate)
+        && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
+        && candidate.dataType !== 'STRING'
+        && simulatorDevices.huawei.memory.has(simulatorDevices.huawei.addressKey(candidate.registerType, candidate.address)),
+    );
+    client.setID(42);
+    await assert.rejects(
+      movedRegister.registerType === 'HOLDING_REGISTER'
+        ? client.readHoldingRegisters(movedRegister.address, movedRegister.length)
+        : client.readInputRegisters(movedRegister.address, movedRegister.length),
+      (error) => error.modbusCode === 0x0b,
+      'old listener must not keep routing a device that moved away',
+    );
+    await movedClient.connectTCP('127.0.0.1', { port: movedPort });
+    movedClient.setTimeout(3000);
+    movedClient.setID(42);
+    const movedRead = movedRegister.registerType === 'HOLDING_REGISTER'
+      ? await movedClient.readHoldingRegisters(movedRegister.address, movedRegister.length)
+      : await movedClient.readInputRegisters(movedRegister.address, movedRegister.length);
+    assert.ok(movedRead.data.length > 0, 'moved device answers on its new endpoint');
+
     await stopDevice('huawei');
     assert.equal(simulatorDevices.solis.getStatus().state, 'RUNNING', 'stopping Huawei must leave Solis running');
     assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
   } finally {
-    await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
+    await Promise.all([
+      new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve())),
+      new Promise((resolve) => (movedClient.isOpen ? movedClient.close(resolve) : resolve())),
+    ]);
     await stopAll();
     restore(saved);
   }
