@@ -595,14 +595,13 @@ class SimulatorDevice {
     );
   }
 
-  /** Per-profile FC03/FC04 batch limit (Huawei SUN2000: 15 registers).
-   *  The simulator option maxReadQuantity raises/lowers it (up to 125). */
+  /** Default FC03/FC04 limit is 125; an explicit saved override can emulate a smaller vendor limit. */
   batchLimit() {
     const option = this.configuration.options?.maxReadQuantity;
-    if (typeof option === 'number' && option >= 1 && option <= 125) {
+    if (Number.isInteger(option) && option >= 1 && option <= 125) {
       return option;
     }
-    return this.profile?.maxReadQuantity || 125;
+    return 125;
   }
 
   readMany(registerType, address, length, unitId) {
