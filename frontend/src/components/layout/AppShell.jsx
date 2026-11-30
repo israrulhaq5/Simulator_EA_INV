@@ -69,17 +69,19 @@ export function AppShell({ health, scheduler, refreshing, onRefresh, children })
           </div>
           <div className="hidden min-w-0 lg:block">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Automatrix · Smart Energy Platform</p>
-            <h1 className="truncate text-base font-bold tracking-tight text-slate-900">{pageTitle(pathname)}</h1>
+            {!pathname.startsWith("/simulator") && <h1 className="truncate text-base font-bold tracking-tight text-slate-900">{pageTitle(pathname)}</h1>}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 sm:flex">
               <HealthDot healthy={Boolean(health?.database?.connected)} />
               {health?.database?.connected ? "System online" : "System offline"}
             </div>
-            <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="h-9 rounded-xl border-slate-200">
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </Button>
+            {!pathname.startsWith("/simulator") && (
+              <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="h-9 rounded-xl border-slate-200">
+                <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </Button>
+            )}
           </div>
         </header>
 
