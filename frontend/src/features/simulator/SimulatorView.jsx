@@ -811,6 +811,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     event.target.value = "";
     if (!file) return;
 
+    setWorking((current) => ({ ...current, fleet: "import" }));
     const allowedOptionKeys = [
       "ratingKw", "availabilityPct", "loadKw", "mpptCount", "stringCount",
       "ratedCurrentA", "ratedVoltageV", "ratedFrequencyHz", "zeroFillGaps", "maxReadQuantity",
@@ -930,6 +931,12 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       notify(`Restored configuration for ${planned.length} device(s). Existing ON/OFF states were preserved.`);
     } catch (restoreError) {
       notify(restoreError?.message || "Unable to restore simulator configuration.", "error");
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.fleet;
+        return next;
+      });
     }
   };
 
@@ -1243,7 +1250,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 <Button size="sm" variant="outline" onClick={exportConfiguration}>
                   <Download className="h-4 w-4" />Export config
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()}>
+                <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()} disabled={Boolean(working.fleet)}>
                   <Upload className="h-4 w-4" />Import config
                 </Button>
                 <input
@@ -1633,7 +1640,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 <Button
                   size="sm"
                   onClick={() => void testConnection(diagnosticsKey)}
-                  disabled={!linked?._id || linked.isEnabled !== true || linked.polling?.enabled !== true || !linked.registerProfile || Boolean(working[diagnosticsKey])}
+                  disabled={!linked?._id || linked.isEnabled !== true || linked.polling?.enabled !== true || !linked.registerProfile || Boolean(working[diagnosticsKey]) || Boolean(working.fleet)}
                   title={!linked?._id ? "Add EMS devices first" : "Run a real Modbus poll against this simulator"}
                 >
                   {working[diagnosticsKey] === "probe" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Stethoscope className="h-4 w-4" />}
