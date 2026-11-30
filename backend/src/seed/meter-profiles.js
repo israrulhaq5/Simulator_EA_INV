@@ -434,5 +434,152 @@ const LOVATO_DMED330_PROFILE = P(
  '46 documented read-only measurement definitions: 36 instantaneous values and 10 total/partial energy counters. Manual addresses are 1-based hexadecimal; profile addresses are the wire offsets (table address minus one). The worked example uses FC04; 32-bit values are ABCD/high-word-first, and the four-word energy counters are represented as UINT64. DMED330 frequency scale is Hz/1000. Max/min/average blocks, tariff extensions, setup parameters and all write commands are intentionally excluded.',
  'three-phase-ac','lovato-dmed330',30,[4],80,LOVATO_DMED330_REGISTERS,LOVATO_DMED330_VALUES);
 
-const METER_SIMULATOR_PROFILES=Object.freeze([CN310_PROFILE,WM15_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,KLEA_POWYS_PROFILE,JANITZA_UMG96S2_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RMPN_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE]);
-module.exports={CN310_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,JANITZA_PA_FIELDS,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96RMPN_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE};
+
+/*
+ * CHINT DTSU666 — official DTSU666/DSSU666 User Manual ZTW0.464.0104 V1.
+ * Table 11: FC03 read command, FLOAT32/IEEE754 ABCD, read-only measurement rows.
+ * The writable keyboard/configuration rows are intentionally not exposed.
+ */
+const CHINT_DTSU666_FIELDS = [
+ [0x2000,'line_ab_voltage','AB line voltage','FLOAT32',0.1,'V','Voltage','lineVoltageAB'],
+ [0x2002,'line_bc_voltage','BC line voltage','FLOAT32',0.1,'V','Voltage','lineVoltageBC'],
+ [0x2004,'line_ca_voltage','CA line voltage','FLOAT32',0.1,'V','Voltage','lineVoltageCA'],
+ [0x2006,'phase_a_voltage','A phase voltage','FLOAT32',0.1,'V','Voltage','phaseVoltageA'],
+ [0x2008,'phase_b_voltage','B phase voltage','FLOAT32',0.1,'V','Voltage','phaseVoltageB'],
+ [0x200a,'phase_c_voltage','C phase voltage','FLOAT32',0.1,'V','Voltage','phaseVoltageC'],
+ [0x200c,'phase_a_current','A phase current','FLOAT32',0.001,'A','Current','phaseCurrentA'],
+ [0x200e,'phase_b_current','B phase current','FLOAT32',0.001,'A','Current','phaseCurrentB'],
+ [0x2010,'phase_c_current','C phase current','FLOAT32',0.001,'A','Current','phaseCurrentC'],
+ [0x2012,'total_active_power','Combined active power (Pt)','FLOAT32',0.1,'W','Power','systemActivePowerW'],
+ [0x2014,'phase_a_active_power','A phase active power','FLOAT32',0.1,'W','Power','phaseActivePowerAW'],
+ [0x2016,'phase_b_active_power','B phase active power','FLOAT32',0.1,'W','Power','phaseActivePowerBW'],
+ [0x2018,'phase_c_active_power','C phase active power','FLOAT32',0.1,'W','Power','phaseActivePowerCW'],
+ [0x201a,'total_reactive_power','Combined reactive power','FLOAT32',0.1,'var','Power','systemReactivePowerVar'],
+ [0x201c,'phase_a_reactive_power','A phase reactive power','FLOAT32',0.1,'var','Power','phaseReactivePowerAVar'],
+ [0x201e,'phase_b_reactive_power','B phase reactive power','FLOAT32',0.1,'var','Power','phaseReactivePowerBVar'],
+ [0x2020,'phase_c_reactive_power','C phase reactive power','FLOAT32',0.1,'var','Power','phaseReactivePowerCVar'],
+ [0x202a,'total_power_factor','Combined power factor','FLOAT32',0.001,'PF','Power','systemPowerFactor'],
+ [0x202c,'phase_a_power_factor','A phase power factor','FLOAT32',0.001,'PF','Power','powerFactorA'],
+ [0x202e,'phase_b_power_factor','B phase power factor','FLOAT32',0.001,'PF','Power','powerFactorB'],
+ [0x2030,'phase_c_power_factor','C phase power factor','FLOAT32',0.001,'PF','Power','powerFactorC'],
+ [0x2044,'frequency','Frequency','FLOAT32',0.01,'Hz','Power','frequency'],
+ [0x101e,'energy_import_total','Total forward active energy','FLOAT32',1,'kWh','Energy','energyTotalPositiveKwh'],
+ [0x1020,'energy_import_phase_a','A phase forward active energy','FLOAT32',1,'kWh','Energy','chintImportEnergyPhaseAKwh'],
+ [0x1022,'energy_import_phase_b','B phase forward active energy','FLOAT32',1,'kWh','Energy','chintImportEnergyPhaseBKwh'],
+ [0x1024,'energy_import_phase_c','C phase forward active energy','FLOAT32',1,'kWh','Energy','chintImportEnergyPhaseCKwh'],
+ [0x1028,'energy_export_total','Total reverse active energy','FLOAT32',1,'kWh','Energy','energyTotalNegativeKwh'],
+ [0x102a,'energy_export_phase_a','A phase reverse active energy','FLOAT32',1,'kWh','Energy','chintExportEnergyPhaseAKwh'],
+ [0x102c,'energy_export_phase_b','B phase reverse active energy','FLOAT32',1,'kWh','Energy','chintExportEnergyPhaseBKwh'],
+ [0x102e,'energy_export_phase_c','C phase reverse active energy','FLOAT32',1,'kWh','Energy','chintExportEnergyPhaseCKwh'],
+];
+const CHINT_DTSU666_REGISTERS = CHINT_DTSU666_FIELDS.map(([address,key,name,dataType,scale,unit,group]) =>
+ R(address,key,name,dataType,scale,unit,group,'HOLDING_REGISTER','BIG_ENDIAN'));
+const CHINT_DTSU666_VALUES = Object.fromEntries(CHINT_DTSU666_FIELDS.map((field) => [field[1],field[7]]));
+const CHINT_DTSU666_PROFILE = P(
+ 'chint-dtsu666','CHINT DTSU666 three-phase energy meter','CHINT','DTSU666',
+ 'DTSU666/DSSU666 User Manual ZTW0.464.0104 V1, Table 11 (ModBus-RTU)',
+ '30 documented read-only FLOAT32 measurements. FC03 read command, IEEE754 ABCD/high-word-first, voltage x0.1 V, current x0.001 A, power x0.1 W/var, PF x0.001 and frequency x0.01 Hz. CT-input variants in the manual include 100A/40mA and 250A/50mA. Writable programming, energy-clear and communication-configuration registers are excluded.',
+ 'three-phase-ac','chint-dtsu666',31,[3],125,CHINT_DTSU666_REGISTERS,CHINT_DTSU666_VALUES);
+
+/*
+ * Eastron SDM630 family. Addresses are the manuals' Modbus PDU offsets,
+ * not the 3xxxx display/register labels.
+ */
+const EASTRON_COMMON_FIELDS = [
+ [0x0000,'voltage_l1_n','L1-N RMS voltage','V','Voltage','phaseVoltageA'],
+ [0x0002,'voltage_l2_n','L2-N RMS voltage','V','Voltage','phaseVoltageB'],
+ [0x0004,'voltage_l3_n','L3-N RMS voltage','V','Voltage','phaseVoltageC'],
+ [0x0006,'current_l1','L1 RMS current','A','Current','phaseCurrentA'],
+ [0x0008,'current_l2','L2 RMS current','A','Current','phaseCurrentB'],
+ [0x000a,'current_l3','L3 RMS current','A','Current','phaseCurrentC'],
+ [0x000c,'active_power_l1','L1 active power','W','Power','phaseActivePowerAW'],
+ [0x000e,'active_power_l2','L2 active power','W','Power','phaseActivePowerBW'],
+ [0x0010,'active_power_l3','L3 active power','W','Power','phaseActivePowerCW'],
+ [0x0012,'apparent_power_l1','L1 apparent power','VA','Power','phaseApparentPowerAVA'],
+ [0x0014,'apparent_power_l2','L2 apparent power','VA','Power','phaseApparentPowerBVA'],
+ [0x0016,'apparent_power_l3','L3 apparent power','VA','Power','phaseApparentPowerCVA'],
+ [0x0018,'reactive_power_l1','L1 reactive power','var','Power','phaseReactivePowerAVar'],
+ [0x001a,'reactive_power_l2','L2 reactive power','var','Power','phaseReactivePowerBVar'],
+ [0x001c,'reactive_power_l3','L3 reactive power','var','Power','phaseReactivePowerCVar'],
+ [0x001e,'power_factor_l1','L1 power factor','PF','Power','powerFactorA'],
+ [0x0020,'power_factor_l2','L2 power factor','PF','Power','powerFactorB'],
+ [0x0022,'power_factor_l3','L3 power factor','PF','Power','powerFactorC'],
+ [0x0024,'phase_angle_l1','L1 phase angle','deg','Power','phaseAngleA'],
+ [0x0026,'phase_angle_l2','L2 phase angle','deg','Power','phaseAngleB'],
+ [0x0028,'phase_angle_l3','L3 phase angle','deg','Power','phaseAngleC'],
+ [0x002a,'average_line_neutral_voltage','Average line-to-neutral voltage','V','Voltage','averagePhaseVoltage'],
+ [0x002e,'average_line_current','Average line current','A','Current','averageCurrent'],
+ [0x0030,'sum_line_currents','Sum of line currents','A','Current','totalCurrentA'],
+ [0x0034,'total_active_power','Total system active power','W','Power','systemActivePowerW'],
+ [0x0038,'total_apparent_power','Total system apparent power','VA','Power','systemApparentPowerVA'],
+ [0x003c,'total_reactive_power','Total system reactive power','var','Power','systemReactivePowerVar'],
+ [0x003e,'total_power_factor','Total system power factor','PF','Power','systemPowerFactor'],
+ [0x0042,'total_phase_angle','Total system phase angle','deg','Power','totalPhaseAngle'],
+ [0x0046,'frequency','Supply frequency','Hz','Power','frequency'],
+ [0x0048,'energy_import_active','Total import active energy','kWh','Energy','energyTotalPositiveKwh'],
+ [0x004a,'energy_export_active','Total export active energy','kWh','Energy','energyTotalNegativeKwh'],
+ [0x004c,'energy_import_reactive','Total import reactive energy','kvarh','Energy','energyTotalPositiveKvarh'],
+ [0x004e,'energy_export_reactive','Total export reactive energy','kvarh','Energy','energyTotalNegativeKvarh'],
+ [0x0050,'energy_total_apparent','Total apparent energy','kVAh','Energy','energyTotalApparentKvah'],
+ [0x0052,'ampere_hours','Ampere hours','Ah','Energy','eastronAmpereHours'],
+ [0x00c8,'voltage_l1_l2','L1-L2 voltage','V','Voltage','lineVoltageAB'],
+ [0x00ca,'voltage_l2_l3','L2-L3 voltage','V','Voltage','lineVoltageBC'],
+ [0x00cc,'voltage_l3_l1','L3-L1 voltage','V','Voltage','lineVoltageCA'],
+ [0x00ce,'average_line_line_voltage','Average line-to-line voltage','V','Voltage','averageLineVoltage'],
+ [0x00e0,'neutral_current','Neutral current','A','Current','neutralCurrentA'],
+ [0x00ea,'voltage_thd_l1','L1 voltage THD','%','Harmonics','thdVoltageA'],
+ [0x00ec,'voltage_thd_l2','L2 voltage THD','%','Harmonics','thdVoltageB'],
+ [0x00ee,'voltage_thd_l3','L3 voltage THD','%','Harmonics','thdVoltageC'],
+ [0x00f0,'current_thd_l1','L1 current THD','%','Harmonics','thdCurrentA'],
+ [0x00f2,'current_thd_l2','L2 current THD','%','Harmonics','thdCurrentB'],
+ [0x00f4,'current_thd_l3','L3 current THD','%','Harmonics','thdCurrentC'],
+ [0x00f8,'average_voltage_thd','Average line-to-neutral voltage THD','%','Harmonics','thdVoltageA'],
+ [0x00fa,'average_current_thd','Average line current THD','%','Harmonics','thdCurrentA'],
+];
+const EASTRON_MCT_ENERGY_FIELDS = [
+ [0x0156,'energy_total_active','Total active energy (import + export)','kWh','Energy','eastronTotalActiveEnergyKwh'],
+ [0x0158,'energy_total_reactive','Total reactive energy (import + export)','kvarh','Energy','eastronTotalReactiveEnergyKvarh'],
+ [0x015a,'energy_import_active_l1','L1 import active energy','kWh','Energy','eastronImportActiveEnergyPhaseAKwh'],
+ [0x015c,'energy_import_active_l2','L2 import active energy','kWh','Energy','eastronImportActiveEnergyPhaseBKwh'],
+ [0x015e,'energy_import_active_l3','L3 import active energy','kWh','Energy','eastronImportActiveEnergyPhaseCKwh'],
+ [0x0160,'energy_export_active_l1','L1 export active energy','kWh','Energy','eastronExportActiveEnergyPhaseAKwh'],
+ [0x0162,'energy_export_active_l2','L2 export active energy','kWh','Energy','eastronExportActiveEnergyPhaseBKwh'],
+ [0x0164,'energy_export_active_l3','L3 export active energy','kWh','Energy','eastronExportActiveEnergyPhaseCKwh'],
+ [0x0166,'energy_total_active_l1','L1 total active energy','kWh','Energy','eastronTotalActiveEnergyPhaseAKwh'],
+ [0x0168,'energy_total_active_l2','L2 total active energy','kWh','Energy','eastronTotalActiveEnergyPhaseBKwh'],
+ [0x016a,'energy_total_active_l3','L3 total active energy','kWh','Energy','eastronTotalActiveEnergyPhaseCKwh'],
+ [0x016c,'energy_import_reactive_l1','L1 import reactive energy','kvarh','Energy','eastronImportReactiveEnergyPhaseAKvarh'],
+ [0x016e,'energy_import_reactive_l2','L2 import reactive energy','kvarh','Energy','eastronImportReactiveEnergyPhaseBKvarh'],
+ [0x0170,'energy_import_reactive_l3','L3 import reactive energy','kvarh','Energy','eastronImportReactiveEnergyPhaseCKvarh'],
+ [0x0172,'energy_export_reactive_l1','L1 export reactive energy','kvarh','Energy','eastronExportReactiveEnergyPhaseAKvarh'],
+ [0x0174,'energy_export_reactive_l2','L2 export reactive energy','kvarh','Energy','eastronExportReactiveEnergyPhaseBKvarh'],
+ [0x0176,'energy_export_reactive_l3','L3 export reactive energy','kvarh','Energy','eastronExportReactiveEnergyPhaseCKvarh'],
+ [0x0178,'energy_total_reactive_l1','L1 total reactive energy','kvarh','Energy','eastronTotalReactiveEnergyPhaseAKvarh'],
+ [0x017a,'energy_total_reactive_l2','L2 total reactive energy','kvarh','Energy','eastronTotalReactiveEnergyPhaseBKvarh'],
+ [0x017c,'energy_total_reactive_l3','L3 total reactive energy','kvarh','Energy','eastronTotalReactiveEnergyPhaseCKvarh'],
+];
+const EASTRON_SDM630_REGISTERS = EASTRON_COMMON_FIELDS.map(([address,key,name,unit,group]) =>
+ R(address,key,name,'FLOAT32',1,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
+const EASTRON_SDM630_VALUES = Object.fromEntries(EASTRON_COMMON_FIELDS.map((field) => [field[1],field[5]]));
+const EASTRON_MCT_FIELDS = [...EASTRON_COMMON_FIELDS,...EASTRON_MCT_ENERGY_FIELDS];
+const EASTRON_MCT_REGISTERS = EASTRON_MCT_FIELDS.map(([address,key,name,unit,group]) =>
+ R(address,key,name,'FLOAT32',1,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
+const EASTRON_MCT_VALUES = Object.fromEntries(EASTRON_MCT_FIELDS.map((field) => [field[1],field[5]]));
+const EASTRON_SDM630_PROFILE = P(
+ 'eastron-sdm630-modbus','Eastron SDM630-Modbus three-phase meter','Eastron','SDM630-Modbus',
+ 'Eastron SDM630Modbus Smart Meter Modbus Protocol Implementation V1.8',
+ '49 documented read-only input measurements. FC04, two-register IEEE754 FLOAT32 values, high-word-first (ABCD), 0-based PDU addresses and maximum 80 registers per read. Configuration/holding-register writes are excluded.',
+ 'three-phase-ac','eastron-sdm630-modbus',32,[4],80,EASTRON_SDM630_REGISTERS,EASTRON_SDM630_VALUES);
+const EASTRON_SDM630MCT_PROFILE = P(
+ 'eastron-sdm630mct','Eastron SDM630MCT / SDM630MCT-2T CT-operated meter','Eastron','SDM630MCT / SDM630MCT-2T',
+ 'Eastron SDM630MCT(-2T) User Manual 2026 V1.2, Chapter 5.1 Input Register',
+ '69 documented read-only input measurements including per-phase import/export active and reactive energy. FC04 and two-register IEEE754 FLOAT32 values; profile uses the Eastron high-word-first register convention. Setup, password, reset, tariff writes and all holding-register controls are excluded. Physical register order should be confirmed against the installed firmware before commissioning.',
+ 'three-phase-ac','eastron-sdm630mct',33,[4],80,EASTRON_MCT_REGISTERS,EASTRON_MCT_VALUES);
+const EASTRON_SDM630MCT_TCP_PROFILE = P(
+ 'eastron-sdm630mct-tcp','Eastron SDM630MCT-TCP Ethernet energy meter','Eastron','SDM630MCT-TCP',
+ 'Eastron SDM630MCT-TCP User Manual 2025 V1.00, Chapter 5.1 Input Register',
+ '69 documented read-only FLOAT32 input measurements over Modbus TCP, including per-phase import/export active and reactive energy. FC04 and 0-based PDU addresses; uses the Eastron high-word-first register convention. The manual also lists extended Int64/high-resolution blocks; those are intentionally not enabled because their word-order contract is not stated in the manual. All writable holding/configuration registers are excluded.',
+ 'three-phase-ac','eastron-sdm630mct-tcp',34,[4],80,EASTRON_MCT_REGISTERS,EASTRON_MCT_VALUES);
+
+const METER_SIMULATOR_PROFILES=Object.freeze([CN310_PROFILE,WM15_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,KLEA_POWYS_PROFILE,JANITZA_UMG96S2_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RMPN_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,CHINT_DTSU666_PROFILE,EASTRON_SDM630_PROFILE,EASTRON_SDM630MCT_PROFILE,EASTRON_SDM630MCT_TCP_PROFILE]);
+module.exports={CHINT_DTSU666_PROFILE,CN310_PROFILE,DJSF1352RN_PROFILE,EASTRON_SDM630_PROFILE,EASTRON_SDM630MCT_PROFILE,EASTRON_SDM630MCT_TCP_PROFILE,ISKRA_PROFILE,JANITZA_PA_FIELDS,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96RMPN_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE};
