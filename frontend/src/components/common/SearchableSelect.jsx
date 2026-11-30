@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,7 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const searchInputRef = useRef(null);
   const listboxId = useId();
 
   const normalizedOptions = useMemo(
@@ -107,13 +108,16 @@ export function SearchableSelect({
         <Popover.Content
           align="start"
           sideOffset={5}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            searchInputRef.current?.focus();
+          }}
           className="z-50 w-[var(--radix-popover-trigger-width)] min-w-[240px] rounded-lg border border-slate-200 bg-white p-2 shadow-xl outline-none"
         >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
-              autoFocus
+              ref={searchInputRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
