@@ -20,6 +20,7 @@ import { ErrorBanner, EmptyState, KeyValue } from "@/components/common/Feedback"
 import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { api } from "@/lib/api";
+import { RtuControls } from "./RtuControls";
 import { formatValue } from "@/lib/formatters";
 
 // One shared Modbus TCP endpoint; profiles may own multiple explicit Slave IDs.
@@ -276,6 +277,23 @@ function describeCapabilities(capabilities) {
 
 export function SimulatorView({ devices, profiles, notify, onForwardProfile, onRefresh }) {
   const [status, setStatus] = useState(null);
+  const [rtuStatus, setRtuStatus] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    const refresh = async () => {
+      try {
+        if (!document.hidden) {
+          const result = await api.getSimulatorRtu();
+          if (!cancelled) setRtuStatus(result.data || {});
+        }
+      } catch { /* TCP remains usable when serial status is unavailable. */ }
+      finally { if (!cancelled) timer = setTimeout(refresh, 3000); }
+    };
+    void refresh();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, []);
+  const updateRtu = (key, data) => setRtuStatus(current => ({ ...current, [key]: data }));
   const [forms, setForms] = useState({});
   const [values, setValues] = useState({});
   const valuesRef = useRef(values);
@@ -1188,7 +1206,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             <span className="text-xs text-slate-400">Shared Modbus TCP · Port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Smart Energy Simulator</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Operate inverter, meter and controller profiles from one Modbus TCP endpoint. Only configured devices explicitly enabled by the operator are started.</p>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Operate inverter, meter and controller profiles over Modbus TCP or independent RS485 / RTU connections. Only explicitly enabled, configured profiles are started.</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <div className="text-xs text-slate-500 sm:mr-2 sm:text-right"><p className="font-medium text-slate-700">Last updated</p><p>{lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : "Waiting for first sync"}</p></div>
@@ -1400,6 +1418,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     {desiredEnabled && !running && <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => stop(key)} disabled={busy}>{working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}Disable</Button>}
                   </div>
                 </div>
+                <RtuControls deviceKey={key} device={deviceStatus} state={rtuStatus[key]} onChange={updateRtu} />
               </CardHeader>
               </Card>
               <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto rounded-2xl border-slate-200 p-0 sm:max-h-[88vh]">
