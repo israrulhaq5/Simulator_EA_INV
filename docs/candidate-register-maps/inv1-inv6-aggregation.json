@@ -1,0 +1,128 @@
+{
+  "sourceFile": "INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx",
+  "sourceSheet": "FULL MODBUS MAP",
+  "classification": "candidate-only",
+  "purpose": "One Modbus TCP/RTU slave exposing mapped values for six inverter blocks; this is an aggregation/PLC map, not six independent vendor inverter maps.",
+  "slave": {
+    "sourceUnitId": 1,
+    "registerType": "HOLDING_REGISTER",
+    "readFunctionCodes": [
+      3
+    ],
+    "writeFunctionCodes": "UNSPECIFIED",
+    "fourXReferenceConvention": "40000 + slave register",
+    "addressOffset": "The workbook says clients may use a zero-based PDU offset; verify at commissioning."
+  },
+  "inverterBlocks": [
+    {
+      "key": "INV1",
+      "number": 1,
+      "baseRegister": 0,
+      "firstPhaseVoltageRegister": 2
+    },
+    {
+      "key": "INV2",
+      "number": 2,
+      "baseRegister": 200,
+      "firstPhaseVoltageRegister": 202
+    },
+    {
+      "key": "INV3",
+      "number": 3,
+      "baseRegister": 400,
+      "firstPhaseVoltageRegister": 402
+    },
+    {
+      "key": "INV4",
+      "number": 4,
+      "baseRegister": 600,
+      "firstPhaseVoltageRegister": 602
+    },
+    {
+      "key": "INV5",
+      "number": 5,
+      "baseRegister": 800,
+      "firstPhaseVoltageRegister": 802
+    },
+    {
+      "key": "INV6",
+      "number": 6,
+      "baseRegister": 1000,
+      "firstPhaseVoltageRegister": 1002
+    }
+  ],
+  "commonRegisterOffsets": {
+    "phaseVoltageV1": 2,
+    "phaseVoltageV2": 4,
+    "phaseVoltageV3": 6,
+    "phaseCurrentA1": 8,
+    "phaseCurrentA2": 10,
+    "phaseCurrentA3": 12,
+    "activePowerKw": 14,
+    "powerFactor": 18,
+    "gridFrequencyHz": 20,
+    "efficiency": 22,
+    "temperature": 24,
+    "deviceStatusCode": 26,
+    "faultCode": 28,
+    "totalYield": 30,
+    "dailyYield": 38,
+    "monthlyYield": 40,
+    "yearlyYield": 42,
+    "pvStringVoltageCurrentPairs": {
+      "firstRegister": 56,
+      "lastRegister": 135,
+      "count": 20
+    },
+    "inverterStatusBoolean": 136,
+    "sourceSwitchBoolean": 137,
+    "configuredCapacity": 138
+  },
+  "dataTypes": {
+    "FLOAT32": {
+      "registerWidth": 2,
+      "scaleFactor": 1,
+      "wordOrder": "UNSPECIFIED"
+    },
+    "BOOL": {
+      "registerWidth": 1,
+      "falseValue": 0,
+      "trueValue": 1
+    }
+  },
+  "reserved": {
+    "INV1": [
+      "totalYield",
+      "dailyYield",
+      "sourceSwitchBoolean"
+    ],
+    "INV2": [
+      "totalYield",
+      "dailyYield",
+      "sourceSwitchBoolean"
+    ]
+  },
+  "unresolved": [
+    "The workbook explicitly says byte/word order is not defined and lists ABCD/CDAB/BADC/DCBA as possibilities to verify.",
+    "The source Unit ID is 1, which conflicts with the existing EM500 simulator Unit ID 1; no new Unit ID is assigned until the intended deployment mapping is confirmed.",
+    "DeviceStatus and FaultCode code dictionaries are absent.",
+    "Efficiency and temperature units are marked TBC.",
+    "Yield register semantics and units are marked TBC where present.",
+    "SW meaning is undefined for INV3–INV6.",
+    "The INV2 String_A19, String_V20 and String_A20 source addresses do not follow the otherwise regular sequence and need source-side confirmation.",
+    "Some rows are marked rw, but the workbook does not define write function codes or safe write semantics; the candidate remains read-only."
+  ],
+  "sourceNotes": [
+    "The workbook identifies one slave, 4X holding registers and FC03 reads.",
+    "Each inverter uses a 200-register block.",
+    "FLOAT values occupy two consecutive 16-bit holding registers.",
+    "The workbook explicitly rejects an old/test INV1_KW source address of 1 and retains the confirmed V1/V2/V3 sequence at 2/4/6."
+  ],
+  "activationGate": [
+    "Confirm byte/word order using the actual HMI/controller and a known FLOAT32 test value.",
+    "Resolve the source Unit ID 1 conflict with the current simulator farm.",
+    "Obtain DeviceStatus and FaultCode dictionaries and confirm TBC units/energy semantics.",
+    "Reconcile the noted INV2 source mapping anomalies.",
+    "Define safe write behavior and function codes before enabling any writes."
+  ]
+}
