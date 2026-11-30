@@ -32,7 +32,7 @@ Run from 64-bit Windows PowerShell 5.1 or later, elevated with Run as Administra
 - Outbound HTTPS access to GitHub.
 - Enough free disk space for a staged production build, a database backup, and the retained rollback directory.
 
-The script deliberately refuses to guess a missing database path, a missing runtime, a missing service, or an API bind address other than 127.0.0.1.
+The script deliberately refuses to guess a missing database path, a missing runtime, a missing service, a Node.js version other than v22.23.5, a dashboard bind limited to loopback, or an API bind address other than 127.0.0.1.
 
 ## Run the upgrade
 

@@ -8,6 +8,7 @@ $ProgressPreference = 'SilentlyContinue'
 $ServiceName = 'AutomatrixSimulator'
 $ReleaseBranch = 'release/windows-simulator-20261130'
 $PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'
+$RequiredNodeVersion = 'v22.23.5'
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $App = Join-Path $Root 'app'
 $Runtime = Join-Path $Root 'runtime'
@@ -167,13 +168,25 @@ try {
     $UiPort = if ($environment.ContainsKey('UI_PORT')) { [int]$environment['UI_PORT'] } else { 8080 }
     if ($ApiPort -ne 3001) { throw "Expected backend API port 3001; service.env PORT is $ApiPort." }
     if ($UiPort -ne 8080) { throw "Expected dashboard port 8080; service.env UI_PORT is $UiPort." }
-    $UiHost = if ($environment.ContainsKey('UI_BIND_ADDRESS')) { $environment['UI_BIND_ADDRESS'] } else { '127.0.0.1' }
-    if ($UiHost -in @('0.0.0.0', '::', '')) { $UiHost = '127.0.0.1' }
+    if (-not $environment.ContainsKey('UI_BIND_ADDRESS')) {
+        throw 'service.env must define UI_BIND_ADDRESS as the Windows LAN IP or 0.0.0.0.'
+    }
+    $ConfiguredUiBind = $environment['UI_BIND_ADDRESS']
+    if ($ConfiguredUiBind -in @('127.0.0.1', '::1', 'localhost')) {
+        throw "Dashboard UI must bind to a LAN address or wildcard; service.env UI_BIND_ADDRESS is '$ConfiguredUiBind'."
+    }
+    $UiHost = if ($ConfiguredUiBind -in @('0.0.0.0', '::', '')) { '127.0.0.1' } else { $ConfiguredUiBind }
     $ApiUrl = "http://127.0.0.1:$ApiPort"
     $UiUrl = 'http://{0}:{1}/simulator' -f $UiHost, $UiPort
 
     $nodeVersion = (& $Node --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.') { throw "Expected bundled Node.js 22.x; found $nodeVersion." }
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -ne $RequiredNodeVersion) {
+        throw "Expected bundled Node.js $RequiredNodeVersion; found $nodeVersion."
+    }
+    $npmVersion = (& $Npm --version).Trim()
+    if ($LASTEXITCODE -ne 0) { throw "Unable to read bundled npm version: $npmVersion." }
+    $npmMajor = [int]($npmVersion.Split('.')[0])
+    if ($npmMajor -lt 10) { throw "Expected npm 10 or later; found $npmVersion." }
     $git = Get-Command git.exe -ErrorAction Stop
     New-Item -ItemType Directory -Force -Path $Root, (Split-Path -Parent $DatabasePath), (Split-Path -Parent $BackupDir) | Out-Null
 

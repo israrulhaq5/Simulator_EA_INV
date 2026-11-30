@@ -123,6 +123,10 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes('Expected backend API port 3001'));
   assert.ok(source.includes('Expected dashboard port 8080'));
   assert.ok(source.includes('Expected shared Modbus TCP port 502'));
+  assert.ok(source.includes("$RequiredNodeVersion = 'v22.23.5'"));
+  assert.ok(source.includes('Expected npm 10 or later'));
+  assert.ok(source.includes('Dashboard UI must bind to a LAN address or wildcard'));
+  assert.ok(source.includes("UI_BIND_ADDRESS"));
   assert.ok(source.includes('SQLITE_PATH'));
   assert.ok(source.includes("'-wal'"));
   assert.ok(source.includes("'-shm'"));
