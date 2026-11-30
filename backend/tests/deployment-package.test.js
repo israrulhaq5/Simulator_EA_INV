@@ -111,7 +111,7 @@ test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.ok(source.includes("$PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'"));
   assert.ok(source.includes('refs/heads/$ReleaseBranch'));
   assert.ok(source.includes('if ($TargetCommit -ne $PinnedCommit)'));
-  assert.ok(source.includes('if ($actualCommit -ne $PinnedCommit)'));
+  assert.ok(source.includes('$actualCommit -ne $PinnedCommit'));
   assert.ok(source.includes('RELEASE_COMMIT'));
   assert.ok(!source.includes('$ExpectedCommit'));
   assert.ok(!source.includes('$Branch'));
@@ -120,6 +120,9 @@ test('Windows upgrade is pinned to the CI-verified immutable release', () => {
 test('Windows upgrade protects the API, SQLite database, service, and rollback path', () => {
   const source = readFileSync(windowsUpgradeScript, 'utf8');
   assert.ok(source.includes('Backend HTTP API must bind only to 127.0.0.1'));
+  assert.ok(source.includes('Expected backend API port 3001'));
+  assert.ok(source.includes('Expected dashboard port 8080'));
+  assert.ok(source.includes('Expected shared Modbus TCP port 502'));
   assert.ok(source.includes('SQLITE_PATH'));
   assert.ok(source.includes("'-wal'"));
   assert.ok(source.includes("'-shm'"));

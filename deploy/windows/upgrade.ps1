@@ -165,6 +165,8 @@ try {
 
     $ApiPort = if ($environment.ContainsKey('PORT')) { [int]$environment['PORT'] } else { 3001 }
     $UiPort = if ($environment.ContainsKey('UI_PORT')) { [int]$environment['UI_PORT'] } else { 8080 }
+    if ($ApiPort -ne 3001) { throw "Expected backend API port 3001; service.env PORT is $ApiPort." }
+    if ($UiPort -ne 8080) { throw "Expected dashboard port 8080; service.env UI_PORT is $UiPort." }
     $UiHost = if ($environment.ContainsKey('UI_BIND_ADDRESS')) { $environment['UI_BIND_ADDRESS'] } else { '127.0.0.1' }
     if ($UiHost -in @('0.0.0.0', '::', '')) { $UiHost = '127.0.0.1' }
     $ApiUrl = "http://127.0.0.1:$ApiPort"
@@ -249,8 +251,9 @@ try {
     }
 
     $firstDevice = $afterRestart.PSObject.Properties | Select-Object -First 1
+    if ([int]$firstDevice.Value.port -ne 502) { throw "Expected shared Modbus TCP port 502; simulator API reports $($firstDevice.Value.port)." }
     $env:SIMULATOR_API = $ApiUrl
-    $env:SIMULATOR_TCP_PORT = [string]$firstDevice.Value.port
+    $env:SIMULATOR_TCP_PORT = '502'
     $env:SIMULATOR_HOST = '127.0.0.1'
     Push-Location (Join-Path $App 'backend')
     try { Invoke-Native -Executable $Node -Arguments @('scripts\verify-simulator-farm.js') -Label '32-profile Modbus farm acceptance' }
