@@ -36,11 +36,11 @@ Additional safeguards now include:
 - A `deployment-result.json` written to the timestamped backup directory after successful local Windows acceptance.
 - Caller PowerShell environment variables restored when the upgrade script exits.
 
-The application release branch remains pinned at `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`; only the deployment script, CI, tests, and documentation have been updated on the deployment branch.
+The application release branch remains pinned at `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`; only the deployment script, CI, tests, and documentation have been updated on the deployment branch. The final exact-head deployment-tooling CI above is green.
 
 ## Current deployment-tooling CI
 
-The updated workflow installs PowerShell Core and requires AST parsing, then runs backend lint/tests and the frontend production build on the self-hosted Mac runner. The latest deployment-branch verification is queued/running; its exact-head result must be green before treating the offline package as CI-verified.
+The final deployment-tooling exact-head verification is green: [run 46489786711 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46489786711), on code commit 8b7e9f5632286ef6435fd8318e5ccc0d9e55d017. The workflow installed the pinned PowerShell 7.7.0 macOS ARM64 tarball with SHA-256 verification, parsed the Windows upgrade script successfully, passed backend lint, passed 198/198 backend tests, passed the built-in SQLite smoke test, and built the React frontend successfully.
 
 ## Live Windows deployment status
 
