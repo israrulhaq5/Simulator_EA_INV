@@ -47,9 +47,7 @@ function buildReadPlanPreview(device) {
   const maxReadQuantity = Math.max(
     1,
     Math.min(125, Number(
-      device?.options?.maxReadQuantity
-        ?? device?.capabilities?.profile?.maxReadQuantity
-        ?? 125,
+      device?.options?.maxReadQuantity ?? 125,
     ) || 125),
   );
   const previousByType = new Map();
@@ -156,7 +154,7 @@ function formFromStatus(device, previous = {}) {
       device.options?.maxReadQuantity
         ?? (String(previous.maxReadQuantity ?? "").trim()
           ? previous.maxReadQuantity
-          : device.capabilities?.profile?.maxReadQuantity ?? 125),
+          : 125),
     ),
     limit: previous.limit ?? "100",
   };
@@ -687,7 +685,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
     const maxReadQuantity = form.maxReadQuantity.trim();
     const effectiveMaxReadQuantity = maxReadQuantity === ""
-      ? Number(device.capabilities?.profile?.maxReadQuantity ?? 125)
+      ? Number(125)
       : Number(maxReadQuantity);
     payload.options = { ...payload.options, maxReadQuantity: effectiveMaxReadQuantity };
 
@@ -794,9 +792,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     const exportedDevices = Object.fromEntries(
       deviceEntries.map(([key, device]) => {
         const maxReadQuantity = Number(
-          device.options?.maxReadQuantity
-            ?? device.capabilities?.profile?.maxReadQuantity
-            ?? 125,
+          device.options?.maxReadQuantity ?? 125,
         );
         return [key, {
           configured: device.configured === true,
@@ -876,7 +872,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             throw new Error(`${key}: Max read quantity must be 1–125.`);
           }
           if (options.maxReadQuantity !== undefined) options.maxReadQuantity = Number(options.maxReadQuantity);
-          else options.maxReadQuantity = Number(current.capabilities?.profile?.maxReadQuantity ?? 125);
+          else options.maxReadQuantity = Number(125);
           return {
             key,
             payload: {
@@ -1521,7 +1517,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   )}
                   <Field
                     label="Max read quantity"
-                    hint={`Effective limit: ${form.maxReadQuantity || deviceStatus.capabilities?.profile?.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the profile default.`}
+                    hint={`Effective limit: ${form.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the default of 125.`}
                   >
                     <Input
                       type="number"
