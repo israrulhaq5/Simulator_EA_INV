@@ -25,6 +25,7 @@ $NewAppInstalled = $false
 $TargetCommit = $null
 $ApiUrl = $null
 $WasRunning = $false
+$ServiceStopRequested = $false
 
 function Invoke-Native {
     param([string]$Executable, [string[]]$Arguments, [string]$Label)
@@ -61,7 +62,7 @@ function Wait-ForReady {
     do {
         try {
             $response = Invoke-RestMethod -Uri $Url -Method Get -TimeoutSec 5
-            if ($response.success -eq $true -and $response.data.database.engine -eq 'sqlite') {
+            if ($response.success -eq $true -and $response.data.database.engine -eq 'sqlite' -and $response.data.database.connected -eq $true) {
                 return $response
             }
         } catch {}
@@ -93,14 +94,30 @@ function Get-SimulatorDevices {
 function Test-SqliteIntegrity {
     param([string]$Path)
     $env:SQLITE_PATH = $Path
-    & $Node -e 'const {DatabaseSync}=require("node:sqlite");const db=new DatabaseSync(process.env.SQLITE_PATH);try{const r=db.prepare("PRAGMA integrity_check").get();if(r.integrity_check!=="ok"){console.error(r);process.exitCode=1}else{console.log("SQLite integrity PASS")}}finally{db.close()}'
+    @'
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(process.env.SQLITE_PATH, { readOnly: true });
+try {
+    const result = db.prepare('PRAGMA integrity_check').all();
+    if (result.length !== 1 || result[0].integrity_check !== 'ok') {
+        console.error(result);
+        process.exitCode = 1;
+    } else {
+        console.log('SQLite integrity PASS');
+    }
+} finally {
+    db.close();
+}
+'@ | & $Node --input-type=commonjs
     if ($LASTEXITCODE -ne 0) { throw "SQLite integrity check failed for $Path." }
 }
 function Restore-DatabaseBackup {
     if (-not $BackupDatabasePath -or -not (Test-Path -LiteralPath $BackupDatabasePath)) { return }
+    $failedDatabase = Join-Path $BackupDir 'failed-runtime'
+    New-Item -ItemType Directory -Path $failedDatabase | Out-Null
     foreach ($suffix in @('', '-wal', '-shm')) {
         $destination = "$DatabasePath$suffix"
-        if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Force }
+        if (Test-Path -LiteralPath $destination) { Move-Item -LiteralPath $destination -Destination $failedDatabase }
         $source = "$BackupDatabasePath$suffix"
         if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination $destination -Force }
     }
@@ -171,7 +188,8 @@ try {
     if (Test-Path -LiteralPath $frontendModules) { Remove-Item -LiteralPath $frontendModules -Recurse -Force }
 
     Write-Host "Stopping $ServiceName for a consistent SQLite backup and app swap..." -ForegroundColor Cyan
-    Stop-Service -Name $ServiceName -Force
+    $ServiceStopRequested = $true
+    Stop-Service -Name $ServiceName
     Wait-ForService -DesiredState 'Stopped' -TimeoutSeconds 60
 
     New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
@@ -203,7 +221,7 @@ try {
     if ($ui.StatusCode -ne 200) { throw "Simulator UI returned HTTP $($ui.StatusCode)." }
 
     Write-Host 'Restarting the Windows service to verify SQLite state recovery...' -ForegroundColor Cyan
-    Restart-Service -Name $ServiceName -Force
+    Restart-Service -Name $ServiceName
     Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
     Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
     $afterRestart = Get-SimulatorDevices
@@ -236,11 +254,12 @@ try {
 }
 catch {
     $failure = $_.Exception.Message
-    Write-Error "Simulator upgrade failed: $failure"
+    Write-Warning "Simulator upgrade failed: $failure"
+    if (-not $ServiceStopRequested) { throw }
     try {
         $currentService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
         if ($currentService -and $currentService.Status -ne 'Stopped') {
-            Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
+            Stop-Service -Name $ServiceName
             Wait-ForService -DesiredState 'Stopped' -TimeoutSeconds 60
         }
         if ($OldAppMoved -and (Test-Path -LiteralPath $RollbackApp)) {
