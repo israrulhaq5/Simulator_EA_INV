@@ -213,7 +213,7 @@ function buildSharedVector(devices) {
   const belongsToEndpoint = (candidate) => portKeyOf(candidate) === endpointKey;
   // Resolve against live configuration: a card may be stopped, assigned new
   // IDs, and restarted while another card keeps this TCP listener open.
-  const endpointDevices = () => Object.values(simulatorDevices).filter(belongsToEndpoint);
+  const endpointDevices = () => devices.filter(belongsToEndpoint);
   const resolveUnit = (unitId) => endpointDevices().find(
     (candidate) => deviceUnitIds(candidate).includes(unitId),
   );
