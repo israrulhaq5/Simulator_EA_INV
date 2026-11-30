@@ -758,14 +758,14 @@ test('Start and Stop persist the per-device desired state', async () => {
     });
     device.setDesiredState({ configured: true, enabled: false });
     const started = await controller.startDevice(req, res);
-    assert.equal(started.data.data.state, 'RUNNING');
-    assert.equal(started.data.data.enabled, true);
+    assert.equal(started.data.state, 'RUNNING');
+    assert.equal(started.data.enabled, true);
     assert.equal(writes.at(-1).settings.enabled, true);
     assert.equal(writes.at(-1).settings.configured, true);
 
     const stopped = await controller.stopDevice(req, res);
-    assert.equal(stopped.data.data.state, 'STOPPED');
-    assert.equal(stopped.data.data.enabled, false);
+    assert.equal(stopped.data.state, 'STOPPED');
+    assert.equal(stopped.data.enabled, false);
     assert.equal(writes.at(-1).settings.enabled, false);
     assert.equal(writes.at(-1).settings.configured, true);
   } finally {
