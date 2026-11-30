@@ -29,7 +29,7 @@ const NAV_ITEMS = [
 ];
 
 function pageTitle(pathname) {
-  if (/^\\/devices\\/[^/]+/.test(pathname)) return "Device telemetry";
+  if (pathname.startsWith("/devices/") && pathname.split("/").length > 2) return "Device telemetry";
   if (pathname.startsWith("/devices")) return "Device fleet";
   if (pathname.startsWith("/profiles")) return "Register profiles";
   if (pathname.startsWith("/gateway/traffic")) return "Modbus traffic analyzer";
