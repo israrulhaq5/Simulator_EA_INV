@@ -327,14 +327,14 @@ def main() -> None:
 
             # Start and stop must immediately change the card's active-ID state.
             solis_card = page.locator('[data-testid="simulator-card-solis"]')
-            solis_card.get_by_role("button", name="Start").click()
+            solis_card.get_by_role("button", name="Start", exact=True).click()
             page.wait_for_function(
                 "() => document.querySelector('[data-testid=\"active-slave-ids-solis\"]')?.getAttribute('data-active-slave-ids') === '9,43,45'",
                 timeout=10000,
             )
             assert_card_ids(page, "solis", "9,43,45")
 
-            solis_card.get_by_role("button", name="Stop").click()
+            solis_card.get_by_role("button", name="Stop", exact=True).click()
             page.wait_for_function(
                 "() => document.querySelector('[data-testid=\"active-slave-ids-solis\"]')?.getAttribute('data-active-slave-ids') === ''",
                 timeout=10000,
