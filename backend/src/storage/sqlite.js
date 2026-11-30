@@ -15,6 +15,7 @@ const collections = {
   GatewayConfiguration: [['key']],
   ZeroExportConfiguration: [['key']],
   SimulatorDeviceSettings: [['key']],
+  SimulatorRtuSettings: [['key']],
 };
 let db;
 let queue = Promise.resolve();
