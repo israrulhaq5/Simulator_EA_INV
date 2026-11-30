@@ -54,6 +54,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
 | Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
 | Generic three-phase energy analyzer | The KLEA/POWYS family has its own profile. It is not assigned to the separately recorded generic analyzer (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout) because the available nameplate/model does not match. |
+| INV1–INV6 aggregation map | The Library workbook defines one FC03 4X slave with six 200-register FLOAT32 inverter blocks. It is retained as a candidate only: word order is explicitly unspecified, source Unit ID 1 conflicts with EM500, status/fault dictionaries and several units are missing, and the workbook does not define write function codes. |
 
 ## Safety boundaries
 
@@ -77,6 +78,7 @@ The Iskra profile implements the manual's normalized measurement table using PDU
 4. Original Solis S6-EH3P(80-125)K10-NV-YD-H register table for the exact inverter/logger firmware, including data types, signedness, word order, scaling, function codes and write permissions.
 5. Generic analyzer exact manufacturer, model and firmware, plus its matching protocol table.
 6. SMA CORE1 physical nameplate and firmware confirmation before field commissioning; the current software profile is for STP 50-40 / STP 50-JP-40 only.
+7. INV1–INV6 map: confirm FLOAT32 byte/word order, assign a non-conflicting Unit ID, resolve source mapping anomalies and missing status/fault/energy semantics, and define safe write function codes.
 
 No empty or guessed profiles are added for these blockers. The implemented SMA profile is a software simulation only; no physical commissioning has been performed.
 
@@ -84,6 +86,10 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 
 The 21 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 21 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
 
+
+## INV1–INV6 aggregation candidate map
+
+The Library workbook `INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx` defines one slave (source Unit ID 1), FC03 holding registers, and six 200-register inverter blocks. The common offsets include V1/V2/V3 at 2/4/6, phase currents at 8/10/12, active power at 14, PF at 18, frequency at 20, 20 PV-string voltage/current pairs from 56–135, status at 136 and configured capacity at 138. Each FLOAT32 value occupies two consecutive 16-bit registers with direct scale 1.0. The workbook explicitly states that byte/word order is not defined and lists ABCD/CDAB/BADC/DCBA as possibilities to verify. It also leaves status/fault dictionaries, efficiency/temperature units and some energy semantics unresolved; INV2 has irregular source addresses for String_A19/String_V20/String_A20. Its source Unit ID 1 conflicts with the existing EM500 profile. The complete evidence summary is retained in [inv1-inv6-aggregation.json](candidate-register-maps/inv1-inv6-aggregation.json). It is not activated, and no write functions are enabled.
 
 ## Brand-neutral three-phase analyzer candidate map
 
