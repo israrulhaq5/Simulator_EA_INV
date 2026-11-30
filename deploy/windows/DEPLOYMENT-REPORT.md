@@ -3,7 +3,7 @@
 **Report date:** 2026-11-30  
 **Repository:** israrulhaq5/Simulator_EA_INV  
 **Deployment branch:** deploy/simulator-page-20261130  
-**Deployment tooling commit:** befcb35fc351c1edeb2f1cbc894c2f7feb551d36  
+**Deployment tooling commit:** 06f1295680febb48a8f1520481d3b76a3a63440b  
 **Pinned application release branch:** release/windows-simulator-20261130  
 **Pinned application commit:** d1fdc0e6bfebe32017b0a108815b9f15f42e051c
 
@@ -26,7 +26,7 @@ A separate duplicate run was cancelled by workflow concurrency; the successful e
 
 The final deployment-preparation commit is befcb35fc351c1edeb2f1cbc894c2f7feb551d36.
 
-- Workflow run: [46462862584 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46462862584)
+- Workflow run: [46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890)
 - Backend lint: PASS
 - Backend tests: 197 passed, 0 failed
 - Portable shell deployment checks: PASS
@@ -40,7 +40,7 @@ PowerShell Core is not installed on the self-hosted Mac runner, so its optional 
 - Created the dedicated release ref release/windows-simulator-20261130 at the exact CI-verified SHA.
 - Updated the Windows upgrade script to fetch that release ref and reject any SHA mismatch before stopping the service or touching SQLite.
 - Added an installed RELEASE_COMMIT marker and removed the temporary Git metadata from the deployed application directory.
-- Added a strict preflight requiring the backend HTTP API to bind only to 127.0.0.1.
+- Added strict preflight for exact Node.js v22.23.5, npm 10+, API loopback binding, LAN-reachable dashboard binding, and required API/UI/Modbus ports 3001/8080/502.
 - Reworked the SQLite integrity check to use a temporary UTF-8 Node script file, avoiding PowerShell-to-native stdin encoding differences.
 - Added automated tests for the immutable release pin, API loopback protection, SQLite backup/rollback, service recovery and Windows deployment documentation.
 - Added optional PowerShell parser validation to Mac CI when PowerShell Core is installed.

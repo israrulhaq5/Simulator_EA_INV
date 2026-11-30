@@ -8,7 +8,7 @@ This upgrades the existing Windows service in place. It does not reinstall the s
 - Exact application commit: d1fdc0e6bfebe32017b0a108815b9f15f42e051c
 - Exact-head self-hosted Mac CI: [run 46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
 - CI evidence: backend lint, 194 regression tests, built-in SQLite runtime smoke test, deployment-script checks, and React production build all passed.
-- Deployment-tooling exact-head CI: [run 46462862584 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46462862584); 197 tests passed, 0 failed, and the React production build passed. PowerShell Core was not installed on the Mac runner, so native PowerShell parsing remains a Windows-host check.
+- Final deployment-tooling exact-head CI: [run 46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890); 197 tests passed, 0 failed, and the React production build passed. PowerShell Core was not installed on the Mac runner, so native PowerShell parsing remains a Windows-host check.
 
 The deployment branch distributes this upgrade script and its documentation. The application source is fetched from the dedicated release branch above and checked against the full pinned commit SHA. A later movement of the deployment branch cannot silently change the application version installed by this script.
 
@@ -30,9 +30,10 @@ Run from 64-bit Windows PowerShell 5.1 or later, elevated with Run as Administra
 - The existing bundled Node.js 22 runtime and npm under runtime\.
 - Git for Windows (git.exe) available in PATH.
 - Outbound HTTPS access to GitHub.
+- Existing service.env must keep HOST=127.0.0.1 and explicitly set UI_BIND_ADDRESS to the Windows LAN IP or 0.0.0.0.
 - Enough free disk space for a staged production build, a database backup, and the retained rollback directory.
 
-The script deliberately refuses to guess a missing database path, a missing runtime, a missing service, a Node.js version other than v22.23.5, a dashboard bind limited to loopback, or an API bind address other than 127.0.0.1.
+The script deliberately refuses to guess a missing database path, a missing runtime, a missing service, a Node.js version other than v22.23.5, npm older than 10, dashboard/API ports other than 8080/3001, a Modbus port other than 502, a dashboard bind limited to loopback, or an API bind address other than 127.0.0.1.
 
 ## Run the upgrade
 
