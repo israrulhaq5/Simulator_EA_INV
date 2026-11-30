@@ -415,15 +415,38 @@ test('simulator configure refuses changes while running and merges patches', asy
   assert.equal(instance.getStatus().options.ratingKw, 50);
 });
 
-test('simulator device schema validates settings and options', () => {
-  const parsed = simulatorDeviceUpdateSchema.parse({ port: 15021, respondOnAnyUnitId: true, options: { ratingKw: 100 } });
+test('simulator device schema validates transport and every documented tuning option', () => {
+  const parsed = simulatorDeviceUpdateSchema.parse({
+    host: '127.0.0.1',
+    port: 15021,
+    respondOnAnyUnitId: true,
+    options: {
+      ratingKw: 100,
+      mpptCount: 10,
+      stringCount: 32,
+      ratedCurrentA: 1000,
+      ratedVoltageV: 230,
+      ratedFrequencyHz: 50,
+      maxReadQuantity: 125,
+      zeroFillGaps: true,
+    },
+  });
+  assert.equal(parsed.host, '127.0.0.1');
   assert.equal(parsed.port, 15021);
   assert.equal(parsed.respondOnAnyUnitId, true);
   assert.equal(parsed.options.ratingKw, 100);
+  assert.equal(parsed.options.mpptCount, 10);
+  assert.equal(parsed.options.stringCount, 32);
+  assert.equal(parsed.options.ratedCurrentA, 1000);
+  assert.equal(parsed.options.ratedVoltageV, 230);
+  assert.equal(parsed.options.ratedFrequencyHz, 50);
 
+  assert.throws(() => simulatorDeviceUpdateSchema.parse({ host: 'not-an-ip' }), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ port: 70000 }), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ unitId: 0 }), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ options: { availabilityPct: 150 } }), (error) => error.name === 'ZodError');
+  assert.throws(() => simulatorDeviceUpdateSchema.parse({ options: { mpptCount: 11 } }), (error) => error.name === 'ZodError');
+  assert.throws(() => simulatorDeviceUpdateSchema.parse({ options: { stringCount: 33 } }), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({}), (error) => error.name === 'ZodError');
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ surprise: true }), (error) => error.name === 'ZodError');
 });
