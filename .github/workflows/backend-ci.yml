@@ -86,6 +86,14 @@ jobs:
         run: |
           "$SIMULATOR_PLAYWRIGHT_PYTHON" e2e/simulator_ui_playwright.py
         working-directory: .
+      - name: Upload simulator UI Playwright screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-ui-playwright-evidence-${{ github.sha }}
+          path: e2e-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Package production UI for isolated Linux container acceptance
         if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
         run: |

@@ -340,6 +340,10 @@ def main() -> None:
                 assert dimensions["documentWidth"] <= dimensions["width"] + 1, (
                     f"{viewport['label']} layout overflows horizontally: {dimensions}"
                 )
+                page.screenshot(
+                    path=str(artifact_dir / f"simulator-ui-{viewport['label']}-{viewport['width']}.png"),
+                    full_page=True,
+                )
                 card = page.locator('[data-testid="simulator-card-huawei"]')
                 bounds = card.bounding_box()
                 assert bounds is not None, f"{viewport['label']} card is not visible"
@@ -358,11 +362,8 @@ def main() -> None:
             print("PASS No uncaught page errors or browser console errors.")
             browser.close()
     except Exception:
-        if "page" in locals():
-            page.screenshot(
-                path=str(artifact_dir / "simulator-ui-failure.png"),
-                full_page=True,
-            )
+        # Per-breakpoint screenshots are captured before layout assertions so
+        # the latest viewport evidence remains available when an assertion fails.
         raise
     finally:
         if server is not None:
