@@ -185,6 +185,8 @@ const START_ORDER = Object.freeze([
 
 // host:port -> { server, devices: Set }
 const sharedServers = new Map();
+// Prevent concurrent Start actions from opening duplicate listeners on one endpoint.
+const sharedServerStartLocks = new Map();
 
 function getDevice(key) {
   return simulatorDevices[key] || null;
@@ -258,9 +260,11 @@ function closeSharedServer(key) {
   });
 }
 
-/** Start one shared TCP server for a group of devices on the same host:port. */
-async function startSharedGroup(devices) {
-  if (devices.length === 0) return;
+/** Ensure one shared TCP listener exists for a host:port group, then attach
+ *  only the requested devices. A card-level Start must not start every device
+ *  that happens to share the listener. */
+async function startSharedGroup(devices, devicesToStart = devices) {
+  if (devices.length === 0 || devicesToStart.length === 0) return;
 
   const key = portKeyOf(devices[0]);
 
@@ -269,7 +273,7 @@ async function startSharedGroup(devices) {
     throw new Error(`Only one simulator can respond on any Slave ID per shared Modbus TCP endpoint (${key}).`);
   }
 
-  // Validate collisions before stopping any device or disrupting a live listener.
+  // Validate every configured device on the endpoint before opening a listener.
   const units = new Set();
   for (const device of devices) {
     const unitId = device.configuration.unitId;
@@ -281,32 +285,55 @@ async function startSharedGroup(devices) {
     units.add(unitId);
   }
 
-  await Promise.all(devices.map((device) => device.stop()));
-  await closeSharedServer(key);
+  let entry = sharedServers.get(key);
+  if (!entry) {
+    let pending = sharedServerStartLocks.get(key);
+    if (!pending) {
+      pending = (async () => {
+        const vector = buildSharedVector(devices);
+        const server = new ModbusRTU.ServerTCP(vector, {
+          host: devices[0].configuration.host,
+          port: devices[0].configuration.port,
+          unitID: 255, // respond to every unit ID; the vector dispatches
+        });
+        try {
+          await waitForServer(server);
+        } catch (error) {
+          try {
+            await new Promise((resolve) => server.close(() => resolve()));
+          } catch {
+            // Preserve the original bind/start failure.
+          }
+          const port = devices[0].configuration.port;
+          if (error?.code === 'EACCES' && port < 1024) {
+            error.message = `Permission denied binding privileged Modbus TCP port ${port}. On Linux grant CAP_NET_BIND_SERVICE to the Node service; do not run the simulator as root.`;
+          } else if (error?.code === 'EADDRINUSE') {
+            error.message = `Modbus TCP endpoint ${devices[0].configuration.host}:${port} is already in use.`;
+          }
+          throw error;
+        }
 
-  const vector = buildSharedVector(devices);
-  const server = new ModbusRTU.ServerTCP(vector, {
-    host: devices[0].configuration.host,
-    port: devices[0].configuration.port,
-    unitID: 255, // respond to every unit ID; the vector dispatches
-  });
-  try {
-    await waitForServer(server);
-  } catch (error) {
-    const port = devices[0].configuration.port;
-    if (error?.code === 'EACCES' && port < 1024) {
-      error.message = `Permission denied binding privileged Modbus TCP port ${port}. On Linux grant CAP_NET_BIND_SERVICE to the Node service; do not run the simulator as root.`;
-    } else if (error?.code === 'EADDRINUSE') {
-      error.message = `Modbus TCP endpoint ${devices[0].configuration.host}:${port} is already in use.`;
+        const created = { server, devices: new Set() };
+        sharedServers.set(key, created);
+        return created;
+      })();
+      sharedServerStartLocks.set(key, pending);
     }
-    throw error;
+
+    try {
+      entry = await pending;
+    } finally {
+      if (sharedServerStartLocks.get(key) === pending) {
+        sharedServerStartLocks.delete(key);
+      }
+    }
   }
 
-  const attached = new Set();
-  sharedServers.set(key, { server, devices: attached });
-  for (const device of devices) {
-    device.attachSharedServer(server);
-    attached.add(device);
+  for (const device of devicesToStart) {
+    device.attachSharedServer(entry.server);
+    if (device.sharedServer === entry.server) {
+      entry.devices.add(device);
+    }
   }
 }
 
@@ -342,7 +369,7 @@ async function stopAll() {
   return getStatus();
 }
 
-/** Start the shared server of the port group this device belongs to. */
+/** Start only the requested device while reusing its shared host:port listener. */
 async function startDevice(key) {
   assertNoWildcardConflicts();
   const device = getDevice(key);
@@ -351,7 +378,7 @@ async function startDevice(key) {
   const group = orderedDevices().filter(
     (candidate) => portKeyOf(candidate) === groupKey,
   );
-  await startSharedGroup(group);
+  await startSharedGroup(group, [device]);
   return getStatus();
 }
 
