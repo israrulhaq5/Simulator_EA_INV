@@ -1,5 +1,21 @@
 {
-  "sourceFile": "INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx",
+  "sourceFiles": [
+    {
+      "name": "INV1_INV6_Modbus_Register_Datasheet_UPDATED_NO_SW_STS.xlsx",
+      "status": "primary candidate",
+      "notes": "Summary says generated directly from the latest corrected 993-row CSV; only valid Slave Station 1 + 4X + Slave Address rows are included; SW/STS are explicitly not exposed."
+    },
+    {
+      "name": "INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx",
+      "status": "superseded",
+      "notes": "Earlier 200-register-block map includes SW/STS fields that the updated workbook explicitly excludes."
+    },
+    {
+      "name": "INV1_INV6_Modbus_Slave_Register_Map.xlsx",
+      "status": "alternative proposed layout",
+      "notes": "Uses 128-register blocks and 1-based addresses; most rows are labelled Proposed mapping. Do not mix it with the primary 200-register-block map without owner confirmation."
+    }
+  ],
   "sourceSheet": "FULL MODBUS MAP",
   "classification": "candidate-only",
   "purpose": "One Modbus TCP/RTU slave exposing mapped values for six inverter blocks; this is an aggregation/PLC map, not six independent vendor inverter maps.",
@@ -11,44 +27,56 @@
     ],
     "writeFunctionCodes": "UNSPECIFIED",
     "fourXReferenceConvention": "40000 + slave register",
-    "addressOffset": "The workbook says clients may use a zero-based PDU offset; verify at commissioning."
+    "addressOffset": "The updated workbook lists actual slave addresses; clients may use a zero-based PDU offset, so verify at commissioning."
   },
   "inverterBlocks": [
     {
       "key": "INV1",
       "number": 1,
       "baseRegister": 0,
-      "firstPhaseVoltageRegister": 2
+      "firstPhaseVoltageRegister": 2,
+      "lastMappedRegister": 139,
+      "mappedParameterCount": 56
     },
     {
       "key": "INV2",
       "number": 2,
       "baseRegister": 200,
-      "firstPhaseVoltageRegister": 202
+      "firstPhaseVoltageRegister": 202,
+      "lastMappedRegister": 339,
+      "mappedParameterCount": 56
     },
     {
       "key": "INV3",
       "number": 3,
       "baseRegister": 400,
-      "firstPhaseVoltageRegister": 402
+      "firstPhaseVoltageRegister": 402,
+      "lastMappedRegister": 539,
+      "mappedParameterCount": 58
     },
     {
       "key": "INV4",
       "number": 4,
       "baseRegister": 600,
-      "firstPhaseVoltageRegister": 602
+      "firstPhaseVoltageRegister": 602,
+      "lastMappedRegister": 739,
+      "mappedParameterCount": 58
     },
     {
       "key": "INV5",
       "number": 5,
       "baseRegister": 800,
-      "firstPhaseVoltageRegister": 802
+      "firstPhaseVoltageRegister": 802,
+      "lastMappedRegister": 939,
+      "mappedParameterCount": 58
     },
     {
       "key": "INV6",
       "number": 6,
       "baseRegister": 1000,
-      "firstPhaseVoltageRegister": 1002
+      "firstPhaseVoltageRegister": 1002,
+      "lastMappedRegister": 1139,
+      "mappedParameterCount": 58
     }
   ],
   "commonRegisterOffsets": {
@@ -74,8 +102,6 @@
       "lastRegister": 135,
       "count": 20
     },
-    "inverterStatusBoolean": 136,
-    "sourceSwitchBoolean": 137,
     "configuredCapacity": 138
   },
   "dataTypes": {
@@ -86,43 +112,47 @@
     },
     "BOOL": {
       "registerWidth": 1,
-      "falseValue": 0,
-      "trueValue": 1
+      "exposedToModbus": false
     }
   },
   "reserved": {
     "INV1": [
       "totalYield",
-      "dailyYield",
-      "sourceSwitchBoolean"
+      "dailyYield"
     ],
     "INV2": [
       "totalYield",
-      "dailyYield",
-      "sourceSwitchBoolean"
+      "dailyYield"
+    ],
+    "allInverters": [
+      "SW",
+      "STS"
     ]
   },
   "unresolved": [
-    "The workbook explicitly says byte/word order is not defined and lists ABCD/CDAB/BADC/DCBA as possibilities to verify.",
+    "The primary workbook explicitly says byte/word order is not defined in the corrected CSV; it must be confirmed (ABCD/CDAB/BADC/DCBA) before decoding FLOAT32 values.",
     "The source Unit ID is 1, which conflicts with the existing EM500 simulator Unit ID 1; no new Unit ID is assigned until the intended deployment mapping is confirmed.",
     "DeviceStatus and FaultCode code dictionaries are absent.",
     "Efficiency and temperature units are marked TBC.",
-    "Yield register semantics and units are marked TBC where present.",
-    "SW meaning is undefined for INV3–INV6.",
-    "The INV2 String_A19, String_V20 and String_A20 source addresses do not follow the otherwise regular sequence and need source-side confirmation.",
-    "Some rows are marked rw, but the workbook does not define write function codes or safe write semantics; the candidate remains read-only."
+    "Monthly/yearly yield semantics and units are marked TBC.",
+    "The corrected CSV retains unusual INV2 source internal addresses for String_A19 (5340) and String_A20 (5388), while the surrounding sequence is regular; confirm these against the source PLC variable list.",
+    "The workbook lists Access=rw but only defines read FC03; no write function codes or safe write semantics are supplied, so the candidate remains read-only.",
+    "The alternative 128-register-block workbook differs in address allocation and marks most entries Proposed mapping; the owner must identify it as authoritative before it can be merged with the primary map."
   ],
   "sourceNotes": [
-    "The workbook identifies one slave, 4X holding registers and FC03 reads.",
-    "Each inverter uses a 200-register block.",
-    "FLOAT values occupy two consecutive 16-bit holding registers.",
-    "The workbook explicitly rejects an old/test INV1_KW source address of 1 and retains the confirmed V1/V2/V3 sequence at 2/4/6."
+    "The primary workbook identifies one slave, 4X holding registers and FC03 reads.",
+    "The primary workbook is generated from the latest corrected 993-row CSV and lists 56 mapped parameters for INV1/INV2 and 58 for INV3–INV6.",
+    "Each inverter uses a 200-register block; the primary map begins V1 at offsets 2, 202, 402, 602, 802 and 1002.",
+    "FLOAT values occupy two consecutive 16-bit holding registers with direct scale 1.0.",
+    "SW/STS are explicitly excluded from the Modbus slave in the updated workbook.",
+    "The alternative Slave_Register_Map workbook is a proposed 128-register-block layout and is not substituted for the corrected 200-register map."
   ],
   "activationGate": [
     "Confirm byte/word order using the actual HMI/controller and a known FLOAT32 test value.",
     "Resolve the source Unit ID 1 conflict with the current simulator farm.",
     "Obtain DeviceStatus and FaultCode dictionaries and confirm TBC units/energy semantics.",
-    "Reconcile the noted INV2 source mapping anomalies.",
+    "Confirm INV2 String_A19/String_A20 source addresses against the latest source variable list.",
+    "Select the authoritative workbook if the alternative 128-register-block layout is intended.",
     "Define safe write behavior and function codes before enabling any writes."
   ]
 }
