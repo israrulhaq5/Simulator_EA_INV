@@ -1,5 +1,6 @@
 'use strict';
 
+const net = require('node:net');
 const { z } = require('./common.validator');
 
 // Must match the runtime farm in src/simulator/index.js (asserted by tests).
@@ -11,7 +12,9 @@ const simulatorDeviceKeyParamSchema = z.object({
 
 const simulatorDeviceUpdateSchema = z
   .object({
-    host: z.string().trim().min(1).max(253).optional(),
+    host: z.string().trim().min(1).max(253)
+      .refine((value) => net.isIP(value) !== 0, 'Host must be a valid IPv4 or IPv6 address.')
+      .optional(),
     port: z.number().int().min(1).max(65535).optional(),
     unitId: z.number().int().min(1).max(247).optional(),
     respondOnAnyUnitId: z.boolean().optional(),
@@ -21,6 +24,11 @@ const simulatorDeviceUpdateSchema = z
         ratingKw: z.number().finite().min(0.1).max(100000).optional(),
         availabilityPct: z.number().finite().min(0).max(100).optional(),
         loadKw: z.number().finite().min(0).max(100000).optional(),
+        mpptCount: z.number().int().min(1).max(10).optional(),
+        stringCount: z.number().int().min(1).max(32).optional(),
+        ratedCurrentA: z.number().finite().min(1).max(100000).optional(),
+        ratedVoltageV: z.number().finite().min(1).max(1000).optional(),
+        ratedFrequencyHz: z.number().finite().min(1).max(100).optional(),
         zeroFillGaps: z.boolean().optional(),
         maxReadQuantity: z.number().int().min(1).max(125).optional(),
       })
