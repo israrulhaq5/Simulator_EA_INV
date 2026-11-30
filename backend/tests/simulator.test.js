@@ -182,7 +182,7 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
 
 test('simulator manager exposes every device and their values', async () => {
   const status = getStatus();
-  assert.deepEqual(Object.keys(status.devices).sort(), ['cn310', 'deye', 'djsf1352rn', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'janitza-umg96-pa', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-rm-pn', 'janitza-umg96-s2', 'klea-powys', 'knox', 'lovato-dmed330', 'lovato-dmg210', 'sices-mc200', 'sma-core1', 'sofar', 'solis', 'solis-grid', 'sungrow', 'wm15']);
+  assert.deepEqual(Object.keys(status.devices).sort(), ['chint-dtsu666', 'cn310', 'deye', 'djsf1352rn', 'eastron-sdm630-modbus', 'eastron-sdm630mct', 'eastron-sdm630mct-tcp', 'em500', 'esinv', 'foxess', 'goodwe', 'goodwe-grid', 'growatt', 'growattrtu', 'huawei', 'iskra-mc3x0x', 'janitza-umg96-pa', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-rm-pn', 'janitza-umg96-s2', 'klea-powys', 'knox', 'lovato-dmed330', 'lovato-dmg210', 'sices-mc200', 'sma-core1', 'sofar', 'solis', 'solis-grid', 'sungrow', 'wm15']);
   // Stopped devices serve no values until started and ticked.
   assert.equal(getValues('em500').length, 0);
   assert.equal(getValues('huawei').length, 0);

@@ -1,6 +1,6 @@
 # Simulator manual coverage — 2026-11-30
 
-## Integrated in the 28-device Modbus TCP farm
+## Integrated in the 32-device Modbus TCP farm
 
 All devices share the configured TCP port (default 502) and use distinct Unit IDs. IDs 19 and 20 are intentionally unallocated because the available AOTAI Library guide contains no register map.
 
@@ -34,6 +34,10 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 28 | Janitza UMG 96RM-PN — 61 base measurements plus 24 read-only extension measurements from the PROFINET extension address list |
 | 29 | Lovato DMG210 — 50 read-only core measurement/counter definitions from DMG Modbus protocol I317 I GB 02_22; 1-based table addresses converted to zero-based wire offsets |
 | 30 | Lovato DMED330 — 46 read-only core measurement/energy definitions from DME Modbus protocol I315IGB08_22; 1-based table addresses converted to zero-based wire offsets |
+| 31 | CHINT DTSU666 — 30 read-only FLOAT32 measurements; FC03, IEEE754 ABCD; Table 11 from manual ZTW0.464.0104 V1 |
+| 32 | Eastron SDM630-Modbus — 49 read-only FC04 FLOAT32 measurements; high-word-first, 0-based PDU addresses; official protocol V1.8 |
+| 33 | Eastron SDM630MCT / SDM630MCT-2T — 69 read-only FC04 FLOAT32 measurements and phase energy counters; manual 2026 V1.2 |
+| 34 | Eastron SDM630MCT-TCP — 69 read-only FC04 FLOAT32 measurements and phase energy counters; manual 2025 V1.00 |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The twelve added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x, KLEA/POWYS, five Janitza models and two Lovato models) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
@@ -134,7 +138,7 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 
 ## Portable Linux package boundary
 
-The 28 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 28 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–30. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 32 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 32 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–34. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
 
 
 ## INV1–INV6 aggregation candidate map
@@ -148,3 +152,41 @@ The existing `Three_Phase_Energy_Analyzer_User_Manual_Brand_Neutral.pdf` is reta
 ## SICES MC200 simulator boundary
 
 The SICES MC200 profile imports 65 documented input registers from the existing Modbus Manual. The 32-bit UL_08/SL_08 and single-word US_08/SS_08 formats are represented with the manual's 1/256 scale; UL_00 energy counters use scale 1. The simulator exposes FC04 only. The manual's holding-register control/configuration sections are intentionally not enabled. The simulator's big-endian word encoding is provisional until confirmed against the actual controller firmware.
+
+
+## CHINT DTSU666
+
+The CHINT DTSU666/DSSU666 User Manual, document ZTW0.464.0104 V1, Chapter 5.3 and Table 11, is the source for Unit ID 31.
+
+- The manual explicitly specifies Modbus RTU read command 03H and write command 10H. The profile exposes only the read-only measurement rows through FC03; programming, energy-clear, communication-address, baud-rate and protocol-switching registers are excluded.
+- Measurement values are 32-bit IEEE754 FLOAT32, ABCD (high byte first). Voltage is scaled by 0.1 V, current by 0.001 A, active/reactive power by 0.1 W/var, PF by 0.001 and frequency by 0.01 Hz.
+- The map includes three line voltages, three phase voltages, phase currents, combined and phase active/reactive power, PF, frequency, total forward/reverse active energy and per-phase forward/reverse energy.
+- The manual lists DTSU666 CT input variants including 100A/40mA and 250A/50mA. These are measurement configurations, not separate register maps.
+
+No CHINT configuration or write register is exposed.
+
+## Eastron SDM630-Modbus
+
+Unit ID 32 follows the Eastron SDM630Modbus Smart Meter Modbus Protocol Implementation V1.8.
+
+- FC04 input registers only; 49 read-only FLOAT32 measurement definitions.
+- The protocol specifies IEEE754 single precision, most-significant register first (ABCD), and a maximum read of 80 registers.
+- PDU offsets are used rather than 3xxxx display labels. The map covers phase and line voltages, phase currents, active/reactive/apparent power, PF, phase angles, frequency, import/export active and reactive energy, apparent energy, neutral current and voltage/current THD.
+- Holding-register setup and write parameters are intentionally excluded.
+
+## Eastron SDM630MCT / SDM630MCT-2T
+
+Unit ID 33 follows the official Eastron SDM630MCT(-2T) User Manual 2026 V1.2, Chapter 5.1.
+
+- FC04 read-only input map with 69 FLOAT32 measurement and energy definitions.
+- Includes phase voltages/currents, active/reactive/apparent power, PF and phase angle, totals, frequency, neutral current, line-to-line voltage, THD and per-phase import/export active/reactive energy.
+- The profile uses the Eastron high-word-first FLOAT32 convention documented in the SDM630Modbus V1.8 protocol; the MCT model manual itself lists FLOAT32 and PDU addresses but does not restate the word order. Confirm the physical meter firmware/order before field commissioning.
+- Password, CT/PT, tariff, reset, baud-rate, address and all writable holding-register parameters are excluded.
+
+## Eastron SDM630MCT-TCP
+
+Unit ID 34 follows the official Eastron SDM630MCT-TCP User Manual 2025 V1.00, Chapter 5.1.
+
+- FC04 read-only input map with 69 FLOAT32 measurement and phase-energy definitions. The physical model provides Ethernet Modbus TCP; the simulator places it on the shared farm TCP listener.
+- The profile uses the same Eastron high-word-first FLOAT32 convention as the SDM630Modbus V1.8 protocol; confirm the installed model/firmware before field commissioning.
+- The manual also lists extended Int64/high-resolution energy and Int32 measurement blocks. They are not enabled because the manual does not state a complete word-order contract for those blocks. Writable holding/configuration registers are excluded.

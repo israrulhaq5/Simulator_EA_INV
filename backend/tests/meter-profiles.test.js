@@ -2,14 +2,14 @@
 const assert=require('node:assert/strict'),test=require('node:test');
 const {createRegisterProfileBodySchema}=require('../src/validators/register-profile.validator');
 const {BUILTIN_PROFILES}=require('../src/seed/builtin-profiles');
-const {CN310_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96RMPN_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE}=require('../src/seed/meter-profiles');
+const {CHINT_DTSU666_PROFILE,CN310_PROFILE,DJSF1352RN_PROFILE,EASTRON_SDM630_PROFILE,EASTRON_SDM630MCT_PROFILE,EASTRON_SDM630MCT_TCP_PROFILE,ISKRA_PROFILE,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96RMPN_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE}=require('../src/seed/meter-profiles');
 const {simulatorDevices}=require('../src/simulator');
 const {SIMULATOR_DEVICE_KEYS}=require('../src/validators/simulator.validator');
 const {decodeRegister}=require('../src/modbus/register-decoder');
 
-test('twelve meter profiles validate and the complete device seed is included',()=>{
+test('sixteen meter profiles validate and the complete device seed is included',()=>{
  for(const p of METER_SIMULATOR_PROFILES){const v=createRegisterProfileBodySchema.parse(p);assert.equal(v.registers.length,p.registers.length);assert.equal(new Set(v.registers.map(x=>x.key)).size,v.registers.length);}
- assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,85);assert.equal(LOVATO_DMG210_PROFILE.registers.length,50);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(METER_SIMULATOR_PROFILES.length,12);assert.equal(BUILTIN_PROFILES.length,28);
+ assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,85);assert.equal(LOVATO_DMG210_PROFILE.registers.length,50);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(CHINT_DTSU666_PROFILE.registers.length,30);assert.equal(EASTRON_SDM630_PROFILE.registers.length,49);assert.equal(EASTRON_SDM630MCT_PROFILE.registers.length,69);assert.equal(EASTRON_SDM630MCT_TCP_PROFILE.registers.length,69);assert.equal(METER_SIMULATOR_PROFILES.length,16);assert.equal(BUILTIN_PROFILES.length,32);
 });
 test('CN310 uses FC03 measurement addresses and documented scaling',()=>{
  const m=new Map(CN310_PROFILE.registers.map(r=>[r.key,r]));assert.deepEqual(CN310_PROFILE.metadata.simulator.readFunctionCodes,[3]);
@@ -29,15 +29,15 @@ test('DJSF1352-RN uses FC03 DC telemetry and high-word-first 32-bit energy',()=>
  assert.equal(m.get('total_positive_active_energy').address,12);assert.equal(m.get('total_positive_active_energy').wordOrder,'BIG_ENDIAN');
 });
 test('new meter simulators produce values and correct meter roles',()=>{
- for(const k of ['cn310','wm15','djsf1352rn','iskra-mc3x0x','klea-powys','janitza-umg96-s2','janitza-umg96-rm','janitza-umg96-rm-e','janitza-umg96-pa','janitza-umg96-rm-pn','lovato-dmg210','lovato-dmed330']){const d=simulatorDevices[k];d.state='RUNNING';d.tick();assert.equal(d.capabilities().role,'meter');assert.ok(d.getValues().length>0);}
+ for(const k of ['cn310','wm15','djsf1352rn','iskra-mc3x0x','klea-powys','janitza-umg96-s2','janitza-umg96-rm','janitza-umg96-rm-e','janitza-umg96-pa','janitza-umg96-rm-pn','lovato-dmg210','lovato-dmed330','chint-dtsu666','eastron-sdm630-modbus','eastron-sdm630mct','eastron-sdm630mct-tcp']){const d=simulatorDevices[k];d.state='RUNNING';d.tick();assert.equal(d.capabilities().role,'meter');assert.ok(d.getValues().length>0);}
  const cn=new Map(simulatorDevices.cn310.getValues().map(x=>[x.registerKey,x.value]));assert.ok(cn.get('phase_a_voltage')>220&&cn.get('phase_a_voltage')<245);
  const wm=new Map(simulatorDevices.wm15.getValues().map(x=>[x.registerKey,x.value]));assert.ok(wm.get('voltage_l1_n')>220&&wm.get('voltage_l1_n')<245);
  const dj=new Map(simulatorDevices.djsf1352rn.getValues().map(x=>[x.registerKey,x.value]));assert.equal(dj.get('dc_voltage_value'),750);assert.equal(dj.get('power_value'),63750);assert.equal(dj.get('power_decimal_point'),4);
  assert.equal(simulatorDevices['iskra-mc3x0x'].configuration.options.ratedCurrentA,1000);
  const iskra=new Map(simulatorDevices['iskra-mc3x0x'].getValues().map(x=>[x.registerKey,x.value]));assert.ok(iskra.get('voltage_u1')>95&&iskra.get('voltage_u1')<105);assert.equal(iskra.get('power_factor_total'),95);assert.equal(iskra.get('internal_temperature'),36.5);
 });
-test('simulator key validator and runtime registry contain the same 28 devices',()=>{
- assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(),Object.keys(simulatorDevices).sort());assert.equal(Object.keys(simulatorDevices).length,28);
+test('simulator key validator and runtime registry contain the same 32 devices',()=>{
+ assert.deepEqual([...SIMULATOR_DEVICE_KEYS].sort(),Object.keys(simulatorDevices).sort());assert.equal(Object.keys(simulatorDevices).length,32);
 });
 
 test('Iskra MC3x0x normalized table follows manual V8.00 addresses, T16/T17 widths and FC04',()=>{
@@ -144,6 +144,53 @@ test('Lovato DMG210 and DMED330 expose only documented read-only core maps',()=>
  assert.ok(dmedValues.get('frequency')>49&&dmedValues.get('frequency')<51);
  const words=dmedDevice.createVector().getMultipleInputRegisters(1,2,30);
  assert.ok(Number.isInteger(words[0])&&Number.isInteger(words[1]));
+});
+
+
+test('CHINT DTSU666 uses the official FC03 FLOAT32 measurement table only',()=>{
+ const p=CHINT_DTSU666_PROFILE,m=new Map(p.registers.map(r=>[r.key,r]));
+ assert.equal(p.metadata.simulator.unitId,31);assert.deepEqual(p.metadata.simulator.readFunctionCodes,[3]);
+ assert.deepEqual(p.metadata.simulator.writeFunctionCodes,[]);assert.equal(p.registers.length,30);
+ assert.equal(m.get('line_ab_voltage').address,0x2000);assert.equal(m.get('line_ab_voltage').scaleFactor,0.1);
+ assert.equal(m.get('phase_a_current').address,0x200c);assert.equal(m.get('phase_a_current').scaleFactor,0.001);
+ assert.equal(m.get('total_active_power').address,0x2012);assert.equal(m.get('total_active_power').scaleFactor,0.1);
+ assert.equal(m.get('frequency').address,0x2044);assert.equal(m.get('frequency').scaleFactor,0.01);
+ assert.equal(m.get('energy_import_total').address,0x101e);assert.equal(m.get('energy_export_total').address,0x1028);
+ assert.ok(p.registers.every(r=>r.registerType==='HOLDING_REGISTER'&&r.dataType==='FLOAT32'&&r.wordOrder==='BIG_ENDIAN'&&!r.writable));
+ const d=simulatorDevices['chint-dtsu666'];d.state='RUNNING';d.tick();
+ const values=new Map(d.getValues().map(v=>[v.registerKey,v.value]));
+ assert.ok(values.get('phase_a_voltage')>220&&values.get('phase_a_voltage')<245);
+ assert.ok(values.get('total_active_power')>0);assert.ok(values.get('energy_import_total')>0);
+ const words=d.createVector().getMultipleHoldingRegisters(0x2000,2,31);
+ const decoded=decodeRegister(m.get('line_ab_voltage'),words);
+ assert.ok(Math.abs(decoded.value-values.get('line_ab_voltage'))<0.01);
+});
+
+test('Eastron SDM630 family uses FC04 input maps with read-only FLOAT32 measurements',()=>{
+ const profiles=[EASTRON_SDM630_PROFILE,EASTRON_SDM630MCT_PROFILE,EASTRON_SDM630MCT_TCP_PROFILE];
+ const keys=['eastron-sdm630-modbus','eastron-sdm630mct','eastron-sdm630mct-tcp'];
+ const ids=[32,33,34];
+ for(let i=0;i<profiles.length;i++){
+  const p=profiles[i],m=new Map(p.registers.map(r=>[r.key,r]));
+  assert.equal(p.metadata.simulator.unitId,ids[i]);assert.deepEqual(p.metadata.simulator.readFunctionCodes,[4]);
+  assert.deepEqual(p.metadata.simulator.writeFunctionCodes,[]);
+  assert.ok(p.registers.every(r=>r.registerType==='INPUT_REGISTER'&&r.dataType==='FLOAT32'&&r.wordOrder==='BIG_ENDIAN'&&!r.writable));
+  assert.equal(m.get('voltage_l1_n').address,0);assert.equal(m.get('frequency').address,0x46);
+  assert.equal(m.get('energy_import_active').address,0x48);assert.equal(m.get('voltage_l1_l2').address,0xc8);
+  const d=simulatorDevices[keys[i]];d.state='RUNNING';d.tick();
+  const values=new Map(d.getValues().map(v=>[v.registerKey,v.value]));
+  assert.ok(values.get('voltage_l1_n')>220&&values.get('voltage_l1_n')<245);
+  assert.ok(values.get('total_active_power')>0);assert.ok(values.get('energy_import_active')>0);
+  const words=d.createVector().getMultipleInputRegisters(0,2,ids[i]);
+  const decoded=decodeRegister(m.get('voltage_l1_n'),words);
+  assert.ok(Math.abs(decoded.value-values.get('voltage_l1_n'))<0.01);
+ }
+ const mct=new Map(EASTRON_SDM630MCT_PROFILE.registers.map(r=>[r.key,r]));
+ assert.equal(mct.get('energy_total_active').address,0x156);
+ assert.equal(mct.get('energy_import_active_l1').address,0x15a);
+ assert.equal(mct.get('energy_total_reactive_l3').address,0x17c);
+ assert.equal(EASTRON_SDM630MCT_TCP_PROFILE.registers.some(r=>r.dataType==='INT64'),false,
+  'extended Int64 block stays excluded until its word-order contract is documented');
 });
 
 test('KLEA / POWYS profile follows the manual FC03 FLOAT32 read-only core table',()=>{
