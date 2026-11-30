@@ -91,6 +91,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">USB serial adapter on simulator host</span><Button type="button" size="sm" variant="outline" onClick={() => void scan()}><RefreshCw className="h-4 w-4" />Scan</Button></div>
             {portError && <p role="alert" className="text-xs text-amber-700">{portError}</p>}
+            {!portError && ports.length === 0 && <p className="text-xs text-slate-500">No USB serial ports detected. Plug in the RS485-to-USB adapter and scan again, or enter its COM/device path manually.</p>}
             <Field label="Serial port">
               <Input value={form.path || ""} onChange={e => update("path", e.target.value)} placeholder="COM3 or /dev/ttyUSB0" disabled={running || busy} list={`rtu-ports-${deviceKey}`} />
               <datalist id={`rtu-ports-${deviceKey}`}>{ports.map(port => <option key={port.path} value={port.path}>{port.friendlyName || port.manufacturer || port.path}</option>)}</datalist>
