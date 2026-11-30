@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRightLeft, BatteryCharging, CircleAlert, CircleCheck,
   CirclePlus, Clock, Cpu, Database, Gauge, Layers, LayoutGrid, List,
-  LoaderCircle, Network, Play, Power, RefreshCw, Save, Search, Settings2,
+  LoaderCircle, Network, Play, Power, RadioTower, RefreshCw, Save, Search, Settings2,
   Square, Sun, Wifi, Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -715,7 +715,6 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
   const tariffValue = values.em500?.find((value) => value.registerKey === "tariff_enable")?.value;
   const runningCount = deviceEntries.filter(([, device]) => device.state === "RUNNING").length;
-  const enabledCount = deviceEntries.filter(([, device]) => device.enabled === true).length;
   const configuredCount = deviceEntries.filter(([, device]) => device.configured === true).length;
   const stoppedCount = deviceEntries.filter(([, device]) => device.state === "STOPPED").length;
   const errorCount = deviceEntries.filter(([, device]) => device.state === "ERROR" || Boolean(device.lastError?.message)).length;
@@ -760,7 +759,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       {deviceEntries.length > 0 && (
         <section aria-label="Simulator fleet summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {[
-            { label: "Total devices", value: deviceEntries.length, icon: Layers, tone: "blue", onClick: () => { setStateFilter("all"); setConfigurationFilter("all"); setDeviceSearch(""); } },
+            { label: "Total devices", value: deviceEntries.length, icon: Layers, tone: "blue", onClick: () => { setStateFilter("all"); setConfigurationFilter("all"); setRoleFilter("all"); setDeviceSearch(""); } },
             { label: "Configured", value: configuredCount, icon: Settings2, tone: "violet", onClick: () => { setConfigurationFilter(configurationFilter === "configured" ? "all" : "configured"); setStateFilter("all"); } },
             { label: "Running", value: runningCount, icon: Play, tone: "green", onClick: () => { setStateFilter(stateFilter === "RUNNING" ? "all" : "RUNNING"); setConfigurationFilter("all"); } },
             { label: "Stopped", value: stoppedCount, icon: Square, tone: "slate", onClick: () => { setStateFilter(stateFilter === "STOPPED" ? "all" : "STOPPED"); setConfigurationFilter("all"); } },
@@ -798,7 +797,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       )}
 
       {deviceEntries.length > 0 && (
-        <div className={viewMode === "grid" ? "grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3" : "grid grid-cols-1 gap-3"}>
+        <div className={viewMode === "grid" ? "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "grid grid-cols-1 gap-3"}>
           {filteredDeviceEntries.length === 0 ? (
             <Card>
               <EmptyState
@@ -811,6 +810,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       setDeviceSearch("");
                       setRoleFilter("all");
                       setStateFilter("all");
+                      setConfigurationFilter("all");
                     }}
                   >
                     Clear filters
@@ -853,7 +853,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 : "Device";
           return (
             <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setConfiguringDeviceKey(open ? key : null)}>
-              <Card data-testid={`simulator-card-${key}`} className={`group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg ${viewMode === "list" ? "sm:flex sm:items-stretch" : ""}`}>
+              <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
 
               <CardHeader className="min-w-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
@@ -864,17 +864,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     </div>
                     <CardDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-slate-500"><span>{roleLabel}</span><span>·</span><span className="font-mono">{capabilities?.profile?.identifier || key}</span>{linked && <span className="font-semibold text-emerald-700">· EMS linked</span>}</CardDescription>
                   </div>
-                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" onClick={() => setConfiguringDeviceKey(key)} aria-label={`Configure ${deviceLabel(deviceStatus)}`} title="Configure device"><Settings2 className="h-4 w-4" /></Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${configured ? "border-sky-200 bg-sky-50 text-sky-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{configured ? <CircleCheck className="mr-1 h-3 w-3" /> : <CircleAlert className="mr-1 h-3 w-3" />}{configured ? "Configured" : "Setup required"}</Badge>
                   <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${desiredEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}><Power className="mr-1 h-3 w-3" />Desired {desiredEnabled ? "ON" : "OFF"}</Badge>
                   {conflictWith && <Badge className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] text-rose-700 shadow-none"><CircleAlert className="mr-1 h-3 w-3" />Slave ID conflict</Badge>}
                 </div>
-                <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-100 bg-slate-50/90 py-2.5">
-                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Network className="h-3 w-3" />Slave ID</p><p className="mt-1 truncate text-sm font-bold text-slate-800" title={(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}>{(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</p></div>
-                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Wifi className="h-3 w-3" />TCP Port</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.port ?? MODBUS_TCP_PORT}</p></div>
-                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Database className="h-3 w-3" />Registers</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.servedRegisterCount ?? 0}<span className="font-medium text-slate-400"> / {deviceStatus.registerCount ?? 0}</span></p></div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Network className="h-3 w-3" />Slave IDs</p><p className="mt-1 truncate text-sm font-bold text-slate-800" title={(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}>{(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Wifi className="h-3 w-3" />Bind address</p><p className="mt-1 truncate text-xs font-bold text-slate-800" title={deviceStatus.host}>{deviceStatus.host || "—"}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><RadioTower className="h-3 w-3" />TCP port</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.port ?? MODBUS_TCP_PORT}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Database className="h-3 w-3" />Registers</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.servedRegisterCount ?? 0}<span className="font-medium text-slate-400"> / {deviceStatus.registerCount ?? 0}</span></p></div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Activity className="h-3 w-3" />Last request</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}</p></div>
@@ -1116,7 +1116,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           </CardHeader>
           <CardContent className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-4">
-              <Field label="Device" className="min-w-[260px] flex-1">
+              <Field label="Device" className="min-w-0 flex-1">
                 <SearchableSelect
                   value={activeValuesKey}
                   onChange={(nextValue) => {
@@ -1134,7 +1134,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   }))}
                 />
               </Field>
-              <Field label="Filter" className="min-w-[200px] flex-1">
+              <Field label="Find register" className="min-w-0 flex-1">
                 <Input
                   value={valuesFilter}
                   placeholder="Register key, name or address"
@@ -1155,11 +1155,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 description={
                   valuesFilter
                     ? "Try another register name, key or address."
-                    : status?.devices?.[activeValuesKey]?.state === "RUNNING"
+                    : selectedValuesRunning
                       ? "This simulator is running but has not published a register snapshot yet."
-                      : "Start this simulator device to see its live register values."
+                      : selectedValuesDevice?.configured
+                        ? "This device is stopped. Start it to begin serving live register values."
+                        : "Configure and save this device before starting it and viewing live values."
                 }
-                action={valuesFilter ? <Button variant="outline" onClick={() => setValuesFilter("")}>Clear register filter</Button> : undefined}
+                action={valuesFilter
+                  ? <Button variant="outline" onClick={() => setValuesFilter("")}>Clear register filter</Button>
+                  : selectedValuesDevice?.configured
+                    ? <Button onClick={() => void start(activeValuesKey)} disabled={Boolean(working[activeValuesKey])}><Play className="h-4 w-4" />Start selected device</Button>
+                    : <Button variant="outline" onClick={() => setConfiguringDeviceKey(activeValuesKey)}><Settings2 className="h-4 w-4" />Configure device</Button>}
               />
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
