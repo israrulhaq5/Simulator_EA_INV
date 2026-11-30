@@ -10,7 +10,7 @@
 - [x] Add durable project context, plan and TODO in this branch.
 - [x] Link the HMI Edge companion from the repository README.
 - [x] Add conditional HMI Edge checks to the existing self-hosted Mac CI workflow.
-- [x] Version the complete v2.0.1 source snapshot at `hmi-edge/source-v2.0.1.tar.xz`.
+- [ ] Materialize the delivered v2.0.1 ZIP source tree into `hmi-edge/` on this branch.
 
 ## Phase 1 — Core software and dashboard (source package complete)
 
@@ -39,8 +39,8 @@
 
 ## Phase 3 — Continuous integration on Mac
 
-- [x] Add Mac workflow extraction, shell syntax, Python compile, JavaScript syntax and unittest steps for the versioned source archive.
-- [ ] Verify the workflow run for the exact source-bundle commit; fix any runner-specific failure before calling HMI Edge CI green.
+- [x] Add conditional shell syntax, Python compile and unittest steps to the existing self-hosted macOS ARM64 workflow.
+- [ ] Commit the extracted HMI Edge source tree and verify the workflow run for that exact branch head.
 
 ## Phase 4 — Native HMI acceptance (requires HMI runtime)
 

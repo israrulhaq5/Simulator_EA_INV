@@ -1,16 +1,16 @@
-# Automatrix HMI Edge — source bundle
+# Automatrix HMI Edge — source landing area
 
-The complete hardware-independent HMI Edge v2.0.1 source snapshot is stored on this branch at [source-v2.0.1.tar.xz](source-v2.0.1.tar.xz).
+The complete hardware-independent HMI Edge v2.0.1 source package is attached to this task as `automatrix-hmi-edge-v2.0.1.zip`.
 
-From the repository root on the MacBook, extract the editable source tree:
+On the MacBook, place that ZIP in the repository root and run:
 
 ```bash
-tar -xJf hmi-edge/source-v2.0.1.tar.xz -C .
+unzip -o automatrix-hmi-edge-v2.0.1.zip -d .
 cd hmi-edge
 bash test.sh
 bash run_local.sh
 ```
 
-The self-hosted Mac CI workflow extracts this same archive into its temporary workspace and runs shell syntax, Python compilation, JavaScript syntax and all 18 Python/integration/frontend-contract tests.
+This creates the editable `hmi-edge/` source tree. The self-hosted Mac CI workflow already has conditional checks that activate once `hmi-edge/app.py` is committed.
 
 The module is isolated from the existing Simulator_EA_INV runtime and database. Physical Orange Pi installation, OS selection, static IP and native Haiwell tag acceptance remain separate commissioning gates.

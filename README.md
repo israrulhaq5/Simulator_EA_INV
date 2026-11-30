@@ -20,7 +20,6 @@ A standalone Python/SQLite monitoring and historian package is being developed a
 - Project context: [docs/hmi-edge/PROJECT_CONTEXT.md](docs/hmi-edge/PROJECT_CONTEXT.md)
 - Development plan: [docs/hmi-edge/PLAN.md](docs/hmi-edge/PLAN.md)
 - Live TODO: [docs/hmi-edge/TODO.md](docs/hmi-edge/TODO.md)
-- Source bundle: [hmi-edge/source-v2.0.1.tar.xz](hmi-edge/source-v2.0.1.tar.xz)
 - Source landing instructions: [hmi-edge/README.md](hmi-edge/README.md)
 
 Development and regression testing are hardware-independent. Orange Pi selection, OS installation, static IP configuration and native HMI tag acceptance remain separate commissioning gates.

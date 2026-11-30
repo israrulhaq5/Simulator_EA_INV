@@ -61,7 +61,7 @@ The provided `HAIWELL_AJAX_INTEGRATION.js` is a guarded template. It retains the
 
 ## Source package and branch workflow
 
-The v2.0.1 source package is versioned on this branch at `hmi-edge/source-v2.0.1.tar.xz`. Extract it at the repository root with `tar -xJf hmi-edge/source-v2.0.1.tar.xz -C .` to materialize the editable `hmi-edge/` tree. The self-hosted Mac CI extracts this archive to its temporary workspace and runs shell syntax, Python compile, JavaScript syntax and the 18-test Python/integration/frontend-contract suite on every branch push. The exact-head Mac result is the release verification gate.
+The v2.0.1 source package is delivered as `automatrix-hmi-edge-v2.0.1.zip` in this task. Place it at the repository root on the MacBook and extract it with `unzip -o automatrix-hmi-edge-v2.0.1.zip -d .` to materialize the editable `hmi-edge/` tree. The existing self-hosted Mac CI workflow contains conditional HMI Edge shell/Python checks; they activate automatically once `hmi-edge/app.py` is committed. The local release package has 18 passing Python/integration/frontend-contract tests. Exact-head Mac CI for HMI Edge remains pending until the source tree is materialized.
 
 ## Source of truth
 

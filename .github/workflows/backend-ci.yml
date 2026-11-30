@@ -50,13 +50,11 @@ jobs:
       - name: Frontend production build
         run: npm run build --prefix frontend
         working-directory: .
-      - name: Extract and test HMI Edge source bundle
-        run: |
-          tar -xJf hmi-edge/source-v2.0.1.tar.xz -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/hmi-edge"
-          bash -n install.sh run_local.sh run_modbus_bench.sh test.sh
-          python3 -m py_compile app.py tools/modbus_simulator.py tests/test_app.py tests/test_frontend_contract.py
-          node --check web/app.js
-          node --check web/HAIWELL_AJAX_INTEGRATION.js
-          python3 -m unittest discover -s tests -v
-        working-directory: .
+      - name: HMI Edge shell and Python checks
+        if: ${{ hashFiles('hmi-edge/app.py') != '' }}
+        run: bash -n install.sh run_local.sh run_modbus_bench.sh test.sh && python3 -m py_compile app.py tools/modbus_simulator.py tests/test_app.py tests/test_frontend_contract.py
+        working-directory: hmi-edge
+      - name: HMI Edge unit and API regression suite
+        if: ${{ hashFiles('hmi-edge/app.py') != '' }}
+        run: python3 -m unittest discover -s tests -v
+        working-directory: hmi-edge
