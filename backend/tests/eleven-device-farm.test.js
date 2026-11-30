@@ -207,8 +207,7 @@ test('card-level Start activates only the selected device and preserves the shar
     const register = device.profile.registers.find((candidate) =>
       device.servesRegister(candidate)
         && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
-        && candidate.dataType !== 'STRING'
-        && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
+        && candidate.dataType !== 'STRING',
     );
     assert.ok(register, `${device.key} has a served numeric register`);
     client.setID(unitId);
@@ -255,8 +254,7 @@ test('card-level Start activates only the selected device and preserves the shar
     const movedRegister = simulatorDevices.huawei.profile.registers.find((candidate) =>
       simulatorDevices.huawei.servesRegister(candidate)
         && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
-        && candidate.dataType !== 'STRING'
-        && simulatorDevices.huawei.memory.has(simulatorDevices.huawei.addressKey(candidate.registerType, candidate.address)),
+        && candidate.dataType !== 'STRING',
     );
     client.setID(42);
     await assert.rejects(
