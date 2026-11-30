@@ -8,7 +8,7 @@ This upgrades the existing Windows service in place. It does not reinstall the s
 - Exact application commit: d1fdc0e6bfebe32017b0a108815b9f15f42e051c
 - Exact-head self-hosted Mac CI: [run 46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
 - CI evidence: backend lint, 194 regression tests, built-in SQLite runtime smoke test, deployment-script checks, and React production build all passed.
-- Final deployment-tooling exact-head CI: [run 46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890); 197 tests passed, 0 failed, and the React production build passed. PowerShell Core was not installed on the Mac runner, so native PowerShell parsing remains a Windows-host check.
+- Final deployment-tooling exact-head CI: [run 46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890); 197 tests passed, 0 failed, and the React production build passed. Final documentation exact-head CI: [run 46463827395 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463827395). PowerShell Core was not installed on the Mac runner, so native PowerShell parsing remains a Windows-host check.
 
 The deployment branch distributes this upgrade script and its documentation. The application source is fetched from the dedicated release branch above and checked against the full pinned commit SHA. A later movement of the deployment branch cannot silently change the application version installed by this script.
 

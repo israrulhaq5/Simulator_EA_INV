@@ -24,7 +24,7 @@ A separate duplicate run was cancelled by workflow concurrency; the successful e
 
 ## Deployment-tooling CI
 
-The final deployment-preparation commit is befcb35fc351c1edeb2f1cbc894c2f7feb551d36.
+The deployment hardening was completed in two commits: befcb35fc351c1edeb2f1cbc894c2f7feb551d36 (endpoint enforcement) and 06f1295680febb48a8f1520481d3b76a3a63440b (Node.js 22.23.5 and LAN dashboard binding). The exact-head CI run for the final hardening commit is 46463537890.
 
 - Workflow run: [46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890)
 - Backend lint: PASS
@@ -34,6 +34,8 @@ The final deployment-preparation commit is befcb35fc351c1edeb2f1cbc894c2f7feb551
 - Frontend production build: PASS
 
 PowerShell Core is not installed on the self-hosted Mac runner, so its optional PowerShell AST parser step used the documented fallback. The deployment invariants are covered by Node tests; native PowerShell parsing and execution remain part of the Windows-host deployment acceptance.
+
+Final documentation commit d7dd80c99a8e99fac681396c724c12ce6ef09c5b also passed exact-head CI: [run 46463827395 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463827395).
 
 ## Offline preparation completed
 
