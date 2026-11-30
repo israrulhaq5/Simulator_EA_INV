@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
-  ArrowRightLeft,
-  CirclePlus,
-  FlaskConical,
-  LayoutGrid,
-  List,
-  LoaderCircle,
-  Play,
-  Power,
-  RefreshCw,
-  Save,
-  Search,
-  Square,
-  Zap,
+  Activity, ArrowRightLeft, BatteryCharging, CircleAlert, CircleCheck,
+  CirclePlus, Clock, Cpu, Database, Gauge, Layers, LayoutGrid, List,
+  LoaderCircle, Network, Play, Power, RefreshCw, Save, Search, Settings2,
+  Square, Sun, Wifi, Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBanner, EmptyState, KeyValue } from "@/components/common/Feedback";
 import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
@@ -46,6 +37,15 @@ function sameEndpoint(left, right) {
 const VALUE_ROW_LIMIT = 300;
 
 const simulatorIdentifier = (key) => `${key}-simulator`;
+
+function DeviceTypeIcon({ device, className = "h-5 w-5" }) {
+  const role = device?.capabilities?.role;
+  const meterKind = device?.capabilities?.meterKind;
+  const Icon = role === "inverter" ? Sun
+    : role === "meter" ? (meterKind === "dc" ? BatteryCharging : Gauge)
+    : role === "controller" ? Cpu : Network;
+  return <Icon className={className} aria-hidden="true" />;
+}
 
 function formFromStatus(device, previous = {}) {
   return {
@@ -196,13 +196,14 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   const [valuesLoading, setValuesLoading] = useState(true);
   const [valuesError, setValuesError] = useState("");
   const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
-  const [valuesKey, setValuesKey] = useState("em500");
+  const [valuesKey, setValuesKey] = useState("");
   const [valuesFilter, setValuesFilter] = useState("");
   const [deviceSearch, setDeviceSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [stateFilter, setStateFilter] = useState("all");
+  const [configurationFilter, setConfigurationFilter] = useState("all");
   const [viewMode, setViewMode] = useState("grid");
-  const [expandedDevices, setExpandedDevices] = useState({});
+  const [configuringDeviceKey, setConfiguringDeviceKey] = useState(null);
 
   useEffect(() => {
     valuesRef.current = values;
@@ -218,9 +219,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   );
   const deviceKeys = useMemo(() => deviceEntries.map(([key]) => key), [deviceEntries]);
   const deviceKeysSignature = deviceKeys.join("|");
-  const activeValuesKey = deviceKeys.includes(valuesKey)
-    ? valuesKey
-    : deviceKeys[0] || "";
+  const preferredValuesKey =
+    deviceEntries.find(([, device]) => device.state === "RUNNING")?.[0] ||
+    deviceEntries.find(([, device]) => device.configured === true)?.[0] ||
+    deviceEntries[0]?.[0] || "";
+  const activeValuesKey = deviceKeys.includes(valuesKey) ? valuesKey : preferredValuesKey;
 
   const load = useCallback(async ({ initial = false } = {}) => {
     if (initial) setLoading(true);
@@ -371,6 +374,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       const state = device.state || "STOPPED";
       if (roleFilter !== "all" && role !== roleFilter) return false;
       if (stateFilter !== "all" && state !== stateFilter) return false;
+      if (configurationFilter === "configured" && device.configured !== true) return false;
+      if (configurationFilter === "setup" && device.configured === true) return false;
       if (!needle) return true;
       const haystack = [
         key,
@@ -385,7 +390,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       ].filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(needle);
     });
-  }, [deviceEntries, deviceSearch, roleFilter, stateFilter]);
+  }, [deviceEntries, deviceSearch, roleFilter, stateFilter, configurationFilter]);
 
   const run = async (deviceKey, operation, successMessage, action = "action") => {
     setWorking((current) => ({ ...current, [deviceKey]: action }));
@@ -712,6 +717,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   const runningCount = deviceEntries.filter(([, device]) => device.state === "RUNNING").length;
   const enabledCount = deviceEntries.filter(([, device]) => device.enabled === true).length;
   const configuredCount = deviceEntries.filter(([, device]) => device.configured === true).length;
+  const stoppedCount = deviceEntries.filter(([, device]) => device.state === "STOPPED").length;
+  const errorCount = deviceEntries.filter(([, device]) => device.state === "ERROR" || Boolean(device.lastError?.message)).length;
+  const selectedValuesDevice = status?.devices?.[activeValuesKey];
+  const selectedValuesRunning = selectedValuesDevice?.state === "RUNNING";
 
   const selectedValues = values[activeValuesKey] || [];
   const filteredValues = useMemo(() => {
@@ -728,143 +737,72 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   }, [selectedValues, valuesFilter]);
 
   return (
-    <div className="space-y-6">
-      <section className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
-        <div>
-          <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
-          <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            {deviceEntries.length} profiles · {configuredCount} configured · {enabledCount} enabled · {runningCount} running.
-            Fresh installs start with every profile OFF. Only saved, explicitly enabled devices use the shared TCP listener on port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}.
-          </p>
+    <div className="mx-auto w-full max-w-[1760px] space-y-5 overflow-x-hidden">
+      <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{status && !error ? "Simulator API online" : "Connecting to simulator"}
+            </span>
+            <span className="text-xs text-slate-400">Shared Modbus TCP · Port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}</span>
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Smart Energy Simulator</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Operate inverter, meter and controller profiles from one Modbus TCP endpoint. Only configured devices explicitly enabled by the operator are started.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={addSimulatorDevices}
-            disabled={Boolean(working.create) || deviceEntries.length === 0}
-          >
-            {working.create ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CirclePlus className="h-4 w-4" />}
-            {working.create ? "Creating…" : "Add EMS devices"}
-          </Button>
-          <Button variant="outline" onClick={() => void load()} disabled={refreshing || loading}>
-            {refreshing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            {refreshing ? "Refreshing…" : "Reload status"}
-          </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="text-xs text-slate-500 sm:mr-2 sm:text-right"><p className="font-medium text-slate-700">Last updated</p><p>{lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : "Waiting for first sync"}</p></div>
+          <Button variant="outline" onClick={() => void load()} disabled={refreshing || loading} className="h-10">{refreshing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Refresh</Button>
+          <Button onClick={addSimulatorDevices} disabled={Boolean(working.create) || deviceEntries.length === 0} className="h-10">{working.create ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CirclePlus className="h-4 w-4" />}{working.create ? "Adding devices…" : "Add EMS devices"}</Button>
         </div>
       </section>
 
       <ErrorBanner message={error} />
-      {pollError && (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Live status may be stale. Automatic refresh will retry: {pollError}
-        </div>
-      )}
-      {lastUpdatedAt && (
-        <p className="text-right text-xs text-slate-500">
-          Last status update: {new Date(lastUpdatedAt).toLocaleTimeString()}
-        </p>
+      {pollError && <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span>Live status may be stale. Automatic refresh will retry: {pollError}</span></div>}
+
+      {deviceEntries.length > 0 && (
+        <section aria-label="Simulator fleet summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {[
+            { label: "Total devices", value: deviceEntries.length, icon: Layers, tone: "blue", onClick: () => { setStateFilter("all"); setConfigurationFilter("all"); setDeviceSearch(""); } },
+            { label: "Configured", value: configuredCount, icon: Settings2, tone: "violet", onClick: () => { setConfigurationFilter(configurationFilter === "configured" ? "all" : "configured"); setStateFilter("all"); } },
+            { label: "Running", value: runningCount, icon: Play, tone: "green", onClick: () => { setStateFilter(stateFilter === "RUNNING" ? "all" : "RUNNING"); setConfigurationFilter("all"); } },
+            { label: "Stopped", value: stoppedCount, icon: Square, tone: "slate", onClick: () => { setStateFilter(stateFilter === "STOPPED" ? "all" : "STOPPED"); setConfigurationFilter("all"); } },
+            { label: "Errors", value: errorCount, icon: CircleAlert, tone: "red", onClick: () => { setStateFilter(stateFilter === "ERROR" ? "all" : "ERROR"); setConfigurationFilter("all"); } },
+          ].map(({ label, value, icon: Icon, tone, onClick }) => (
+            <button key={label} type="button" onClick={onClick} className={`group flex min-w-0 items-center gap-3 rounded-2xl border p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-4 ${
+              tone === "blue" ? "border-blue-100 bg-blue-50/80" : tone === "violet" ? "border-violet-100 bg-violet-50/80" : tone === "green" ? "border-emerald-100 bg-emerald-50/80" : tone === "red" ? "border-rose-100 bg-rose-50/80" : "border-slate-200 bg-slate-50"
+            }`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white shadow-sm ${
+                tone === "blue" ? "text-blue-600" : tone === "violet" ? "text-violet-600" : tone === "green" ? "text-emerald-600" : tone === "red" ? "text-rose-600" : "text-slate-600"
+              }`}><Icon className="h-5 w-5" /></span>
+              <span className="min-w-0"><span className="block text-2xl font-bold leading-none tracking-tight text-slate-950 tabular-nums">{value}</span><span className="mt-1 block truncate text-xs font-medium text-slate-600">{label}</span></span>
+            </button>
+          ))}
+        </section>
       )}
 
       {loading && deviceEntries.length === 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Card key={index} className="animate-pulse">
-              <CardHeader className="space-y-3">
-                <div className="h-4 w-2/5 rounded bg-slate-200" />
-                <div className="h-3 w-3/5 rounded bg-slate-100" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="h-8 rounded bg-slate-100" />
-                <div className="h-8 rounded bg-slate-100" />
-                <div className="h-8 w-2/3 rounded bg-slate-100" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Card key={index} className="animate-pulse rounded-2xl border-slate-200"><CardHeader className="space-y-3 p-4"><div className="h-12 w-12 rounded-xl bg-slate-200" /><div className="h-4 w-2/5 rounded bg-slate-200" /><div className="h-3 w-3/5 rounded bg-slate-100" /><div className="h-16 rounded-xl bg-slate-100" /></CardHeader></Card>)}</div>
       )}
-
-      {!loading && error && deviceEntries.length === 0 && (
-        <EmptyState
-          title="Unable to load simulators"
-          description="The simulator status request failed. Check the API connection and retry."
-          action={<Button variant="outline" onClick={() => void load()}>Retry</Button>}
-        />
-      )}
-
-      {!loading && !error && deviceEntries.length === 0 && (
-        <EmptyState
-          title="No simulator devices found"
-          description="The simulator API returned an empty device catalogue. Check the backend runtime and reload."
-          action={<Button variant="outline" onClick={() => void load()}>Retry</Button>}
-        />
-      )}
+      {!loading && error && deviceEntries.length === 0 && <EmptyState title="Unable to load simulators" description="The simulator status request failed. Check the API connection and retry." action={<Button variant="outline" onClick={() => void load()}>Retry</Button>} />}
+      {!loading && !error && deviceEntries.length === 0 && <EmptyState title="No simulator devices found" description="The simulator API returned an empty device catalogue. Check the backend runtime and reload." action={<Button variant="outline" onClick={() => void load()}>Retry</Button>} />}
 
       {deviceEntries.length > 0 && (
-        <Card>
-          <CardContent className="flex flex-col gap-3 pt-4 lg:flex-row lg:items-center">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={deviceSearch}
-                onChange={(event) => setDeviceSearch(event.target.value)}
-                placeholder="Search model, manufacturer, key, port or Slave ID…"
-                className="pl-9"
-                aria-label="Search simulator devices"
-              />
-            </div>
-            <Field label="Device type" className="min-w-[150px]">
-              <Select
-                value={roleFilter}
-                onChange={(event) => setRoleFilter(event.target.value)}
-                options={[
-                  { value: "all", label: "All types" },
-                  { value: "inverter", label: "Inverters" },
-                  { value: "meter", label: "Meters" },
-                  { value: "controller", label: "Controllers" },
-                ]}
-              />
-            </Field>
-            <Field label="Runtime status" className="min-w-[150px]">
-              <Select
-                value={stateFilter}
-                onChange={(event) => setStateFilter(event.target.value)}
-                options={[
-                  { value: "all", label: "All statuses" },
-                  { value: "RUNNING", label: "Running" },
-                  { value: "STOPPED", label: "Stopped" },
-                  { value: "ERROR", label: "Error" },
-                ]}
-              />
-            </Field>
-            <div className="flex shrink-0 items-center gap-1 self-end rounded-lg border border-slate-200 p-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === "grid" ? "secondary" : "ghost"}
-                aria-pressed={viewMode === "grid"}
-                onClick={() => setViewMode("grid")}
-                title="Grid view"
-              >
-                <LayoutGrid className="h-4 w-4" /> Grid
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={viewMode === "list" ? "secondary" : "ghost"}
-                aria-pressed={viewMode === "list"}
-                onClick={() => setViewMode("list")}
-                title="List view"
-              >
-                <List className="h-4 w-4" /> List
-              </Button>
-            </div>
+        <Card className="rounded-2xl border-slate-200 shadow-sm">
+          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 xl:flex-row xl:items-end">
+            <div className="min-w-0 flex-1"><label htmlFor="simulator-device-search" className="mb-1.5 block text-xs font-semibold text-slate-600">Search devices</label><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="simulator-device-search" value={deviceSearch} onChange={(event) => setDeviceSearch(event.target.value)} placeholder="Name, manufacturer, model, IP or Slave ID…" className="h-10 rounded-xl pl-9" aria-label="Search simulator devices" /></div></div>
+            <Field label="Device type" className="min-w-0 xl:w-40"><Select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} options={[{ value: "all", label: "All device types" }, { value: "inverter", label: "Inverters" }, { value: "meter", label: "Meters" }, { value: "controller", label: "Controllers" }]} /></Field>
+            <Field label="Runtime status" className="min-w-0 xl:w-40"><Select value={stateFilter} onChange={(event) => setStateFilter(event.target.value)} options={[{ value: "all", label: "All statuses" }, { value: "RUNNING", label: "Running" }, { value: "STOPPED", label: "Stopped" }, { value: "ERROR", label: "Error" }]} /></Field>
+            <Field label="Configuration" className="min-w-0 xl:w-40"><Select value={configurationFilter} onChange={(event) => setConfigurationFilter(event.target.value)} options={[{ value: "all", label: "All configurations" }, { value: "configured", label: "Configured" }, { value: "setup", label: "Setup required" }]} /></Field>
+            <div className="flex items-center justify-between gap-3 xl:justify-end"><span className="text-xs text-slate-500">{filteredDeviceEntries.length} of {deviceEntries.length} devices</span><div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+              <Button type="button" size="icon" variant={viewMode === "grid" ? "default" : "ghost"} aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")} title="Grid view" aria-label="Grid view" className="h-8 w-9 rounded-lg"><LayoutGrid className="h-4 w-4" /></Button>
+              <Button type="button" size="icon" variant={viewMode === "list" ? "default" : "ghost"} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} title="List view" aria-label="List view" className="h-8 w-9 rounded-lg"><List className="h-4 w-4" /></Button>
+            </div></div>
           </CardContent>
         </Card>
       )}
 
       {deviceEntries.length > 0 && (
-        <div className={viewMode === "grid" ? "grid gap-5 xl:grid-cols-2" : "grid grid-cols-1 gap-3"}>
+        <div className={viewMode === "grid" ? "grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3" : "grid grid-cols-1 gap-3"}>
           {filteredDeviceEntries.length === 0 ? (
             <Card>
               <EmptyState
@@ -889,7 +827,6 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
           const busy = Boolean(working[key]);
-          const expanded = Boolean(expandedDevices[key]);
           const form = forms[key] || formFromStatus(deviceStatus);
           const capabilities = deviceStatus.capabilities;
           const powerControl = capabilities?.powerControl;
@@ -919,96 +856,42 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 ? "Controller"
                 : "Device";
           return (
-            <Card key={key} data-testid={`simulator-card-${key}`} className="overflow-hidden">
-              <CardHeader className="gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <CardTitle className="flex items-center gap-2">
-                      <FlaskConical className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{deviceLabel(deviceStatus)}</span>
-                    </CardTitle>
-                    <CardDescription className="mt-1">
-                      <span className="font-mono">{capabilities?.profile?.identifier || "—"}</span>
-                      {" · "}
-                      {describeCapabilities(capabilities)}
-                    </CardDescription>
+            <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setCo              <CardHeader className="min-w-0 gap-4 p-4 sm:p-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${isInverter ? "bg-amber-50 text-amber-600 ring-amber-100" : isMeter ? "bg-blue-50 text-blue-600 ring-blue-100" : "bg-violet-50 text-violet-600 ring-violet-100"}`}><DeviceTypeIcon device={deviceStatus} className="h-6 w-6" /></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2"><CardTitle className="min-w-0 text-[15px] font-bold leading-snug tracking-tight text-slate-950">{deviceLabel(deviceStatus)}</CardTitle>
+                      <Badge className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide shadow-none ${running ? "border border-emerald-200 bg-emerald-50 text-emerald-700" : deviceStatus.state === "ERROR" ? "border border-rose-200 bg-rose-50 text-rose-700" : "border border-slate-200 bg-slate-100 text-slate-600"}`}>{running ? "Running" : deviceStatus.state === "ERROR" ? "Error" : "Stopped"}</Badge>
+                    </div>
+                    <CardDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-slate-500"><span>{roleLabel}</span><span>·</span><span className="font-mono">{capabilities?.profile?.identifier || key}</span>{linked && <span className="font-semibold text-emerald-700">· EMS linked</span>}</CardDescription>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
-                    <Badge className={running ? "bg-emerald-600 text-white" : deviceStatus.state === "ERROR" ? "bg-rose-600 text-white" : "bg-slate-500 text-white"}>
-                      {deviceStatus.state || "STOPPED"}
-                    </Badge>
-                    <Badge variant="outline">{roleLabel}</Badge>
-                    <Badge className={configured ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}>
-                      {configured ? "CONFIGURED" : "SETUP REQUIRED"}
-                    </Badge>
-                    <Badge className={desiredEnabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}>
-                      DESIRED {desiredEnabled ? "ON" : "OFF"}
-                    </Badge>
+                  <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900" onClick={() => setConfiguringDeviceKey(key)} aria-label={`Configure ${deviceLabel(deviceStatus)}`} title="Configure device"><Settings2 className="h-4 w-4" /></Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${configured ? "border-sky-200 bg-sky-50 text-sky-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>{configured ? <CircleCheck className="mr-1 h-3 w-3" /> : <CircleAlert className="mr-1 h-3 w-3" />}{configured ? "Configured" : "Setup required"}</Badge>
+                  <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${desiredEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}><Power className="mr-1 h-3 w-3" />Desired {desiredEnabled ? "ON" : "OFF"}</Badge>
+                  {conflictWith && <Badge className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] text-rose-700 shadow-none"><CircleAlert className="mr-1 h-3 w-3" />Slave ID conflict</Badge>}
+                </div>
+                <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-100 bg-slate-50/90 py-2.5">
+                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Network className="h-3 w-3" />Slave ID</p><p className="mt-1 truncate text-sm font-bold text-slate-800" title={(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}>{(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</p></div>
+                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Wifi className="h-3 w-3" />TCP Port</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.port ?? MODBUS_TCP_PORT}</p></div>
+                  <div className="min-w-0 px-2.5"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Database className="h-3 w-3" />Registers</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.servedRegisterCount ?? 0}<span className="font-medium text-slate-400"> / {deviceStatus.registerCount ?? 0}</span></p></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Activity className="h-3 w-3" />Last request</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}</p></div>
+                  <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Clock className="h-3 w-3" />Last tick</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "Not started"}</p></div>
+                </div>
+                {deviceStatus.lastError?.message && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{deviceStatus.lastError.message}</span></div>}
+                <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
+                  <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setConfiguringDeviceKey(key)}><Settings2 className="h-4 w-4" />Configure</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setValuesKey(key); document.getElementById("simulator-live-values")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Activity className="h-4 w-4" />Live values</Button>
+                    {running ? <Button type="button" variant="destructive" size="sm" className="h-9 rounded-xl" onClick={() => stop(key)} disabled={busy}>{working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}{working[key] === "stop" ? "Stopping…" : "Stop"}</Button> : <Button type="button" size="sm" className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => start(key)} disabled={busy || !configured}>{working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{working[key] === "start" ? "Starting…" : desiredEnabled ? "Retry start" : "Start"}</Button>}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
-                    <span className="font-mono">{deviceStatus.host}:{deviceStatus.port}</span>
-                    <span>Slave IDs: {(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</span>
-                    <span>{deviceStatus.servedRegisterCount ?? 0}/{deviceStatus.registerCount ?? 0} registers</span>
-                    {linked && <span className="text-emerald-700">EMS linked</span>}
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setExpandedDevices((current) => ({ ...current, [key]: !current[key] }))}
-                    aria-expanded={expanded}
-                  >
-                    {expanded ? "Hide configuration" : "Configure"}
-                  </Button>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Listener</p>
-                    <p className={`mt-1 text-sm font-semibold ${running ? "text-emerald-700" : deviceStatus.state === "ERROR" ? "text-rose-700" : "text-slate-700"}`}>
-                      {running ? "Active · TCP" : deviceStatus.state === "ERROR" ? "Fault" : "Stopped"}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Desired state</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-800">{desiredEnabled ? "ON · recover on boot" : "OFF · manual start"}</p>
-                  </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Last Modbus request</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-800">
-                      {deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Last simulation tick</p>
-                    <p className="mt-1 text-sm font-semibold text-slate-800">
-                      {deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "Not started"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                  <p className="text-xs text-slate-500">
-                    {configured
-                      ? (desiredEnabled
-                        ? "Saved configuration · enabled for automatic restart recovery."
-                        : "Saved configuration · currently disabled.")
-                      : "Setup required · configure this profile and Save before starting it."}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {running ? (
-                      <Button variant="destructive" size="sm" onClick={() => stop(key)} disabled={busy}>
-                        {working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-                        {working[key] === "stop" ? "Stopping…" : "Stop"}
-                      </Button>
-                    ) : (
-                      <Button size="sm" onClick={() => start(key)} disabled={busy || !configured}>
-                        {working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                        {working[key] === "start" ? "Starting…" : desiredEnabled ? "Retry start" : "Start"}
-                      </Button>
-                    )}
-                    {desiredEnabled && !running && (
-                      <Button variant="outline" size="sm" onClick={() => stop(key)} disabled={busy}>
-                        Disable
+              </CardHeader>
+ Disable
                       </Button>
                     )}
                   </div>
@@ -1017,8 +900,12 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <p className="text-xs text-rose-700" role="alert">{deviceStatus.lastError.message}</p>
                 )}
               </CardHeader>
-              {expanded && (
-              <CardContent className="space-y-4 border-t border-slate-100 pt-4">
+              <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto rounded-2xl border-slate-200 p-0 sm:max-h-[88vh]">
+                <DialogHeader className="sticky top-0 z-10 border-b border-slate-200 bg-white px-5 py-4 pr-12 text-left">
+                  <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-950"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700"><DeviceTypeIcon device={deviceStatus} className="h-5 w-5" /></span>Configure {deviceLabel(deviceStatus)}</DialogTitle>
+                  <DialogDescription>Connection, register profile and simulation settings. Saving configuration does not start the device.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 px-5 py-5">
                 <ErrorBanner message={formErrors[key]} />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <Field label="Shared bind address" hint="All profiles use one bind address. Configure it globally with SIMULATOR_BIND_ADDRESS.">
@@ -1197,7 +1084,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith) || !(form.unitIds || []).length}>
+                  <Button variant="outline" size="sm" onClick={async () => { const result = await save(key); if (result) setConfiguringDeviceKey(null); }} disabled={busy || Boolean(conflictWith) || !(form.unitIds || []).length}>
                     {working[key] === "save" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                     {working[key] === "save" ? "Saving…" : "Save"}
                   </Button>
@@ -1219,24 +1106,24 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <KeyValue label="Last request" value={deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "—"} />
                   <KeyValue label="Last tick" value={deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "—"} />
                 </div>
-              </CardContent>
-              )}
-            </Card>
+                </div>
+              </DialogContent>
+            </Dialog>
           );
         })}
         </div>
       )}
 
       {deviceEntries.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-4 w-4" /> Live values
-              <Badge variant="outline">{selectedValues.length}</Badge>
-            </CardTitle>
-            <CardDescription>Snapshot served by the selected simulator. Only the selected device and EM500 tariff state are polled; refresh pauses when this page is hidden.</CardDescription>
+        <Card id="simulator-live-values" className="scroll-mt-24 overflow-hidden rounded-2xl border-slate-200 shadow-sm">
+          <CardHeader className="gap-3 border-b border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <div className="min-w-0">
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-950"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100 text-blue-700"><Activity className="h-5 w-5" /></span>Live register values <Badge variant="outline" className="rounded-full bg-white">{selectedValues.length}</Badge></CardTitle>
+              <CardDescription className="mt-1">Live snapshot from one selected simulator. Polling pauses when this page is hidden.</CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${selectedValuesRunning ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${selectedValuesRunning ? "bg-emerald-500" : "bg-slate-400"}`} />{selectedValuesRunning ? "Device running" : "Device stopped"}</span><span>Auto refresh · 3 seconds</span></div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-4">
               <Field label="Device" className="min-w-[260px] flex-1">
                 <SearchableSelect
@@ -1285,7 +1172,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               />
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left text-sm" aria-label="Live register values">
+                <table className="min-w-[680px] w-full text-left text-sm" aria-label="Live register values">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-3 py-2">Register</th>
