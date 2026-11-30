@@ -28,6 +28,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
       baudRate: String(config?.baudRate || 9600),
       parity: config?.parity || "even",
       stopBits: String(config?.stopBits || 1),
+      maxReadQuantity: String(config?.maxReadQuantity ?? 125),
       unitIds: (config?.unitIds || device.unitIds || [device.unitId]).join(", "),
     });
     setError("");
@@ -58,7 +59,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
         if (ids.some(id => !/^\d+$/.test(id))) throw new Error("Enter comma-separated Slave IDs (1–247).");
         result = await api.configureSimulatorRtu(deviceKey, {
           path: form.path, baudRate: Number(form.baudRate), parity: form.parity,
-          stopBits: Number(form.stopBits), unitIds: ids.map(Number),
+          stopBits: Number(form.stopBits), unitIds: ids.map(Number), maxReadQuantity: Number(form.maxReadQuantity),
         });
       } else result = await (action === "start" ? api.startSimulatorRtu(deviceKey) : api.stopSimulatorRtu(deviceKey));
       onChange(deviceKey, result.data);
@@ -102,7 +103,11 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
             <Field label="RTU Slave IDs" hint="Comma-separated, 1–247. Every profile on the same adapter must use the same line settings and unique IDs. Data bits: 8.">
               <Input value={form.unitIds || ""} onChange={e => update("unitIds", e.target.value)} disabled={running || busy} />
             </Field>
-            {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+            <Field label="Max read quantity" hint="Default 125 words; lower only for device-specific tests.">
+              <Input type="number" min="1" max="125" step="1" value={form.maxReadQuantity || ""} onChange={e => update("maxReadQuantity", e.target.value)} disabled={running || busy} />
+            </Field>
+            <p className="text-xs text-slate-500">RTU has its own simulation instance. Simulation inputs are copied from the profile's current TCP configuration when RTU starts; later TCP changes do not alter the running RTU instance.</p>
+            {error && <p role="alert" className="text-sm text-rose-700">{error}</p>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" onClick={() => void run("save")} disabled={busy || running || !form.path}>Save RTU setup</Button>
               <Button type="button" variant={running ? "destructive" : "outline"} onClick={() => void run(running ? "stop" : "start")} disabled={busy || !state?.configured}>{running ? "Stop RTU" : "Start saved setup"}</Button>
