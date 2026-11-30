@@ -170,6 +170,23 @@ class SimulatorDevice {
     this.lastTickAt = null;
     this.lastRequestAt = null;
     this.lastError = null;
+    this.requestMetrics = {
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      readRequests: 0,
+      writeRequests: 0,
+      totalDurationMs: 0,
+      lastRequestAt: null,
+      lastResponseAt: null,
+      lastDurationMs: null,
+      lastFunctionCode: null,
+      lastUnitId: null,
+      lastAddress: null,
+      lastQuantity: null,
+      lastError: null,
+      perUnitId: {},
+    };
     this.state = SIMULATOR_STATES.STOPPED;
     this.startedAt = null;
     // Desired state is durable in SQLite; runtime state is process-local.
@@ -427,32 +444,140 @@ class SimulatorDevice {
     return this.getStatus();
   }
 
+  trackRequest(operation, functionCode, address, quantity, unitId, handler) {
+    const startedAt = process.hrtime.bigint();
+    const requestedAt = new Date();
+    const metrics = this.requestMetrics;
+    const unitKey = Number.isInteger(unitId) ? String(unitId) : 'unknown';
+    const unitMetrics = metrics.perUnitId[unitKey] || {
+      totalRequests: 0,
+      successfulRequests: 0,
+      failedRequests: 0,
+      readRequests: 0,
+      writeRequests: 0,
+      totalDurationMs: 0,
+      lastRequestAt: null,
+      lastResponseAt: null,
+      lastDurationMs: null,
+      lastFunctionCode: null,
+      lastAddress: null,
+      lastQuantity: null,
+      lastError: null,
+    };
+
+    metrics.totalRequests += 1;
+    unitMetrics.totalRequests += 1;
+    if (operation === 'READ') {
+      metrics.readRequests += 1;
+      unitMetrics.readRequests += 1;
+    } else {
+      metrics.writeRequests += 1;
+      unitMetrics.writeRequests += 1;
+    }
+    metrics.lastRequestAt = requestedAt;
+    metrics.lastFunctionCode = functionCode;
+    metrics.lastUnitId = Number.isInteger(unitId) ? unitId : null;
+    metrics.lastAddress = Number.isInteger(address) ? address : null;
+    metrics.lastQuantity = Number.isInteger(quantity) ? quantity : null;
+    unitMetrics.lastRequestAt = requestedAt;
+    unitMetrics.lastFunctionCode = functionCode;
+    unitMetrics.lastAddress = Number.isInteger(address) ? address : null;
+    unitMetrics.lastQuantity = Number.isInteger(quantity) ? quantity : null;
+    this.lastRequestAt = requestedAt;
+
+    try {
+      const result = handler();
+      const elapsedMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(2));
+      metrics.successfulRequests += 1;
+      metrics.totalDurationMs += elapsedMs;
+      metrics.lastResponseAt = new Date();
+      metrics.lastDurationMs = elapsedMs;
+      metrics.lastError = null;
+      unitMetrics.successfulRequests += 1;
+      unitMetrics.totalDurationMs += elapsedMs;
+      unitMetrics.lastResponseAt = metrics.lastResponseAt;
+      unitMetrics.lastDurationMs = elapsedMs;
+      unitMetrics.lastError = null;
+      metrics.perUnitId[unitKey] = unitMetrics;
+      return result;
+    } catch (error) {
+      const elapsedMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(2));
+      const failure = {
+        code: error?.modbusErrorCode !== undefined
+          ? `MODBUS_EXCEPTION_${error.modbusErrorCode}`
+          : error?.code || 'MODBUS_ERROR',
+        message: String(error?.message || 'Modbus request failed.').slice(0, 500),
+      };
+      metrics.failedRequests += 1;
+      metrics.totalDurationMs += elapsedMs;
+      metrics.lastResponseAt = new Date();
+      metrics.lastDurationMs = elapsedMs;
+      metrics.lastError = failure;
+      unitMetrics.failedRequests += 1;
+      unitMetrics.totalDurationMs += elapsedMs;
+      unitMetrics.lastResponseAt = metrics.lastResponseAt;
+      unitMetrics.lastDurationMs = elapsedMs;
+      unitMetrics.lastError = failure;
+      metrics.perUnitId[unitKey] = unitMetrics;
+      throw error;
+    }
+  }
+
   createVector() {
     return {
-      getCoil: (address, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
-      getDiscreteInput: (address, unitId) => this.unavailable(REGISTER_TYPES.DISCRETE_INPUT, address, unitId),
-      getHoldingRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
-        ? this.read(REGISTER_TYPES.HOLDING, address, unitId)
-        : this.unsupportedFunction(3, unitId),
-      getInputRegister: (address, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
-        ? this.read(REGISTER_TYPES.INPUT, address, unitId)
-        : this.unsupportedFunction(4, unitId),
-      getMultipleHoldingRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 3)
-        ? this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId)
-        : this.unsupportedFunction(3, unitId),
-      getMultipleInputRegisters: (address, length, unitId) => this.supportsFunctionCode('readFunctionCodes', 4)
-        ? this.readMany(REGISTER_TYPES.INPUT, address, length, unitId)
-        : this.unsupportedFunction(4, unitId),
-      setCoil: (address, _value, unitId) => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
-      setRegister: (address, value, unitId) => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId, 6),
-      setRegisterArray: (address, values, unitId) =>
-        this.write(REGISTER_TYPES.HOLDING, address, values, unitId, 16),
-      readDeviceIdentification: () => ({
-        0x00: this.model?.manufacturer || 'Zero Export',
-        0x01: this.deviceType,
-        0x02: '1.0.0',
-        0x03: 'Zero Export device simulator',
-      }),
+      getCoil: (address, unitId) => this.trackRequest(
+        'READ', 1, address, 1, unitId,
+        () => this.unavailable(REGISTER_TYPES.COIL, address, unitId),
+      ),
+      getDiscreteInput: (address, unitId) => this.trackRequest(
+        'READ', 2, address, 1, unitId,
+        () => this.unavailable(REGISTER_TYPES.DISCRETE_INPUT, address, unitId),
+      ),
+      getHoldingRegister: (address, unitId) => this.trackRequest(
+        'READ', 3, address, 1, unitId,
+        () => this.supportsFunctionCode('readFunctionCodes', 3)
+          ? this.read(REGISTER_TYPES.HOLDING, address, unitId)
+          : this.unsupportedFunction(3, unitId),
+      ),
+      getInputRegister: (address, unitId) => this.trackRequest(
+        'READ', 4, address, 1, unitId,
+        () => this.supportsFunctionCode('readFunctionCodes', 4)
+          ? this.read(REGISTER_TYPES.INPUT, address, unitId)
+          : this.unsupportedFunction(4, unitId),
+      ),
+      getMultipleHoldingRegisters: (address, length, unitId) => this.trackRequest(
+        'READ', 3, address, length, unitId,
+        () => this.supportsFunctionCode('readFunctionCodes', 3)
+          ? this.readMany(REGISTER_TYPES.HOLDING, address, length, unitId)
+          : this.unsupportedFunction(3, unitId),
+      ),
+      getMultipleInputRegisters: (address, length, unitId) => this.trackRequest(
+        'READ', 4, address, length, unitId,
+        () => this.supportsFunctionCode('readFunctionCodes', 4)
+          ? this.readMany(REGISTER_TYPES.INPUT, address, length, unitId)
+          : this.unsupportedFunction(4, unitId),
+      ),
+      setCoil: (address, value, unitId) => this.trackRequest(
+        'WRITE', 5, address, 1, unitId,
+        () => this.unavailable(REGISTER_TYPES.COIL, address, unitId, value),
+      ),
+      setRegister: (address, value, unitId) => this.trackRequest(
+        'WRITE', 6, address, 1, unitId,
+        () => this.write(REGISTER_TYPES.HOLDING, address, [value], unitId, 6),
+      ),
+      setRegisterArray: (address, values, unitId) => this.trackRequest(
+        'WRITE', 16, address, values.length, unitId,
+        () => this.write(REGISTER_TYPES.HOLDING, address, values, unitId, 16),
+      ),
+      readDeviceIdentification: (...args) => this.trackRequest(
+        'READ', 43, null, null, args.length > 0 ? args[args.length - 1] : undefined,
+        () => ({
+          0x00: this.model?.manufacturer || 'Zero Export',
+          0x01: this.deviceType,
+          0x02: '1.0.0',
+          0x03: 'Zero Export device simulator',
+        }),
+      ),
     };
   }
 
@@ -1249,6 +1374,23 @@ class SimulatorDevice {
       lastTickAt: this.lastTickAt,
       tickCount: this.tickCount,
       lastError: this.lastError,
+      communication: {
+        ...this.requestMetrics,
+        averageDurationMs: this.requestMetrics.totalRequests > 0
+          ? Number((this.requestMetrics.totalDurationMs / this.requestMetrics.totalRequests).toFixed(2))
+          : null,
+        perUnitId: Object.fromEntries(
+          Object.entries(this.requestMetrics.perUnitId).map(([unitId, metrics]) => [
+            unitId,
+            {
+              ...metrics,
+              averageDurationMs: metrics.totalRequests > 0
+                ? Number((metrics.totalDurationMs / metrics.totalRequests).toFixed(2))
+                : null,
+            },
+          ]),
+        ),
+      },
       registerCount: this.profile.registers.length,
       servedRegisterCount: this.values.size,
       readBlocks: this.readBlocks(),
@@ -1296,6 +1438,7 @@ class SimulatorDevice {
         name: profile.name || this.deviceType,
         manufacturer: profile.manufacturer || null,
         model: profile.model || null,
+        maxReadQuantity: profile.maxReadQuantity || 125,
       },
       readFunctionCodes: Array.isArray(simulator.readFunctionCodes) ? [...simulator.readFunctionCodes] : [3, 4],
       writeFunctionCodes: Array.isArray(simulator.writeFunctionCodes) ? [...simulator.writeFunctionCodes] : [6, 16],

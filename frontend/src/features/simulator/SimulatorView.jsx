@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRightLeft, BatteryCharging, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
-  CirclePlus, Clock, Cpu, Database, Gauge, Layers, LayoutGrid, List,
+  CirclePlus, Clock, Cpu, Database, Download, Gauge, Layers, LayoutGrid, List,
   LoaderCircle, Network, Play, Power, RadioTower, RefreshCw, Save, Search, Settings2,
-  Square, Sun, Wifi, Zap,
+  Square, Stethoscope, Sun, Upload, Wifi, Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,92 @@ function hostsOverlap(left, right) {
 function sameEndpoint(left, right) {
   return Number(left.port) === Number(right.port) && hostsOverlap(left.host, right.host);
 }
+
+const REGISTER_FUNCTION_CODES = Object.freeze({
+  COIL: 1,
+  DISCRETE_INPUT: 2,
+  HOLDING_REGISTER: 3,
+  INPUT_REGISTER: 4,
+});
+
+function buildReadPlanPreview(device) {
+  const blocks = Array.isArray(device?.readBlocks) ? device.readBlocks : [];
+  const maxReadQuantity = Math.max(
+    1,
+    Math.min(125, Number(
+      device?.options?.maxReadQuantity
+        ?? device?.capabilities?.profile?.maxReadQuantity
+        ?? 125,
+    ) || 125),
+  );
+  const previousByType = new Map();
+  const gaps = [];
+  const batches = [];
+  let totalValues = 0;
+
+  for (const block of blocks) {
+    const isWordArea = ["HOLDING_REGISTER", "INPUT_REGISTER"].includes(block.registerType);
+    const limit = isWordArea ? maxReadQuantity : 2000;
+    const previous = previousByType.get(block.registerType);
+    if (previous && block.address > previous.address + previous.length) {
+      gaps.push({
+        registerType: block.registerType,
+        start: previous.address + previous.length,
+        end: block.address - 1,
+        length: block.address - previous.address - previous.length,
+      });
+    }
+    previousByType.set(block.registerType, block);
+
+    for (let offset = 0; offset < block.length; offset += limit) {
+      const quantity = Math.min(limit, block.length - offset);
+      batches.push({
+        registerType: block.registerType,
+        functionCode: REGISTER_FUNCTION_CODES[block.registerType] || null,
+        address: block.address + offset,
+        quantity,
+      });
+      totalValues += quantity;
+    }
+  }
+
+  return { batches, gaps, totalValues, maxReadQuantity };
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvCell(value) {
+  let text = value === null || value === undefined ? "" : String(value);
+  const firstCode = text.charCodeAt(0);
+  if ("=+-@".includes(text[0] || "") || firstCode === 9 || firstCode === 13) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function formatUptime(milliseconds) {
+  const totalSeconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return days > 0
+    ? `${days}d ${hours}h ${minutes}m`
+    : hours > 0
+      ? `${hours}h ${minutes}m`
+      : minutes > 0
+        ? `${minutes}m ${seconds}s`
+        : `${seconds}s`;
+}
+
 // Rows rendered in the live values table before asking the user to filter.
 const VALUE_ROW_LIMIT = 300;
 const DEVICE_PAGE_SIZE = 6;
@@ -67,7 +153,9 @@ function formFromStatus(device, previous = {}) {
     ratedFrequencyHz: String(device.options?.ratedFrequencyHz ?? previous.ratedFrequencyHz ?? 50),
     maxReadQuantity: String(
       device.options?.maxReadQuantity
-        ?? (String(previous.maxReadQuantity ?? "").trim() ? previous.maxReadQuantity : 125),
+        ?? (String(previous.maxReadQuantity ?? "").trim()
+          ? previous.maxReadQuantity
+          : device.capabilities?.profile?.maxReadQuantity ?? 125),
     ),
     limit: previous.limit ?? "100",
   };
@@ -209,6 +297,13 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   const [viewMode, setViewMode] = useState("grid");
   const [devicePage, setDevicePage] = useState(1);
   const [configuringDeviceKey, setConfiguringDeviceKey] = useState(null);
+  const [selectedDeviceKeys, setSelectedDeviceKeys] = useState([]);
+  const [diagnosticsKey, setDiagnosticsKey] = useState("");
+  const [diagnosticLogs, setDiagnosticLogs] = useState([]);
+  const [diagnosticLoading, setDiagnosticLoading] = useState(false);
+  const [diagnosticError, setDiagnosticError] = useState("");
+  const [probeResult, setProbeResult] = useState(null);
+  const importInputRef = useRef(null);
 
   useEffect(() => {
     valuesRef.current = values;
@@ -353,6 +448,36 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       ),
     [devices, deviceKeysSignature],
   );
+
+  useEffect(() => {
+    if (!diagnosticsKey) {
+      setDiagnosticLogs([]);
+      setDiagnosticError("");
+      setProbeResult(null);
+      return undefined;
+    }
+    document.getElementById("simulator-diagnostics")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const linked = linkedDevices[diagnosticsKey];
+    if (!linked?._id) {
+      setDiagnosticLogs([]);
+      setDiagnosticError("");
+      return undefined;
+    }
+    let cancelled = false;
+    setDiagnosticLoading(true);
+    setDiagnosticError("");
+    api.listCommunicationLogs(linked._id, { page: 1, limit: 10 })
+      .then((response) => {
+        if (!cancelled) setDiagnosticLogs(response.data || []);
+      })
+      .catch((loadError) => {
+        if (!cancelled) setDiagnosticError(loadError?.message || "Unable to load communication history.");
+      })
+      .finally(() => {
+        if (!cancelled) setDiagnosticLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [diagnosticsKey, linkedDevices]);
 
   // Every selected Slave ID must belong to exactly one profile on the shared endpoint.
   const unitConflicts = useMemo(() => {
@@ -543,9 +668,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     }
 
     const maxReadQuantity = form.maxReadQuantity.trim();
-    if (maxReadQuantity !== "") {
-      payload.options = { ...payload.options, maxReadQuantity: Number(maxReadQuantity) };
-    }
+    const effectiveMaxReadQuantity = maxReadQuantity === ""
+      ? Number(device.capabilities?.profile?.maxReadQuantity ?? 125)
+      : Number(maxReadQuantity);
+    payload.options = { ...payload.options, maxReadQuantity: effectiveMaxReadQuantity };
 
     return run(
       deviceKey,
@@ -578,6 +704,301 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     run(deviceKey, () => api.startSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} started.`, "start");
   const stop = (deviceKey) =>
     run(deviceKey, () => api.stopSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} stopped.`, "stop");
+
+  const toggleDeviceSelection = (deviceKey, checked) => {
+    setSelectedDeviceKeys((current) => checked
+      ? [...new Set([...current, deviceKey])]
+      : current.filter((key) => key !== deviceKey));
+  };
+
+  const visibleDeviceKeys = visibleDeviceEntries.map(([key]) => key);
+  const visibleSelectedCount = visibleDeviceKeys.filter((key) => selectedDeviceKeys.includes(key)).length;
+  const allVisibleSelected = visibleDeviceKeys.length > 0 && visibleSelectedCount === visibleDeviceKeys.length;
+
+  const toggleVisibleSelection = (checked) => {
+    setSelectedDeviceKeys((current) => checked
+      ? [...new Set([...current, ...visibleDeviceKeys])]
+      : current.filter((key) => !visibleDeviceKeys.includes(key)));
+  };
+
+  const bulkPower = async (action) => {
+    const selected = selectedDeviceKeys.filter((key) => status?.devices?.[key]);
+    const eligible = selected.filter((key) => {
+      const device = status.devices[key];
+      return action === "start"
+        ? device.configured === true && device.state !== "RUNNING"
+        : device.state === "RUNNING" || device.enabled === true;
+    });
+    if (eligible.length === 0) {
+      notify(action === "start"
+        ? "Select at least one configured, stopped device to start."
+        : "No selected devices need to be stopped.", "error");
+      return;
+    }
+
+    setWorking((current) => ({ ...current, fleet: action }));
+    const succeeded = [];
+    const failed = [];
+    try {
+      // Sequential requests avoid SQLite write contention and shared-listener races.
+      for (const key of eligible) {
+        try {
+          const response = action === "start"
+            ? await api.startSimulatorDevice(key)
+            : await api.stopSimulatorDevice(key);
+          if (response?.data) {
+            setStatus((current) => current ? ({
+              ...current,
+              devices: { ...current.devices, [key]: response.data },
+            }) : current);
+          }
+          succeeded.push(deviceLabel(status?.devices?.[key]));
+        } catch (operationError) {
+          failed.push(`${deviceLabel(status?.devices?.[key])}: ${operationError?.message || "operation failed"}`);
+        }
+      }
+      await load();
+      setSelectedDeviceKeys([]);
+      notify(
+        `${succeeded.length} device(s) ${action === "start" ? "started" : "stopped"}.${failed.length ? ` Failed: ${failed.join("; ")}` : ""}`,
+        failed.length ? "error" : "success",
+      );
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.fleet;
+        return next;
+      });
+    }
+  };
+
+  const exportConfiguration = () => {
+    const exportedDevices = Object.fromEntries(
+      deviceEntries.map(([key, device]) => {
+        const maxReadQuantity = Number(
+          device.options?.maxReadQuantity
+            ?? device.capabilities?.profile?.maxReadQuantity
+            ?? 125,
+        );
+        return [key, {
+          configured: device.configured === true,
+          host: device.host,
+          port: device.port,
+          unitId: device.unitId,
+          unitIds: device.unitIds || [device.unitId],
+          updateIntervalMs: device.updateIntervalMs,
+          options: { ...(device.options || {}), maxReadQuantity },
+          // Desired power state is informational; importing never changes ON/OFF.
+          desiredEnabled: device.enabled === true,
+        }];
+      }),
+    );
+    const backup = {
+      application: "Automatrix Simulator",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      devices: exportedDevices,
+    };
+    downloadFile(
+      `automatrix-simulator-config-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+      JSON.stringify(backup, null, 2),
+      "application/json;charset=utf-8",
+    );
+    notify("Simulator configuration exported. Device ON/OFF states are not changed by restore.");
+  };
+
+  const importConfiguration = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setWorking((current) => ({ ...current, fleet: "import" }));
+    const allowedOptionKeys = [
+      "ratingKw", "availabilityPct", "loadKw", "mpptCount", "stringCount",
+      "ratedCurrentA", "ratedVoltageV", "ratedFrequencyHz", "zeroFillGaps", "maxReadQuantity",
+    ];
+    const currentByKey = status?.devices || {};
+    let planned = [];
+    try {
+      const backup = JSON.parse(await file.text());
+      if (backup?.schemaVersion !== 1 || !backup.devices || typeof backup.devices !== "object" || Array.isArray(backup.devices)) {
+        throw new Error("Unsupported simulator backup format. Expected schemaVersion 1.");
+      }
+
+      planned = Object.entries(backup.devices)
+        .filter(([, config]) => config?.configured === true)
+        .map(([key, config]) => {
+          const current = currentByKey[key];
+          if (!current) throw new Error(`Unknown simulator profile: ${key}.`);
+          if (config.host && config.host !== current.host) {
+            throw new Error(`${key}: backup bind address differs from this PC. Shared bind address is managed globally and was not changed.`);
+          }
+          if (config.port && Number(config.port) !== Number(current.port)) {
+            throw new Error(`${key}: backup TCP port differs from this PC. Shared TCP port is managed globally and was not changed.`);
+          }
+          const rawUnitIds = (Array.isArray(config.unitIds) ? config.unitIds : [config.unitId]).map(Number);
+          if (new Set(rawUnitIds).size !== rawUnitIds.length) {
+            throw new Error(`${key}: duplicate Slave IDs are not allowed in a backup.`);
+          }
+          const unitIds = rawUnitIds.sort((a, b) => a - b);
+          const unitId = Number(config.unitId ?? unitIds[0]);
+          if (!unitIds.length || unitIds.some((id) => !Number.isInteger(id) || id < 1 || id > 247) || !unitIds.includes(unitId)) {
+            throw new Error(`${key}: invalid or missing Slave ID assignment.`);
+          }
+          const updateIntervalMs = Number(config.updateIntervalMs ?? current.updateIntervalMs);
+          if (!Number.isInteger(updateIntervalMs) || updateIntervalMs < 250 || updateIntervalMs > 60000) {
+            throw new Error(`${key}: update interval must be 250–60000 ms.`);
+          }
+          const options = Object.fromEntries(
+            allowedOptionKeys
+              .filter((optionKey) => config.options && Object.prototype.hasOwnProperty.call(config.options, optionKey))
+              .map((optionKey) => [optionKey, config.options[optionKey]]),
+          );
+          if (options.maxReadQuantity !== undefined && (!Number.isInteger(Number(options.maxReadQuantity)) || Number(options.maxReadQuantity) < 1 || Number(options.maxReadQuantity) > 125)) {
+            throw new Error(`${key}: Max read quantity must be 1–125.`);
+          }
+          if (options.maxReadQuantity !== undefined) options.maxReadQuantity = Number(options.maxReadQuantity);
+          else options.maxReadQuantity = Number(current.capabilities?.profile?.maxReadQuantity ?? 125);
+          return {
+            key,
+            payload: {
+              unitId,
+              unitIds,
+              updateIntervalMs,
+              ...(Object.keys(options).length ? { options } : {}),
+            },
+          };
+        });
+
+      if (planned.length === 0) throw new Error("The backup contains no configured devices to restore.");
+
+      const plannedByKey = new Map(planned.map((entry) => [entry.key, entry.payload]));
+      const owners = new Map();
+      const currentOwners = new Map();
+      for (const [key, current] of Object.entries(currentByKey)) {
+        for (const unitId of (current.unitIds || [current.unitId])) {
+          currentOwners.set(unitId, key);
+        }
+        const effectiveIds = plannedByKey.get(key)?.unitIds || current.unitIds || [current.unitId];
+        for (const unitId of effectiveIds) {
+          if (owners.has(unitId)) {
+            throw new Error(`Slave ID ${unitId} would be assigned to both ${owners.get(unitId)} and ${key}. Resolve the duplicate before importing.`);
+          }
+          owners.set(unitId, key);
+        }
+      }
+      for (const { key, payload } of planned) {
+        for (const unitId of payload.unitIds) {
+          const currentOwner = currentOwners.get(unitId);
+          if (currentOwner && currentOwner !== key && plannedByKey.has(currentOwner)) {
+            const ownerTarget = plannedByKey.get(currentOwner).unitIds;
+            if (!ownerTarget.includes(unitId)) {
+              throw new Error(`Slave ID ${unitId} is currently held by ${currentOwner}. To avoid an unsafe temporary duplicate, reassign that profile first, then retry the restore.`);
+            }
+          }
+        }
+      }
+
+      const previous = new Map(planned.map(({ key }) => {
+        const current = currentByKey[key];
+        return [key, {
+          unitId: current.unitId,
+          unitIds: current.unitIds || [current.unitId],
+          updateIntervalMs: current.updateIntervalMs,
+          ...(Object.keys(current.options || {}).length ? { options: current.options } : {}),
+        }];
+      }));
+      const applied = [];
+      try {
+        for (const { key, payload } of planned) {
+          await api.updateSimulatorDevice(key, payload);
+          applied.push(key);
+        }
+      } catch (restoreError) {
+        const rollbackFailures = [];
+        for (const key of applied.reverse()) {
+          try {
+            await api.updateSimulatorDevice(key, previous.get(key));
+          } catch (rollbackError) {
+            rollbackFailures.push(`${key}: ${rollbackError?.message || "rollback failed"}`);
+          }
+        }
+        const rollbackMessage = rollbackFailures.length
+          ? ` Rollback also failed for ${rollbackFailures.join("; ")}.`
+          : " Previous configurations were restored.";
+        throw new Error(`Restore stopped at the first failed device: ${restoreError?.message || "unknown error"}.${rollbackMessage}`);
+      }
+
+      await load();
+      notify(`Restored configuration for ${planned.length} device(s). Existing ON/OFF states were preserved.`);
+    } catch (restoreError) {
+      notify(restoreError?.message || "Unable to restore simulator configuration.", "error");
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.fleet;
+        return next;
+      });
+    }
+  };
+
+  const exportLiveValues = () => {
+    if (selectedValues.length === 0) return;
+    const rows = [
+      ["Register key", "Register name", "Address", "Data type", "Value", "Unit", "Raw words", "Sampled at"],
+      ...selectedValues.map((value) => [
+        value.registerKey,
+        value.registerName,
+        value.address,
+        value.dataType,
+        value.value,
+        value.unit,
+        (value.rawValues || []).join(" "),
+        value.sampledAt ? new Date(value.sampledAt).toISOString() : "",
+      ]),
+    ];
+    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    downloadFile(`simulator-${activeValuesKey}-registers.csv`, `\uFEFF${csv}`, "text/csv;charset=utf-8");
+  };
+
+  const testConnection = async (deviceKey) => {
+    const linked = linkedDevices[deviceKey];
+    if (!linked?._id) {
+      notify("Create the linked EMS device first to run an actual Modbus polling test.", "error");
+      return;
+    }
+    if (linked.isEnabled !== true || linked.polling?.enabled !== true || !linked.registerProfile) {
+      notify("Enable this linked EMS device and its polling profile before running the connection test.", "error");
+      return;
+    }
+    setWorking((current) => ({ ...current, [deviceKey]: "probe" }));
+    setProbeResult(null);
+    try {
+      const response = await api.pollDevice(linked._id);
+      setProbeResult({ deviceKey, ...response.data });
+      await load();
+      const logs = await api.listCommunicationLogs(linked._id, { page: 1, limit: 10 });
+      setDiagnosticLogs(logs.data || []);
+      notify(
+        `Modbus test passed: ${deviceLabel(status?.devices?.[deviceKey])}, ${response.data?.decodedCount ?? 0} decoded registers, ${response.data?.durationMs ?? 0} ms.`,
+      );
+    } catch (probeError) {
+      setProbeResult({ deviceKey, error: probeError?.message || "Modbus connection test failed." });
+      notify(probeError?.message || "Modbus connection test failed.", "error");
+      try {
+        const logs = await api.listCommunicationLogs(linked._id, { page: 1, limit: 10 });
+        setDiagnosticLogs(logs.data || []);
+      } catch {
+        // Keep the original probe failure visible.
+      }
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next[deviceKey];
+        return next;
+      });
+    }
+  };
 
   const control = (deviceKey, payload, message) =>
     run(deviceKey, () => api.controlSimulatorDevice(deviceKey, payload), message, "control");
@@ -806,7 +1227,48 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
       {deviceEntries.length > 0 && (
         <Card className="rounded-2xl border-slate-200 shadow-sm">
-          <CardContent className="flex flex-col gap-3 p-3 sm:p-4 xl:flex-row xl:items-end">
+          <CardContent className="space-y-4 p-3 sm:p-4">
+            <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={(event) => toggleVisibleSelection(event.target.checked)}
+                    aria-label="Select all visible devices"
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  Select visible ({visibleSelectedCount}/{visibleDeviceKeys.length})
+                </label>
+                <Badge variant="outline" className="bg-white">{selectedDeviceKeys.length} selected</Badge>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => void bulkPower("start")} disabled={!selectedDeviceKeys.length || Boolean(working.fleet)}>
+                  {working.fleet === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}Start selected
+                </Button>
+                <Button size="sm" variant="destructive" onClick={() => void bulkPower("stop")} disabled={!selectedDeviceKeys.length || Boolean(working.fleet)}>
+                  {working.fleet === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}Stop selected
+                </Button>
+                <Button size="sm" variant="outline" onClick={exportConfiguration}>
+                  <Download className="h-4 w-4" />Export config
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()} disabled={Boolean(working.fleet)}>
+                  <Upload className="h-4 w-4" />Import config
+                </Button>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={importConfiguration}
+                  aria-label="Import simulator configuration JSON"
+                />
+                {selectedDeviceKeys.length > 0 && (
+                  <Button size="sm" variant="ghost" onClick={() => setSelectedDeviceKeys([])}>Clear selection</Button>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
             <div className="min-w-0 flex-1"><label htmlFor="simulator-device-search" className="mb-1.5 block text-xs font-semibold text-slate-600">Search devices</label><div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input id="simulator-device-search" value={deviceSearch} onChange={(event) => setDeviceSearch(event.target.value)} placeholder="Name, manufacturer, model, IP or Slave ID…" className="h-10 rounded-xl pl-9" aria-label="Search simulator devices" /></div></div>
             <Field label="Device type" className="min-w-0 xl:w-40"><Select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} options={[{ value: "all", label: "All device types" }, { value: "inverter", label: "Inverters" }, { value: "meter", label: "Meters" }, { value: "controller", label: "Controllers" }]} /></Field>
             <Field label="Runtime status" className="min-w-0 xl:w-40"><Select value={stateFilter} onChange={(event) => setStateFilter(event.target.value)} options={[{ value: "all", label: "All statuses" }, { value: "RUNNING", label: "Running" }, { value: "STOPPED", label: "Stopped" }, { value: "ERROR", label: "Error" }]} /></Field>
@@ -815,6 +1277,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               <Button type="button" size="icon" variant={viewMode === "grid" ? "default" : "ghost"} aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")} title="Grid view" aria-label="Grid view" className="h-8 w-9 rounded-lg"><LayoutGrid className="h-4 w-4" /></Button>
               <Button type="button" size="icon" variant={viewMode === "list" ? "default" : "ghost"} aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")} title="List view" aria-label="List view" className="h-8 w-9 rounded-lg"><List className="h-4 w-4" /></Button>
             </div></div>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -847,7 +1310,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const hasError = deviceStatus.state === "ERROR" || Boolean(deviceStatus.lastError?.message);
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
-          const busy = Boolean(working[key]);
+          const busy = Boolean(working[key] || working.fleet);
+          const communication = deviceStatus.communication || {};
           const form = forms[key] || formFromStatus(deviceStatus);
           const capabilities = deviceStatus.capabilities;
           const powerControl = capabilities?.powerControl;
@@ -882,10 +1346,20 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
               <CardHeader className="min-w-0 space-y-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
+                  <label className="mt-3 inline-flex shrink-0 items-center" title={`Select ${deviceLabel(deviceStatus)}`}>
+                    <input
+                      type="checkbox"
+                      checked={selectedDeviceKeys.includes(key)}
+                      onChange={(event) => toggleDeviceSelection(key, event.target.checked)}
+                      aria-label={`Select ${deviceLabel(deviceStatus)}`}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    />
+                  </label>
                   <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${isInverter ? "bg-amber-50 text-amber-600 ring-amber-100" : isMeter ? "bg-blue-50 text-blue-600 ring-blue-100" : "bg-violet-50 text-violet-600 ring-violet-100"}`}><DeviceTypeIcon device={deviceStatus} className="h-6 w-6" /></div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><CardTitle className="min-w-0 text-[15px] font-bold leading-snug tracking-tight text-slate-950">{deviceLabel(deviceStatus)}</CardTitle>
                       <Badge className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide shadow-none ${running ? "border border-emerald-200 bg-emerald-50 text-emerald-700" : hasError ? "border border-rose-200 bg-rose-50 text-rose-700" : "border border-slate-200 bg-slate-100 text-slate-600"}`}>{running ? "Running" : hasError ? "Error" : "Stopped"}</Badge>
+                      <Badge className={`rounded-full border px-2 py-1 text-[9px] font-semibold shadow-none ${running ? "border-sky-200 bg-sky-50 text-sky-700" : "border-slate-200 bg-white text-slate-500"}`}>TCP {deviceStatus.connectionState || "STOPPED"}</Badge>
                     </div>
                     <CardDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-slate-500"><span>{roleLabel}</span><span>·</span><span className="font-mono">{capabilities?.profile?.identifier || key}</span>{linked && <span className="font-semibold text-emerald-700">· EMS linked</span>}</CardDescription>
                   </div>
@@ -905,10 +1379,21 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Activity className="h-3 w-3" />Last request</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}</p></div>
                   <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Clock className="h-3 w-3" />Last tick</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "Not started"}</p></div>
                 </div>
-                {deviceStatus.lastError?.message && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{deviceStatus.lastError.message}</span></div>}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Requests</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.totalRequests ?? 0}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Success</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.totalRequests ? `${Math.round((communication.successfulRequests / communication.totalRequests) * 100)}%` : "—"}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Avg response</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.averageDurationMs == null ? "—" : `${communication.averageDurationMs} ms`}</p></div>
+                </div>
+                {(deviceStatus.lastError?.message || communication.lastError?.message) && (
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="min-w-0 break-words">{deviceStatus.lastError?.message || communication.lastError?.message}</span>
+                  </div>
+                )}
                 <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                   <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
                   <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:max-w-full sm:flex-wrap sm:justify-end">
+                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setDiagnosticsKey(key)}><Stethoscope className="h-4 w-4" />Diagnostics</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setConfiguringDeviceKey(key)}><Settings2 className="h-4 w-4" />Configure</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setValuesKey(key); document.getElementById("simulator-live-values")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Activity className="h-4 w-4" />Live values</Button>
                     {running ? <Button type="button" variant="destructive" size="sm" className="h-9 rounded-xl" onClick={() => stop(key)} disabled={busy}>{working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}{working[key] === "stop" ? "Stopping…" : "Stop"}</Button> : <Button type="button" size="sm" className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => start(key)} disabled={busy || !configured}>{working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{working[key] === "start" ? "Starting…" : desiredEnabled ? "Retry start" : "Start"}</Button>}
@@ -1015,7 +1500,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       </Field>
                     </>
                   )}
-                  <Field label="Max read quantity" hint="Default: 125 words per read. Lower this only when the device requires smaller batches.">
+                  <Field
+                    label="Max read quantity"
+                    hint={`Effective limit: ${form.maxReadQuantity || deviceStatus.capabilities?.profile?.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the profile default.`}
+                  >
                     <Input
                       type="number"
                       min="1"
@@ -1131,6 +1619,169 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         </div>
       )}
 
+      {diagnosticsKey && status?.devices?.[diagnosticsKey] && (() => {
+        const diagnosticDevice = status.devices[diagnosticsKey];
+        const communication = diagnosticDevice.communication || {};
+        const perUnit = diagnosticDevice.unitIds || [diagnosticDevice.unitId];
+        const readPlan = buildReadPlanPreview(diagnosticDevice);
+        const linked = linkedDevices[diagnosticsKey];
+        return (
+          <Card id="simulator-diagnostics" className="scroll-mt-24 overflow-hidden rounded-2xl border-slate-200 shadow-sm">
+            <CardHeader className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div className="min-w-0">
+                <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-950">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-100 text-violet-700"><Stethoscope className="h-5 w-5" /></span>
+                  Connection diagnostics
+                </CardTitle>
+                <CardDescription className="mt-1">{deviceLabel(diagnosticDevice)} · {diagnosticDevice.host}:{diagnosticDevice.port} · Slave IDs {(diagnosticDevice.unitIds || [diagnosticDevice.unitId]).join(", ")}</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className={diagnosticDevice.connectionState === "LISTENING" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : diagnosticDevice.connectionState === "ERROR" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-slate-200 bg-white text-slate-600"}>
+                  TCP {diagnosticDevice.connectionState || diagnosticDevice.state}
+                </Badge>
+                <Button
+                  size="sm"
+                  onClick={() => void testConnection(diagnosticsKey)}
+                  disabled={!linked?._id || linked.isEnabled !== true || linked.polling?.enabled !== true || !linked.registerProfile || Boolean(working[diagnosticsKey]) || Boolean(working.fleet)}
+                  title={!linked?._id ? "Add EMS devices first" : "Run a real Modbus poll against this simulator"}
+                >
+                  {working[diagnosticsKey] === "probe" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Stethoscope className="h-4 w-4" />}
+                  {working[diagnosticsKey] === "probe" ? "Testing…" : "Test connection"}
+                </Button>
+                <Button size="icon" variant="ghost" aria-label="Close diagnostics" onClick={() => setDiagnosticsKey("")}><span aria-hidden="true">×</span></Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5 p-4 sm:p-5">
+              {!linked?._id && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Create the linked EMS device to enable an actual Modbus polling test and communication history.
+                </div>
+              )}
+              {probeResult?.deviceKey === diagnosticsKey && (
+                <div className={`rounded-xl border px-3 py-2 text-sm ${probeResult.error ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`} role="status">
+                  {probeResult.error
+                    ? probeResult.error
+                    : `Last test passed · ${probeResult.decodedCount} registers decoded · ${probeResult.batchCount} batches · ${probeResult.durationMs} ms`}
+                </div>
+              )}
+              {diagnosticError && <ErrorBanner message={diagnosticError} />}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: "Requests", value: communication.totalRequests ?? 0 },
+                  { label: "Success rate", value: communication.totalRequests ? `${Math.round((communication.successfulRequests / communication.totalRequests) * 100)}%` : "—" },
+                  { label: "Average response", value: communication.averageDurationMs == null ? "—" : `${communication.averageDurationMs} ms` },
+                  { label: "Runtime uptime", value: formatUptime(diagnosticDevice.uptimeMs) },
+                ].map((metric) => (
+                  <div key={metric.label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{metric.label}</p>
+                    <p className="mt-1 truncate text-lg font-bold tabular-nums text-slate-900">{metric.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              <section className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">Slave ID health</h3>
+                  <span className="text-xs text-slate-500">Per-ID request and response counters</span>
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="min-w-[620px] w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                      <tr><th className="px-3 py-2">Slave ID</th><th className="px-3 py-2">Requests</th><th className="px-3 py-2">OK / Failed</th><th className="px-3 py-2">Last FC</th><th className="px-3 py-2">Last response</th><th className="px-3 py-2">Latency</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {perUnit.map((unitId) => {
+                        const stats = communication.perUnitId?.[String(unitId)] || {};
+                        return (
+                          <tr key={unitId}>
+                            <td className="px-3 py-2 font-mono font-semibold">{unitId}</td>
+                            <td className="px-3 py-2 tabular-nums">{stats.totalRequests ?? 0}</td>
+                            <td className="px-3 py-2 tabular-nums"><span className="text-emerald-700">{stats.successfulRequests ?? 0}</span> / <span className="text-rose-700">{stats.failedRequests ?? 0}</span></td>
+                            <td className="px-3 py-2 font-mono">{stats.lastFunctionCode ? `FC${String(stats.lastFunctionCode).padStart(2, "0")}` : "—"}</td>
+                            <td className="px-3 py-2">{stats.lastResponseAt ? new Date(stats.lastResponseAt).toLocaleTimeString() : "—"}</td>
+                            <td className="px-3 py-2 tabular-nums">{stats.lastDurationMs == null ? "—" : `${stats.lastDurationMs} ms`}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {communication.lastError?.message && (
+                  <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span><strong>{communication.lastError.code}</strong> · {communication.lastError.message}</span>
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">Read plan preview</h3>
+                  <Badge variant="outline">{readPlan.batches.length} batches · {readPlan.totalValues} values · max {readPlan.maxReadQuantity}</Badge>
+                </div>
+                <p className="text-xs text-slate-500">Preview uses the device profile's effective batch limit. Gaps are intentionally kept in separate reads.</p>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="min-w-[540px] w-full text-left text-xs">
+                    <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                      <tr><th className="px-3 py-2">Batch</th><th className="px-3 py-2">Function</th><th className="px-3 py-2">Address</th><th className="px-3 py-2">Quantity</th><th className="px-3 py-2">Register area</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {readPlan.batches.slice(0, 80).map((batch, index) => (
+                        <tr key={`${batch.registerType}-${batch.address}`}>
+                          <td className="px-3 py-2 tabular-nums">{index + 1}</td>
+                          <td className="px-3 py-2 font-mono">FC{String(batch.functionCode).padStart(2, "0")}</td>
+                          <td className="px-3 py-2 font-mono">{batch.address}</td>
+                          <td className="px-3 py-2 tabular-nums">{batch.quantity}</td>
+                          <td className="px-3 py-2">{batch.registerType}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {readPlan.batches.length > 80 && <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">Showing first 80 of {readPlan.batches.length} batches.</p>}
+                </div>
+                {readPlan.gaps.length > 0 && (
+                  <p className="text-xs text-amber-700">{readPlan.gaps.length} register gap(s) detected; the planner avoids crossing unmapped addresses.</p>
+                )}
+              </section>
+
+              <section className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900">Recent communication history</h3>
+                  <span className="text-xs text-slate-500">Latest 10 records</span>
+                </div>
+                {diagnosticLoading ? (
+                  <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-4 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />Loading communication history…</div>
+                ) : !linked?._id ? (
+                  <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">No linked EMS device yet.</p>
+                ) : diagnosticLogs.length === 0 ? (
+                  <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">No communication records yet. Run Test connection to create the first record.</p>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-200">
+                    <table className="min-w-[620px] w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                        <tr><th className="px-3 py-2">Time</th><th className="px-3 py-2">Operation</th><th className="px-3 py-2">Outcome</th><th className="px-3 py-2">Batches</th><th className="px-3 py-2">Registers</th><th className="px-3 py-2">Duration</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {diagnosticLogs.map((log) => (
+                          <tr key={log._id || `${log.timestamp}-${log.operation}`}>
+                            <td className="whitespace-nowrap px-3 py-2">{new Date(log.timestamp).toLocaleString()}</td>
+                            <td className="px-3 py-2">{log.operation} · {log.source}</td>
+                            <td className="px-3 py-2"><Badge className={log.outcome === "SUCCESS" ? "bg-emerald-50 text-emerald-700" : log.outcome === "PARTIAL_SUCCESS" ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"}>{log.outcome}</Badge></td>
+                            <td className="px-3 py-2 tabular-nums">{log.request?.batchCount ?? "—"}</td>
+                            <td className="px-3 py-2 tabular-nums">{log.response?.decodedCount ?? log.request?.registerCount ?? "—"}</td>
+                            <td className="px-3 py-2 tabular-nums">{log.durationMs == null ? "—" : `${log.durationMs} ms`}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {filteredDeviceEntries.length > 0 && devicePageCount > 1 && (
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs font-medium text-slate-500">
@@ -1159,7 +1810,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-950"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100 text-blue-700"><Activity className="h-5 w-5" /></span>Live register values <Badge variant="outline" className="rounded-full bg-white">{selectedValues.length}</Badge></CardTitle>
               <CardDescription className="mt-1">Live snapshot from one selected simulator. Polling pauses when this page is hidden.</CardDescription>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500"><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${selectedValuesRunning ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${selectedValuesRunning ? "bg-emerald-500" : "bg-slate-400"}`} />{selectedValuesRunning ? "Device running" : "Device stopped"}</span><span>Auto refresh · 3 seconds</span></div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 ${selectedValuesRunning ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-white text-slate-600"}`}><span className={`h-1.5 w-1.5 rounded-full ${selectedValuesRunning ? "bg-emerald-500" : "bg-slate-400"}`} />{selectedValuesRunning ? "Device running" : "Device stopped"}</span>
+              <span>Auto refresh · 3 seconds</span>
+              <Button size="sm" variant="outline" onClick={exportLiveValues} disabled={selectedValues.length === 0}><Download className="h-4 w-4" />Export CSV</Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-end gap-4">
@@ -1221,8 +1876,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     <tr>
                       <th className="px-3 py-2">Register</th>
                       <th className="px-3 py-2">Address</th>
+                      <th className="px-3 py-2">Data type</th>
                       <th className="px-3 py-2 text-right">Value</th>
                       <th className="px-3 py-2">Raw words</th>
+                      <th className="px-3 py-2">Sampled at</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1235,10 +1892,12 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                         <td className="px-3 py-1.5 font-mono text-xs text-slate-500">
                           {value.address} (0x{Number(value.address).toString(16).toUpperCase().padStart(4, "0")})
                         </td>
+                        <td className="px-3 py-1.5 font-mono text-xs text-slate-500">{value.dataType || "—"}</td>
                         <td className="px-3 py-1.5 text-right font-mono">
                           {formatValue(value.value)} <span className="text-xs text-slate-400">{value.unit || ""}</span>
                         </td>
                         <td className="px-3 py-1.5 font-mono text-xs text-slate-500">{value.rawValues?.join(", ")}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 text-xs text-slate-500">{value.sampledAt ? new Date(value.sampledAt).toLocaleTimeString() : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
