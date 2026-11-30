@@ -46,25 +46,35 @@ async function main() {
 
   const entries = Object.entries(live);
   const sharedHost = entries[0][1].host;
+  const activeEntries = [];
   for (let index = 0; index < entries.length; index += 1) {
     const [key, status] = entries[index];
-    assert.equal(status.state, 'RUNNING', key + ' runtime state');
     assert.equal(status.host, sharedHost, key + ' shared bind address');
     assert.equal(status.port, PORT, key + ' shared TCP port');
     const ids = selectedUnitIds(key, status);
+    assert.equal(typeof status.configured, 'boolean', key + ' configured flag');
+    assert.equal(typeof status.enabled, 'boolean', key + ' desired ON/OFF flag');
+    assert.ok(!status.enabled || status.configured, key + ' cannot be enabled before configuration');
+    const shouldRun = status.configured && status.enabled;
+    assert.equal(status.state === 'RUNNING', shouldRun, key + ' runtime must match saved desired state');
+    if (shouldRun) activeEntries.push([key, status]);
     for (const [otherKey, other] of entries.slice(index + 1)) {
       const overlap = ids.filter((unitId) => selectedUnitIds(otherKey, other).includes(unitId));
       assert.deepEqual(overlap, [], key + ' / ' + otherKey + ' duplicate Slave IDs');
     }
   }
 
+  if (activeEntries.length === 0) {
+    process.stdout.write('PASS 32 simulator profiles loaded; all remain OFF until explicitly configured and enabled. No Modbus listener expected.\n');
+    return;
+  }
+
   const client = new ModbusRTU();
   client.setTimeout(4000);
   try {
-    await client.connectTCP(connectHostFor(entries[0][1]), { port: PORT });
+    await client.connectTCP(connectHostFor(activeEntries[0][1]), { port: PORT });
     let checkedIds = 0;
-    for (const key of EXPECTED_KEYS) {
-      const status = live[key];
+    for (const [key, status] of activeEntries) {
       const device = simulatorDevices[key];
       const register = device.profile.registers.find((entry) =>
         entry.enabled !== false && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(entry.registerType));
@@ -78,19 +88,19 @@ async function main() {
         assert.equal(result.data.length, quantity, key + ' live Modbus read on Slave ID ' + unitId);
         assert.ok(result.data.every((word) => Number.isInteger(word) && word >= 0 && word <= 65535), key + ' raw words');
         checkedIds += 1;
-        process.stdout.write('PASS ' + key + ' Slave ID ' + unitId + ' FC' +
+        process.stdout.write('PASS ' + key + ' Slave ID ' + unitId + ' endpoint ' +
+          connectHostFor(status) + ':' + status.port + ' FC' +
           (register.registerType === 'INPUT_REGISTER' ? '04' : '03') +
           ' address ' + register.address + ' words ' + quantity + '\n');
       }
     }
-    process.stdout.write('PASS: all 32 simulator profiles served on ' + checkedIds +
-      ' selected Slave ID(s) over shared TCP port ' + PORT + '\n');
+    process.stdout.write('PASS ' + activeEntries.length + ' enabled devices; ' + checkedIds + ' active Slave IDs checked on shared TCP ' + PORT + '.\n');
   } finally {
-    if (client.isOpen) await new Promise((resolve) => client.close(resolve));
+    client.close(() => undefined);
   }
 }
 
 main().catch((error) => {
-  process.stderr.write('FAIL simulator farm acceptance: ' + (error.stack || error.message) + '\n');
+  process.stderr.write((error.stack || error.message) + '\n');
   process.exitCode = 1;
 });
