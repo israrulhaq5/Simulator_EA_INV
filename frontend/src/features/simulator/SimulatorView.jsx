@@ -710,6 +710,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
   const tariffValue = values.em500?.find((value) => value.registerKey === "tariff_enable")?.value;
   const runningCount = deviceEntries.filter(([, device]) => device.state === "RUNNING").length;
+  const enabledCount = deviceEntries.filter(([, device]) => device.enabled === true).length;
+  const configuredCount = deviceEntries.filter(([, device]) => device.configured === true).length;
 
   const selectedValues = values[activeValuesKey] || [];
   const filteredValues = useMemo(() => {
@@ -732,8 +734,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            {deviceEntries.length} registered devices · {runningCount} running · {deviceEntries.length - runningCount} stopped or in error.
-            All profiles share one TCP listener on port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}; each selected Slave ID routes to its profile.
+            {deviceEntries.length} profiles · {configuredCount} configured · {enabledCount} enabled · {runningCount} running.
+            Fresh installs start with every profile OFF. Only saved, explicitly enabled devices use the shared TCP listener on port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -884,6 +886,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             </Card>
           ) : filteredDeviceEntries.map(([key, deviceStatus]) => {
           const running = deviceStatus.state === "RUNNING";
+          const configured = deviceStatus.configured === true;
+          const desiredEnabled = deviceStatus.enabled === true;
           const busy = Boolean(working[key]);
           const expanded = Boolean(expandedDevices[key]);
           const form = forms[key] || formFromStatus(deviceStatus);
@@ -934,6 +938,12 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       {deviceStatus.state || "STOPPED"}
                     </Badge>
                     <Badge variant="outline">{roleLabel}</Badge>
+                    <Badge className={configured ? "bg-sky-100 text-sky-800" : "bg-amber-100 text-amber-800"}>
+                      {configured ? "CONFIGURED" : "SETUP REQUIRED"}
+                    </Badge>
+                    <Badge className={desiredEnabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}>
+                      DESIRED {desiredEnabled ? "ON" : "OFF"}
+                    </Badge>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -949,8 +959,59 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     onClick={() => setExpandedDevices((current) => ({ ...current, [key]: !current[key] }))}
                     aria-expanded={expanded}
                   >
-                    {expanded ? "Hide details" : "View device"}
+                    {expanded ? "Hide configuration" : "Configure"}
                   </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Listener</p>
+                    <p className={`mt-1 text-sm font-semibold ${running ? "text-emerald-700" : deviceStatus.state === "ERROR" ? "text-rose-700" : "text-slate-700"}`}>
+                      {running ? "Active · TCP" : deviceStatus.state === "ERROR" ? "Fault" : "Stopped"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Desired state</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">{desiredEnabled ? "ON · recover on boot" : "OFF · manual start"}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Last Modbus request</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                      {deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Last simulation tick</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                      {deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "Not started"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <p className="text-xs text-slate-500">
+                    {configured
+                      ? (desiredEnabled
+                        ? "Saved configuration · enabled for automatic restart recovery."
+                        : "Saved configuration · currently disabled.")
+                      : "Setup required · configure this profile and Save before starting it."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {running ? (
+                      <Button variant="destructive" size="sm" onClick={() => stop(key)} disabled={busy}>
+                        {working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
+                        {working[key] === "stop" ? "Stopping…" : "Stop"}
+                      </Button>
+                    ) : (
+                      <Button size="sm" onClick={() => start(key)} disabled={busy || !configured}>
+                        {working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                        {working[key] === "start" ? "Starting…" : desiredEnabled ? "Retry start" : "Start"}
+                      </Button>
+                    )}
+                    {desiredEnabled && !running && (
+                      <Button variant="outline" size="sm" onClick={() => stop(key)} disabled={busy}>
+                        Disable
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 {deviceStatus.lastError?.message && (
                   <p className="text-xs text-rose-700" role="alert">{deviceStatus.lastError.message}</p>
@@ -1140,17 +1201,6 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     {working[key] === "save" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                     {working[key] === "save" ? "Saving…" : "Save"}
                   </Button>
-                  {running ? (
-                    <Button variant="destructive" size="sm" onClick={() => stop(key)} disabled={busy}>
-                      {working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-                      {working[key] === "stop" ? "Stopping…" : "Stop"}
-                    </Button>
-                  ) : (
-                    <Button size="sm" onClick={() => start(key)} disabled={busy}>
-                      {working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                      {working[key] === "start" ? "Starting…" : "Start"}
-                    </Button>
-                  )}
                   <Button
                     variant="outline"
                     size="sm"
