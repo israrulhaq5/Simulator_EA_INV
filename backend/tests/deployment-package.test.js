@@ -126,28 +126,9 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes("$RequiredNodeVersion = 'v22.23.5'"));
   assert.ok(source.includes('Expected npm 10 or later'));
   assert.ok(source.includes('Dashboard UI must bind to a LAN address or wildcard'));
-  assert.ok(source.includes("UI_BIND_ADDRESS"));
-  assert.ok(source.includes("$TargetCommit -notmatch '^[0-9a-f]{40}
-  assert.ok(source.includes("'-wal'"));
-  assert.ok(source.includes("'-shm'"));
-  assert.ok(source.includes('app.rollback'));
-  assert.ok(source.includes('Restore-DatabaseBackup'));
-  assert.ok(source.includes('Wait-ForReady'));
-  assert.ok(source.includes('Restart-Service'));
-  assert.ok(source.includes('verify-simulator-farm.js'));
-  assert.ok(source.includes('PRAGMA integrity_check'));
-  assert.equal(existsSync(windowsDeploymentReadme), true);
-});
-
-test('Windows deployment documentation records the pinned release and LAN firewall gate', () => {
-  const documentation = readFileSync(windowsDeploymentReadme, 'utf8');
-  assert.ok(documentation.includes('d1fdc0e6bfebe32017b0a108815b9f15f42e051c'));
-  assert.ok(documentation.includes('192.168.100.0/24'));
-  assert.ok(documentation.includes('127.0.0.1:3001'));
-  assert.ok(documentation.toLowerCase().includes('all 32 profiles'));
-});
-"));
-  assert.equal((source.match(/\\$TargetCommit = \\(&/g) || []).length, 1);
+  assert.ok(source.includes('UI_BIND_ADDRESS'));
+  assert.ok(source.includes("$TargetCommit -notmatch '^[0-9a-f]{40}$'"));
+  assert.equal((source.match(/\$TargetCommit = \(&/g) || []).length, 1);
   assert.ok(source.includes('Assert-DeviceSnapshot'));
   assert.ok(source.includes('SIMULATOR_BIND_ADDRESS'));
   assert.ok(source.includes('CORS_ORIGINS'));
@@ -176,7 +157,15 @@ test('Windows deployment documentation records the pinned release and LAN firewa
   assert.ok(documentation.toLowerCase().includes('all 32 profiles'));
 });
 
-test('Windows upgrade script passes the PowerShell AST parser when pwsh is available', { skip: !spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'], { encoding: 'utf8' }).status === 0 && 'pwsh is not installed' }, () => {
+const powershellAvailable = spawnSync(
+  'pwsh',
+  ['-NoProfile', '-NonInteractive', '-Command', '$PSVersionTable.PSVersion.ToString()'],
+  { encoding: 'utf8' },
+).status === 0;
+
+test('Windows upgrade script passes the PowerShell AST parser when pwsh is available', {
+  skip: !powershellAvailable && 'pwsh is not installed',
+}, () => {
   const command = "$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile('deploy/windows/upgrade.ps1', [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }";
   const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', command], {
     cwd: repositoryRoot,
