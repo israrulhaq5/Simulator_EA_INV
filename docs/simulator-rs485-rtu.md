@@ -13,7 +13,7 @@ Each of the 32 existing profiles can be started on TCP, RTU, or both. The RTU in
 
 Multiple profiles may share one adapter if their line settings match and IDs do not overlap. Separate adapters have independent address spaces. The same ID can be used on TCP and RTU because they are separate transports. Closing the last RTU profile closes its COM port. Serial settings and ON/OFF intent persist in a separate SQLite collection. An absent or disconnected adapter is shown as an RTU error; TCP is not stopped. Reconnect and explicitly retry Start RTU.
 
-FC03/04/06/16 use the existing profile vector and its access rules. FC01/02/05 are passed through to the same vector and may return a profile-specific exception. Unsupported functions return exception 01. Bad CRC, unknown IDs and broadcast requests receive no response. Broadcast writes are deliberately disabled. The existing TCP JSON configuration export/restore does not yet include serial settings; full SQLite backups do.
+FC01/02/03/04/05/06/15/16 and MEI device identification (FC43/MEI 0x0E) use the existing profile vector and its access rules. Unsupported coils or registers return the profile's Modbus exception. Unsupported functions return exception 01. The configurable FC03/04 maximum defaults to 125 words; set a lower value to emulate a particular device's documented limit. Bad CRC, unknown IDs and broadcast requests receive no response. Broadcast writes are deliberately disabled. The existing TCP JSON configuration export/restore does not yet include serial settings; full SQLite backups do.
 
 ## Acceptance
 
