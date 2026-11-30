@@ -10,6 +10,7 @@ const schema = new mongoose.Schema({
   parity: { type: String, enum: ['none', 'even', 'odd'], required: true },
   stopBits: { type: Number, enum: [1, 2], required: true },
   unitIds: { type: [Number], required: true },
+  maxReadQuantity: { type: Number, min: 1, max: 125, default: 125 },
   enabled: { type: Boolean, default: false },
 }, { timestamps: true, versionKey: false, strict: 'throw' });
 const Model = mongoose.model('SimulatorRtuSettings', schema);
