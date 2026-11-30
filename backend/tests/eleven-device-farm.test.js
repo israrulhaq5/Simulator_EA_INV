@@ -545,3 +545,38 @@ test('operator power control uses each profile\'s documented registers and funct
     restore(saved);
   }
 });
+
+test('status exposes active Slave IDs only while a configured and enabled device is running', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const device = simulatorDevices.huawei;
+
+  try {
+    await stopAll();
+    for (const candidate of Object.values(simulatorDevices)) {
+      candidate.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
+      candidate.setDesiredState({ configured: false, enabled: false });
+    }
+
+    device.configure({ unitId: 200, unitIds: [200, 201, 202, 203] });
+    device.setDesiredState({ configured: true, enabled: true });
+
+    assert.deepEqual(
+      device.getStatus().activeUnitIds,
+      [],
+      'desired ON is not active until the shared Modbus listener is running',
+    );
+
+    await startDevice('huawei');
+    assert.equal(device.getStatus().state, 'RUNNING');
+    assert.deepEqual(device.getStatus().activeUnitIds, [200, 201, 202, 203]);
+
+    await stopDevice('huawei');
+    assert.equal(device.getStatus().state, 'STOPPED');
+    assert.deepEqual(device.getStatus().activeUnitIds, [], 'stopping immediately clears active Slave IDs');
+    assert.deepEqual(device.getStatus().unitIds, [200, 201, 202, 203], 'configured IDs remain visible while stopped');
+  } finally {
+    await stopAll();
+    restore(saved);
+  }
+});
