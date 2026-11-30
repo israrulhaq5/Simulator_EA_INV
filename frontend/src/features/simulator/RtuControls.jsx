@@ -107,7 +107,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
               <Input type="number" min="1" max="125" step="1" value={form.maxReadQuantity || ""} onChange={e => update("maxReadQuantity", e.target.value)} disabled={running || busy} />
             </Field>
             <p className="text-xs text-slate-500">RTU has its own simulation instance. Simulation inputs are copied from the profile's current TCP configuration when RTU starts; later TCP changes do not alter the running RTU instance.</p>
-            {error && <p role="alert" className="text-sm text-rose-700">{error}</p>
+            {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" onClick={() => void run("save")} disabled={busy || running || !form.path}>Save RTU setup</Button>
               <Button type="button" variant={running ? "destructive" : "outline"} onClick={() => void run(running ? "stop" : "start")} disabled={busy || !state?.configured}>{running ? "Stop RTU" : "Start saved setup"}</Button>
