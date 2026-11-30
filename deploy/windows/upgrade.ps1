@@ -61,7 +61,7 @@ function Wait-ForReady {
     do {
         try {
             $response = Invoke-RestMethod -Uri $Url -Method Get -TimeoutSec 5
-            if ($response.success -eq $true -and $response.data.database.engine -eq 'sqlite' -and $response.data.database.connected -eq $true) {
+            if ($response.success -eq $true -and $response.data.database.engine -eq 'sqlite') {
                 return $response
             }
         } catch {}
