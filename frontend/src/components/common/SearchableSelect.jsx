@@ -12,6 +12,8 @@ export function SearchableSelect({
   placeholder = "Select an option…",
   searchPlaceholder = "Search options…",
   emptyMessage = "No matching options.",
+  clearable = false,
+  clearLabel = "Clear selection",
   disabled = false,
   className = "",
   ariaLabel,
@@ -60,7 +62,7 @@ export function SearchableSelect({
   const handleSearchKeyDown = (event) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActiveIndex((current) => Math.min(current + 1, filteredOptions.length - 1));
+      setActiveIndex((current) => Math.min(Math.max(current + 1, 0), Math.max(filteredOptions.length - 1, 0)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((current) => Math.max(current - 1, 0));
@@ -173,6 +175,19 @@ export function SearchableSelect({
               ))
             )}
           </div>
+          {clearable && value !== "" && value !== null && value !== undefined && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+                setQuery("");
+              }}
+              className="mt-2 w-full rounded-md border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-slate-500 hover:bg-slate-50"
+            >
+              {clearLabel}
+            </button>
+          )}
           <p className="px-2 pb-1 pt-2 text-[10px] text-slate-400">
             Use ↑ ↓ to navigate, Enter to select, Esc to close.
           </p>
