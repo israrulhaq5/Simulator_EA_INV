@@ -140,7 +140,6 @@ const config = Object.freeze({
   simulator: Object.freeze({
     // Simulator slaves default to all interfaces in development. Installers
     // set an explicit loopback or private-LAN address for production.
-    autoStart: readBoolean('SIMULATOR_AUTO_START', environment !== 'production'),
     tcpPort: readInteger('SIMULATOR_TCP_PORT', 502, { min: 1, max: 65535 }),
     bindAddress: readIpAddress('SIMULATOR_BIND_ADDRESS', '0.0.0.0'),
   }),
