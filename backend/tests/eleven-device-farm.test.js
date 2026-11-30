@@ -15,6 +15,7 @@ const {
   findUnitConflicts,
   simulatorDevices,
   startAll,
+  startDevice,
   stopAll,
   stopDevice,
 } = require('../src/simulator');
@@ -192,6 +193,63 @@ test('conflicting custom Unit IDs are reported, never silently overwritten', asy
     assert.deepEqual(findUnitConflicts().map((conflict) => conflict.keys.sort()), [['knox', 'sungrow']]);
     await assert.rejects(startAll(), /Duplicate unit ID 4/);
   } finally {
+    await stopAll();
+    restore(saved);
+  }
+});
+
+test('card-level Start activates only the selected device and preserves the shared listener', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const client = new ModbusRTU();
+  const readOne = async (device, unitId) => {
+    const register = device.profile.registers.find((candidate) =>
+      device.servesRegister(candidate)
+        && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
+        && candidate.dataType !== 'STRING'
+        && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
+    );
+    assert.ok(register, `${device.key} has a served numeric register`);
+    client.setID(unitId);
+    return register.registerType === 'HOLDING_REGISTER'
+      ? client.readHoldingRegisters(register.address, register.length)
+      : client.readInputRegisters(register.address, register.length);
+  };
+
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
+    }
+
+    await startDevice('huawei');
+    assert.equal(simulatorDevices.huawei.getStatus().state, 'RUNNING');
+    assert.equal(simulatorDevices.solis.getStatus().state, 'STOPPED');
+    assert.equal(simulatorDevices.em500.getStatus().state, 'STOPPED');
+
+    await client.connectTCP('127.0.0.1', { port });
+    client.setTimeout(3000);
+    assert.ok((await readOne(simulatorDevices.huawei, 2)).data.length > 0);
+    await assert.rejects(readOne(simulatorDevices.solis, 3), (error) => error.modbusCode === 0x0b);
+
+    await startDevice('solis');
+    assert.equal(simulatorDevices.huawei.getStatus().state, 'RUNNING', 'starting Solis must not restart Huawei');
+    assert.equal(simulatorDevices.solis.getStatus().state, 'RUNNING');
+    assert.equal(simulatorDevices.em500.getStatus().state, 'STOPPED');
+    assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
+
+    // Unit ID changes must take effect on the already-open shared listener.
+    await stopDevice('huawei');
+    simulatorDevices.huawei.configure({ unitId: 42 });
+    await startDevice('huawei');
+    assert.ok((await readOne(simulatorDevices.huawei, 42)).data.length > 0);
+    await assert.rejects(readOne(simulatorDevices.huawei, 2), (error) => error.modbusCode === 0x0b);
+
+    await stopDevice('huawei');
+    assert.equal(simulatorDevices.solis.getStatus().state, 'RUNNING', 'stopping Huawei must leave Solis running');
+    assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
+  } finally {
+    await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
     await stopAll();
     restore(saved);
   }
