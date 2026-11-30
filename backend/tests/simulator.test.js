@@ -321,7 +321,7 @@ test('startup restores only configured devices with persisted ON intent', async 
     const target = simulatorDevices.solis;
     target.configure({
       host: '127.0.0.1',
-      port: 0,
+      port: 15025,
       unitId: 3,
       unitIds: [3],
       updateIntervalMs: 60000,
@@ -751,7 +751,7 @@ test('Start and Stop persist the per-device desired state', async () => {
   try {
     device.configure({
       host: '127.0.0.1',
-      port: 0,
+      port: 15026,
       unitId: original.unitId,
       unitIds: original.unitIds,
       updateIntervalMs: 60000,
