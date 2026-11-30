@@ -58,7 +58,7 @@ export function AppShell({
           </div>
           <p className="mt-2 text-sm font-medium text-slate-800">
             {health?.database?.connected
-              ? "MongoDB ready"
+              ? "Database ready"
               : "Backend unavailable"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
