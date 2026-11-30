@@ -99,7 +99,8 @@ function downloadFile(filename, content, mimeType) {
 
 function csvCell(value) {
   let text = value === null || value === undefined ? "" : String(value);
-  if (["=", "+", "-", "@", "\\t", "\\r"].some((prefix) => text.startsWith(prefix))) text = `'${text}`;
+  const firstCode = text.charCodeAt(0);
+  if ("=+-@".includes(text[0] || "") || firstCode === 9 || firstCode === 13) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }
 
