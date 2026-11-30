@@ -107,34 +107,35 @@ const windowsDeploymentReadme = path.join(repositoryRoot, 'deploy', 'windows', '
 test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.equal(existsSync(windowsUpgradeScript), true);
   const source = readFileSync(windowsUpgradeScript, 'utf8');
-  assert.match(source, /^\\$ReleaseBranch = 'release\\/windows-simulator-20261130'$/m);
-  assert.match(source, /^\\$PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'$/m);
-  assert.match(source, /refs\\/heads\\/\\$ReleaseBranch/);
-  assert.match(source, /if \\(\\$TargetCommit -ne \\$PinnedCommit\\)/);
-  assert.match(source, /if \\(\\$actualCommit -ne \\$PinnedCommit\\)/);
-  assert.match(source, /RELEASE_COMMIT/);
-  assert.doesNotMatch(source, /\\$ExpectedCommit|\\$Branch\\b/);
+  assert.ok(source.includes("$ReleaseBranch = 'release/windows-simulator-20261130'"));
+  assert.ok(source.includes("$PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'"));
+  assert.ok(source.includes('refs/heads/$ReleaseBranch'));
+  assert.ok(source.includes('if ($TargetCommit -ne $PinnedCommit)'));
+  assert.ok(source.includes('if ($actualCommit -ne $PinnedCommit)'));
+  assert.ok(source.includes('RELEASE_COMMIT'));
+  assert.ok(!source.includes('$ExpectedCommit'));
+  assert.ok(!source.includes('$Branch'));
 });
 
 test('Windows upgrade protects the API, SQLite database, service, and rollback path', () => {
   const source = readFileSync(windowsUpgradeScript, 'utf8');
-  assert.match(source, /Backend HTTP API must bind only to 127\\.0\\.0\\.1/);
-  assert.match(source, /SQLITE_PATH/);
-  assert.match(source, /-wal/);
-  assert.match(source, /-shm/);
-  assert.match(source, /app\\.rollback/);
-  assert.match(source, /Restore-DatabaseBackup/);
-  assert.match(source, /Wait-ForReady/);
-  assert.match(source, /Restart-Service/);
-  assert.match(source, /verify-simulator-farm\\.js/);
-  assert.match(source, /PRAGMA integrity_check/);
+  assert.ok(source.includes('Backend HTTP API must bind only to 127.0.0.1'));
+  assert.ok(source.includes('SQLITE_PATH'));
+  assert.ok(source.includes("'-wal'"));
+  assert.ok(source.includes("'-shm'"));
+  assert.ok(source.includes('app.rollback'));
+  assert.ok(source.includes('Restore-DatabaseBackup'));
+  assert.ok(source.includes('Wait-ForReady'));
+  assert.ok(source.includes('Restart-Service'));
+  assert.ok(source.includes('verify-simulator-farm.js'));
+  assert.ok(source.includes('PRAGMA integrity_check'));
   assert.equal(existsSync(windowsDeploymentReadme), true);
 });
 
 test('Windows deployment documentation records the pinned release and LAN firewall gate', () => {
   const documentation = readFileSync(windowsDeploymentReadme, 'utf8');
-  assert.match(documentation, /d1fdc0e6bfebe32017b0a108815b9f15f42e051c/);
-  assert.match(documentation, /192\\.168\\.100\\.0\\/24/);
-  assert.match(documentation, /127\\.0\\.0\\.1:3001/);
-  assert.match(documentation, /all 32 profiles/i);
+  assert.ok(documentation.includes('d1fdc0e6bfebe32017b0a108815b9f15f42e051c'));
+  assert.ok(documentation.includes('192.168.100.0/24'));
+  assert.ok(documentation.includes('127.0.0.1:3001'));
+  assert.ok(documentation.toLowerCase().includes('all 32 profiles'));
 });
