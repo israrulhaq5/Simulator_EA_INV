@@ -40,6 +40,14 @@ $WasRunning = $false
 $ServiceStopRequested = $false
 $OldAppMoved = $false
 $NewAppInstalled = $false
+$OriginalEnvironment = @{
+    PATH = [System.Environment]::GetEnvironmentVariable('PATH', 'Process')
+    NODE_OPTIONS = [System.Environment]::GetEnvironmentVariable('NODE_OPTIONS', 'Process')
+    SQLITE_PATH = [System.Environment]::GetEnvironmentVariable('SQLITE_PATH', 'Process')
+    SIMULATOR_API = [System.Environment]::GetEnvironmentVariable('SIMULATOR_API', 'Process')
+    SIMULATOR_TCP_PORT = [System.Environment]::GetEnvironmentVariable('SIMULATOR_TCP_PORT', 'Process')
+    SIMULATOR_HOST = [System.Environment]::GetEnvironmentVariable('SIMULATOR_HOST', 'Process')
+}
 
 function Invoke-Native {
     param(
@@ -642,6 +650,10 @@ catch {
     throw
 }
 finally {
+    foreach ($name in $OriginalEnvironment.Keys) {
+        [System.Environment]::SetEnvironmentVariable($name, $OriginalEnvironment[$name], 'Process')
+    }
+
     if (Test-Path -LiteralPath $Stage) {
         Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
     }
