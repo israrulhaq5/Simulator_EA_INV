@@ -90,7 +90,7 @@ All 21 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 23 | SICES MC200 generator controller (read-only) |
 
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–18 and 21–23.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique Unit IDs 1–18 and 21–23. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available.
 
 ## Acceptance and operations
 
