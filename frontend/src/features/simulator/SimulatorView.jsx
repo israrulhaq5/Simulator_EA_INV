@@ -65,7 +65,10 @@ function formFromStatus(device, previous = {}) {
     ratedCurrentA: String(device.options?.ratedCurrentA ?? previous.ratedCurrentA ?? 1000),
     ratedVoltageV: String(device.options?.ratedVoltageV ?? previous.ratedVoltageV ?? 230),
     ratedFrequencyHz: String(device.options?.ratedFrequencyHz ?? previous.ratedFrequencyHz ?? 50),
-    maxReadQuantity: String(device.options?.maxReadQuantity ?? previous.maxReadQuantity ?? ""),
+    maxReadQuantity: String(
+      device.options?.maxReadQuantity
+        ?? (String(previous.maxReadQuantity ?? "").trim() ? previous.maxReadQuantity : 125),
+    ),
     limit: previous.limit ?? "100",
   };
 }
@@ -1012,7 +1015,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       </Field>
                     </>
                   )}
-                  <Field label="Max read quantity" hint="1–125; empty = profile default.">
+                  <Field label="Max read quantity" hint="Default: 125 words per read. Lower this only when the device requires smaller batches.">
                     <Input
                       type="number"
                       min="1"
