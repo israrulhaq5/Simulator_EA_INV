@@ -9,7 +9,7 @@ const {decodeRegister}=require('../src/modbus/register-decoder');
 
 test('twelve meter profiles validate and the complete device seed is included',()=>{
  for(const p of METER_SIMULATOR_PROFILES){const v=createRegisterProfileBodySchema.parse(p);assert.equal(v.registers.length,p.registers.length);assert.equal(new Set(v.registers.map(x=>x.key)).size,v.registers.length);}
- assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,85);assert.equal(LOVATO_DMG210_PROFILE.registers.length,44);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(METER_SIMULATOR_PROFILES.length,12);assert.equal(BUILTIN_PROFILES.length,28);
+ assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,85);assert.equal(LOVATO_DMG210_PROFILE.registers.length,50);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(METER_SIMULATOR_PROFILES.length,12);assert.equal(BUILTIN_PROFILES.length,28);
 });
 test('CN310 uses FC03 measurement addresses and documented scaling',()=>{
  const m=new Map(CN310_PROFILE.registers.map(r=>[r.key,r]));assert.deepEqual(CN310_PROFILE.metadata.simulator.readFunctionCodes,[3]);
@@ -110,6 +110,18 @@ test('Lovato DMG210 and DMED330 expose only documented read-only core maps',()=>
  assert.equal(dm.get('frequency').address,0x0031);assert.equal(dm.get('frequency').scaleFactor,0.01);
  assert.equal(dm.get('energy_active_import_total_32').address,0x1a1f);
  assert.equal(dm.get('energy_active_import_total_64').address,0x1b1f);
+ assert.equal(dm.get('energy_apparent_total_64').address,0x1b2f);
+ assert.equal(dm.get('energy_active_import_partial_64').address,0x1b33);
+ assert.equal(dm.get('energy_reactive_export_partial_64').address,0x1b3f);
+ assert.equal(dm.get('energy_apparent_partial_64').address,0x1b43);
+ assert.equal(dm.get('equivalent_phase_voltage').address,0x0033);
+ assert.equal(dm.get('equivalent_phase_to_phase_voltage').address,0x0035);
+ assert.equal(dm.get('equivalent_current').address,0x0037);
+ assert.equal(dm.get('thd_voltage_l1').address,0x0053);
+ assert.equal(dm.get('thd_voltage_l2').address,0x0055);
+ assert.equal(dm.has('thd_current_l3'),false);
+ assert.equal(dm.has('thd_voltage_l1_l2'),false);
+ assert.equal(dm.get('hour_meter_total').unit,'s');
  assert.equal(dm.get('energy_active_import_total_64').dataType,'UINT64');
  assert.ok(dmg.registers.every(r=>r.registerType==='INPUT_REGISTER'&&!r.writable));
 
