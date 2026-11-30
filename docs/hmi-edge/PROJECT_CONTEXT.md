@@ -1,0 +1,72 @@
+# HMI Edge — Project Context
+
+**Status:** software-first development; physical commissioning deferred  
+**Repository:** `israrulhaq5/Simulator_EA_INV`  
+**Working branch:** `orange-pi/sqlite`  
+**Intended module path:** `hmi-edge/`  
+**Current source package:** `Automatrix HMI Edge v2.0.1`  
+**Branch baseline before this documentation update:** `66d7199459acdcd27514e83971a5ffb43fb9e0dd`
+
+## Owner direction
+
+- Continue software development on the MacBook; do not wait for the Orange Pi to appear on the LAN.
+- Keep the implementation independent of a particular Orange Pi model or other edge hardware.
+- Keep the project plan, architecture/context and TODO in this same Git branch.
+- Select/replace the edge board, install its OS and configure a static IP only after software work is ready and hardware is available.
+- Do not claim physical deployment, OS flashing, static IP configuration, HMI tag acceptance or field commissioning until each is actually verified.
+
+## Repository boundary
+
+The HMI Edge is a standalone companion to the existing Energy Simulator. It must remain isolated:
+
+- Separate Python standard-library runtime; no Node.js or React dependency.
+- Separate SQLite database under `hmi-edge/data/` in development or `/opt/automatrix-hmi-edge/data/` when installed.
+- Separate HTTP service and installer.
+- No changes to simulator device profiles, simulator ports, backend database, gateway runtime or existing Linux installer.
+
+The current repository may already use Nginx/HTTP port 80. The HMI Edge installer checks for a port-80 listener and aborts rather than replacing it. If both services are ever intended to share one host, resolve the port/reverse-proxy arrangement explicitly before installation.
+
+## Functional scope
+
+### Acquisition modes
+
+1. **Demo:** continuously changing synthetic readings; no hardware/network access.
+2. **Haiwell HMI Push:** preferred integration when Haiwell already polls the external Modbus registers. A Haiwell Script Task posts a timestamped JSON snapshot with `Common.Ajax(options)` to `/api/ingest`.
+3. **Modbus TCP:** optional read-only FC03/FC04 polling for standalone bench tests or a separate TCP gateway.
+
+### Data and presentation
+
+- Python HTTP server and static HTML/CSS/JavaScript; no CDN or frontend build step.
+- Canvas gauges, overview KPIs, power-balance trends, six time ranges, line/area/column trend views, summary statistics, previous-period comparison, quality analysis and rule-based observations.
+- SQLite WAL historian with normalized metric/time index, retention cleanup, v1 migration/backfill and CSV export.
+- HMI API token, exact-retry deduplication, stale-data status and bounded payload validation.
+
+### Safety boundary
+
+- Monitoring and historian only.
+- Modbus supports reads only (FC03/FC04); no coil writes, holding-register writes, inverter control or HMI internal-tag writes.
+- Gauge display ranges are indicative UI scales, not protection/alarm settings.
+- Real tag mappings, units, scaling and meter register addresses must come from the actual HMI project and manufacturer's verified documentation. Do not invent a Haiwell tag-read function.
+
+## Integration contract
+
+The provided `HAIWELL_AJAX_INTEGRATION.js` is a guarded template. It retains the supplied `Common.Ajax(options)` callback signature and keeps `HMI_MAPPING_CONFIRMED = false`. Numeric values are placeholders only. The script must not transmit until the actual external-register variables are mapped and explicitly confirmed in the HMI project.
+
+## Development and installation defaults
+
+- Local development: `bash run_local.sh`, loopback `127.0.0.1:8080` by default.
+- Modbus bench: included simulator on TCP `1502`; app defaults to loopback.
+- Linux target install: `/opt/automatrix-hmi-edge`, systemd service, port `80`, explicit trusted-LAN bind.
+- Hardware/OS/static-IP selection is a later commissioning activity, not a prerequisite for software CI.
+
+## Source package and branch workflow
+
+The v2.0.1 source package is delivered as a downloadable archive in this task. Extract it at the repository root to materialize `hmi-edge/`. The existing self-hosted Mac CI workflow now contains conditional HMI Edge checks; they activate automatically once `hmi-edge/app.py` is present on the branch. The local source package has 18 passing Python/integration/frontend-contract tests; exact-head Mac CI remains a separate verification gate.
+
+## Source of truth
+
+- Module overview and commands: [`hmi-edge/README.md`](../../hmi-edge/README.md)
+- Architecture: [`hmi-edge/docs/ARCHITECTURE.md`](../../hmi-edge/docs/ARCHITECTURE.md)
+- Software/target acceptance: [`hmi-edge/docs/ACCEPTANCE.md`](../../hmi-edge/docs/ACCEPTANCE.md)
+- Implementation plan: [`PLAN.md`](PLAN.md)
+- Current task checklist: [`TODO.md`](TODO.md)

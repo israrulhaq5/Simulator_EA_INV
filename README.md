@@ -12,6 +12,18 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 - React operations console and Express REST API.
 - Fresh-install Linux installer, service configuration, acceptance checks and portable deployment documentation.
 
+
+## Hardware-independent HMI Edge companion
+
+A standalone Python/SQLite monitoring and historian package is being developed alongside the simulator. It supports Demo data, Haiwell HMI Push using the supplied `Common.Ajax(options)` pattern, optional read-only Modbus TCP, live gauges, power-flow charts, trend exploration, statistical analysis and CSV export. It does not share or modify the simulator's Node.js runtime or database.
+
+- Project context: [docs/hmi-edge/PROJECT_CONTEXT.md](docs/hmi-edge/PROJECT_CONTEXT.md)
+- Development plan: [docs/hmi-edge/PLAN.md](docs/hmi-edge/PLAN.md)
+- Live TODO: [docs/hmi-edge/TODO.md](docs/hmi-edge/TODO.md)
+- Source landing instructions: [hmi-edge/README.md](hmi-edge/README.md)
+
+Development and regression testing are hardware-independent. Orange Pi selection, OS installation, static IP configuration and native HMI tag acceptance remain separate commissioning gates.
+
 ## Device farm
 
 | Unit ID | Device |

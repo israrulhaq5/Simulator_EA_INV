@@ -50,3 +50,11 @@ jobs:
       - name: Frontend production build
         run: npm run build --prefix frontend
         working-directory: .
+      - name: HMI Edge shell and Python checks
+        if: ${{ hashFiles('hmi-edge/app.py') != '' }}
+        run: bash -n install.sh run_local.sh run_modbus_bench.sh test.sh && python3 -m py_compile app.py tools/modbus_simulator.py tests/test_app.py tests/test_frontend_contract.py
+        working-directory: hmi-edge
+      - name: HMI Edge unit and API regression suite
+        if: ${{ hashFiles('hmi-edge/app.py') != '' }}
+        run: python3 -m unittest discover -s tests -v
+        working-directory: hmi-edge
