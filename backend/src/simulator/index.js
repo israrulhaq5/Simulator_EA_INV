@@ -180,7 +180,7 @@ const simulatorDevices = Object.freeze({
 const START_ORDER = Object.freeze([
   'huawei', 'solis', 'sungrow',
   'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox',
-  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-pa', 'janitza-umg96-rm-pn', 'lovato-dmg210', 'lovato-dmed330', 'em500',
+  'goodwe-grid', 'growattrtu', 'cn310', 'wm15', 'djsf1352rn', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-pa', 'janitza-umg96-rm-pn', 'lovato-dmg210', 'lovato-dmed330', 'chint-dtsu666', 'eastron-sdm630-modbus', 'eastron-sdm630mct', 'eastron-sdm630mct-tcp', 'em500',
 ]);
 
 // host:port -> { server, devices: Set }

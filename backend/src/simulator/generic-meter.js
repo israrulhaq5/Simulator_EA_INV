@@ -19,7 +19,17 @@ function createGenericMeterModel(profile){
  janitzaDigitalInput4:0,janitzaI4Overrange:0,
  lovatoPhaseSequenceOk:1,lovatoPartialActiveImportKwh:1234.56,lovatoPartialActiveExportKwh:45.67,
  lovatoPartialReactiveImportKvarh:234.56,lovatoPartialReactiveExportKvarh:12.34,lovatoPartialApparentKvah:4567.89,
- lovatoHourMeterTotal:12345,lovatoHourMeterPartial:2345};
+ lovatoHourMeterTotal:12345,lovatoHourMeterPartial:2345,
+ phaseAngleA:-17.5,phaseAngleB:-18.1,phaseAngleC:-17.9,totalPhaseAngle:-17.8,eastronAmpereHours:456.7,
+ chintImportEnergyPhaseAKwh:4115.2,chintImportEnergyPhaseBKwh:4115.2,chintImportEnergyPhaseCKwh:4115.2,
+ chintExportEnergyPhaseAKwh:107.1,chintExportEnergyPhaseBKwh:107.1,chintExportEnergyPhaseCKwh:107.1,
+ eastronTotalActiveEnergyKwh:12667,eastronTotalReactiveEnergyKvarh:5877,
+ eastronImportActiveEnergyPhaseAKwh:4115.2,eastronImportActiveEnergyPhaseBKwh:4115.2,eastronImportActiveEnergyPhaseCKwh:4115.2,
+ eastronExportActiveEnergyPhaseAKwh:107.1,eastronExportActiveEnergyPhaseBKwh:107.1,eastronExportActiveEnergyPhaseCKwh:107.1,
+ eastronTotalActiveEnergyPhaseAKwh:4222.3,eastronTotalActiveEnergyPhaseBKwh:4222.3,eastronTotalActiveEnergyPhaseCKwh:4222.3,
+ eastronImportReactiveEnergyPhaseAKvarh:1892.9,eastronImportReactiveEnergyPhaseBKvarh:1892.9,eastronImportReactiveEnergyPhaseCKvarh:1892.9,
+ eastronExportReactiveEnergyPhaseAKvarh:32.9,eastronExportReactiveEnergyPhaseBKvarh:32.9,eastronExportReactiveEnergyPhaseCKvarh:32.9,
+ eastronTotalReactiveEnergyPhaseAKvarh:1925.8,eastronTotalReactiveEnergyPhaseBKvarh:1925.8,eastronTotalReactiveEnergyPhaseCKvarh:1925.8};
 }
 function computeGenericMeter(device){
  const m=device.model,sim=device.profile.metadata?.simulator||{},opt=device.configuration.options||{};
@@ -73,6 +83,31 @@ function computeGenericMeter(device){
    });
   }
   if(device.state==='RUNNING'){m.energyTotalPositiveKwh+=Math.max(gridKw,0)*dt;m.energyTotalNegativeKwh+=Math.max(-gridKw,0)*dt;}
+ }
+ if(sim.deviceKey==='chint-dtsu666'||sim.deviceKey?.startsWith('eastron-')){
+  m.phaseAngleA=Math.atan2(m.phaseReactivePowerAVar,m.phaseActivePowerAW)*180/Math.PI;
+  m.phaseAngleB=Math.atan2(m.phaseReactivePowerBVar,m.phaseActivePowerBW)*180/Math.PI;
+  m.phaseAngleC=Math.atan2(m.phaseReactivePowerCVar,m.phaseActivePowerCW)*180/Math.PI;
+  m.totalPhaseAngle=Math.atan2(m.systemReactivePowerVar,m.systemActivePowerW)*180/Math.PI;
+  if(device.state==='RUNNING'){
+   m.energyTotalPositiveKvarh+=Math.max(m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalNegativeKvarh+=Math.max(-m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalApparentKvah+=m.totalApparentPowerKva*dt;
+   m.eastronAmpereHours+=m.averageCurrent*dt;
+  }
+  const importKwh=m.energyTotalPositiveKwh,exportKwh=m.energyTotalNegativeKwh;
+  const importKvarh=m.energyTotalPositiveKvarh,exportKvarh=m.energyTotalNegativeKvarh;
+  Object.assign(m,{
+   chintImportEnergyPhaseAKwh:importKwh/3,chintImportEnergyPhaseBKwh:importKwh/3,chintImportEnergyPhaseCKwh:importKwh/3,
+   chintExportEnergyPhaseAKwh:exportKwh/3,chintExportEnergyPhaseBKwh:exportKwh/3,chintExportEnergyPhaseCKwh:exportKwh/3,
+   eastronTotalActiveEnergyKwh:importKwh+exportKwh,eastronTotalReactiveEnergyKvarh:importKvarh+exportKvarh,
+   eastronImportActiveEnergyPhaseAKwh:importKwh/3,eastronImportActiveEnergyPhaseBKwh:importKwh/3,eastronImportActiveEnergyPhaseCKwh:importKwh/3,
+   eastronExportActiveEnergyPhaseAKwh:exportKwh/3,eastronExportActiveEnergyPhaseBKwh:exportKwh/3,eastronExportActiveEnergyPhaseCKwh:exportKwh/3,
+   eastronTotalActiveEnergyPhaseAKwh:(importKwh+exportKwh)/3,eastronTotalActiveEnergyPhaseBKwh:(importKwh+exportKwh)/3,eastronTotalActiveEnergyPhaseCKwh:(importKwh+exportKwh)/3,
+   eastronImportReactiveEnergyPhaseAKvarh:importKvarh/3,eastronImportReactiveEnergyPhaseBKvarh:importKvarh/3,eastronImportReactiveEnergyPhaseCKvarh:importKvarh/3,
+   eastronExportReactiveEnergyPhaseAKvarh:exportKvarh/3,eastronExportReactiveEnergyPhaseBKvarh:exportKvarh/3,eastronExportReactiveEnergyPhaseCKvarh:exportKvarh/3,
+   eastronTotalReactiveEnergyPhaseAKvarh:(importKvarh+exportKvarh)/3,eastronTotalReactiveEnergyPhaseBKvarh:(importKvarh+exportKvarh)/3,eastronTotalReactiveEnergyPhaseCKvarh:(importKvarh+exportKvarh)/3,
+  });
  }
  if(sim.deviceKey?.startsWith('janitza-')){
   if(device.state==='RUNNING'){

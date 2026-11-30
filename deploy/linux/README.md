@@ -55,7 +55,7 @@ The UI has no application login. Keep the Nginx allow-list restricted to a trust
 | `NGINX_CONF` | `/etc/nginx/conf.d/automatrix-simulator.conf` | UI/API reverse proxy |
 | `HTTP_PORT` | `8080` | Nginx UI/API entry |
 | `API_PORT` | `3001` | Loopback-only Express API |
-| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 28 devices |
+| `SIMULATOR_TCP_PORT` | `502` | Shared Modbus TCP listener for all 32 devices |
 | `SIMULATOR_BIND_ADDRESS` | `127.0.0.1` | Modbus listener address |
 | `SIMULATOR_LAN_CIDR` | `127.0.0.1/32` | Nginx source allow-list |
 
@@ -97,7 +97,7 @@ All 28 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 30 | Lovato DMED330 digital energy meter |
 
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique editable Unit IDs 1–18 and 21–30. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and an optional Any Slave ID mode; one selected device takes priority for Unit IDs 1–247 on its shared endpoint.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique editable Unit IDs 1–18 and 21–34. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and an optional Any Slave ID mode; one selected device takes priority for Unit IDs 1–247 on its shared endpoint.
 
 ## Acceptance and operations
 
@@ -118,4 +118,4 @@ Fresh-install only: the installer refuses to overwrite an existing app, state di
 
 ## Device documentation boundary
 
-The 28 profiles in `docs/manual-device-coverage.md` are implemented. AOTAI ASP-500/630KTL, KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. The INV1–INV6 aggregation map remains a separate candidate: the latest corrected Library workbook defines six 200-register blocks and excludes SW/STS, but FLOAT32 word order is unspecified, source Unit ID 1 conflicts with EM500, and an alternative 128-register proposed layout must not be mixed into it. This does not prevent deployment of the 28-device software package.
+The 32 profiles in `docs/manual-device-coverage.md` are implemented. AOTAI ASP-500/630KTL, KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. The INV1–INV6 aggregation map remains a separate candidate: the latest corrected Library workbook defines six 200-register blocks and excludes SW/STS, but FLOAT32 word order is unspecified, source Unit ID 1 conflicts with EM500, and an alternative 128-register proposed layout must not be mixed into it. This does not prevent deployment of the 32-device software package.

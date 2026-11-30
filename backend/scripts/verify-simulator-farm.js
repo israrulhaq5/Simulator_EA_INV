@@ -8,7 +8,7 @@ const EXPECTED = Object.freeze({
   em500: 1, huawei: 2, solis: 3, sungrow: 4, sofar: 5, growatt: 6,
   deye: 7, foxess: 8, goodwe: 9, esinv: 10, knox: 11, cn310: 12,
   wm15: 13, djsf1352rn: 14, 'goodwe-grid': 15, growattrtu: 16,
-  'iskra-mc3x0x': 17, 'sma-core1': 18, 'solis-grid': 22, 'klea-powys': 21, 'sices-mc200': 23, 'janitza-umg96-s2': 24, 'janitza-umg96-rm': 25, 'janitza-umg96-rm-e': 26, 'janitza-umg96-pa': 27, 'janitza-umg96-rm-pn': 28, 'lovato-dmg210': 29, 'lovato-dmed330': 30,
+  'iskra-mc3x0x': 17, 'sma-core1': 18, 'solis-grid': 22, 'klea-powys': 21, 'sices-mc200': 23, 'janitza-umg96-s2': 24, 'janitza-umg96-rm': 25, 'janitza-umg96-rm-e': 26, 'janitza-umg96-pa': 27, 'janitza-umg96-rm-pn': 28, 'lovato-dmg210': 29, 'lovato-dmed330': 30, 'chint-dtsu666': 31, 'eastron-sdm630-modbus': 32, 'eastron-sdm630mct': 33, 'eastron-sdm630mct-tcp': 34,
 });
 const HOST = process.env.SIMULATOR_HOST || '127.0.0.1';
 const PORT = Number(process.env.SIMULATOR_PORT || 502);
@@ -20,8 +20,8 @@ async function main() {
   const payload = await response.json();
   assert.equal(payload.success, true);
   const live = payload.data.devices;
-  assert.deepEqual(Object.keys(live).sort(), Object.keys(EXPECTED).sort(), '28 device keys');
-  assert.deepEqual(Object.keys(simulatorDevices).sort(), Object.keys(EXPECTED).sort(), '28 source profiles');
+  assert.deepEqual(Object.keys(live).sort(), Object.keys(EXPECTED).sort(), '32 device keys');
+  assert.deepEqual(Object.keys(simulatorDevices).sort(), Object.keys(EXPECTED).sort(), '32 source profiles');
 
   const client = new ModbusRTU();
   client.setTimeout(4000);
@@ -49,7 +49,7 @@ async function main() {
   } finally {
     if (client.isOpen) await new Promise((resolve) => client.close(resolve));
   }
-  process.stdout.write('PASS: all 28 simulator profiles served over one Modbus TCP port ' + PORT + '\n');
+  process.stdout.write('PASS: all 32 simulator profiles served over one Modbus TCP port ' + PORT + '\n');
 }
 
 main().catch((error) => {
