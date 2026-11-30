@@ -1,0 +1,20 @@
+# Modbus RTU / RS485 simulator
+
+Each of the 32 existing profiles can be started on TCP, RTU, or both. The RTU instance is independent: it has its own register state, configured and enabled flags, serial Slave IDs and request counters. It snapshots the current profile simulation inputs when started, while the serial read quantity is independently configurable (default 125 words).
+
+## Setup on Windows
+
+1. Plug an isolated USB-to-RS485 adapter into the simulator PC. Install its driver if necessary.
+2. Connect RS485 A/B and reference ground as required by the adapter and test master. Use termination only at the bus ends. The adapter must support automatic transmit-direction switching and not echo its own transmissions.
+3. In each device card open RTU setup / live, scan ports and choose the detected COM port.
+4. Select the same baud rate, parity and stop bits used by the master (default 9600, even, 1 stop bit; 8 data bits). Set unique Slave IDs 1–247.
+5. Save the RTU setup, then explicitly Start RTU. TCP can be left stopped, or started independently.
+6. Use an external Modbus RTU master to poll the profile's documented registers. The simulator is a responding slave, not a periodic unsolicited transmitter.
+
+Multiple profiles may share one adapter if their line settings match and IDs do not overlap. Separate adapters have independent address spaces. The same ID can be used on TCP and RTU because they are separate transports. Closing the last RTU profile closes its COM port. Serial settings and ON/OFF intent persist in a separate SQLite collection. An absent or disconnected adapter is shown as an RTU error; TCP is not stopped. Reconnect and explicitly retry Start RTU.
+
+FC03/04/06/16 use the existing profile vector and its access rules. FC01/02/05 are passed through to the same vector and may return a profile-specific exception. Unsupported functions return exception 01. Bad CRC, unknown IDs and broadcast requests receive no response. Broadcast writes are deliberately disabled. The existing TCP JSON configuration export/restore does not yet include serial settings; full SQLite backups do.
+
+## Acceptance
+
+Automated tests cover CRC, exception codes, quantity limits, shared serial bus routing, partial chunks, duplicate IDs, restart intent and missing adapters with an injected serial port. Physical acceptance requires a real USB/RS485 adapter and a second independent master, including reads/writes, baud/parity matching, TCP-only, RTU-only, concurrent modes and unplug/replug recovery. No physical hardware acceptance is implied by a passing software CI.
