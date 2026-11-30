@@ -52,6 +52,7 @@ class SimulatorController {
       host: previous.host,
       port: previous.port,
       unitId: previous.unitId,
+      respondOnAnyUnitId: previous.respondOnAnyUnitId === true,
       updateIntervalMs: previous.updateIntervalMs,
       options: { ...previous.options },
     };
@@ -85,12 +86,29 @@ class SimulatorController {
         },
       );
     }
+    const wildcardConflict = desired.respondOnAnyUnitId === true && Object.entries(otherDevices).find(
+      ([key, candidate]) =>
+        key !== deviceKey &&
+        hostsOverlap(candidate.host, desired.host) &&
+        candidate.port === desired.port &&
+        candidate.respondOnAnyUnitId === true,
+    );
+    if (wildcardConflict) {
+      throw new AppError(
+        `Port ${desired.port} already has Any Slave ID responder ${wildcardConflict[0]}; only one is allowed per shared endpoint.`,
+        {
+          statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+          code: ERROR_CODES.VALIDATION_ERROR,
+          details: [{ field: 'respondOnAnyUnitId', message: 'Only one Any Slave ID responder is allowed per shared endpoint.' }],
+        },
+      );
+    }
 
     // A save that fails must not appear successful or change live state.
     await this.settingsRepository.save(deviceKey, desired);
 
     const wasRunning = previous.state === 'RUNNING';
-    const requiresRestart = ['host', 'port', 'unitId', 'updateIntervalMs'].some(
+    const requiresRestart = ['host', 'port', 'unitId', 'respondOnAnyUnitId', 'updateIntervalMs'].some(
       (key) => desired[key] !== previousSettings[key],
     );
     try {

@@ -1,6 +1,6 @@
 # Simulator manual coverage — 2026-11-30
 
-## Integrated in the 21-device Modbus TCP farm
+## Integrated in the 22-device Modbus TCP farm
 
 All devices share the configured TCP port (default 502) and use distinct Unit IDs. IDs 19 and 20 are intentionally unallocated because the available AOTAI Library guide contains no register map.
 
@@ -27,8 +27,15 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 21 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
 | 22 | Solis grid-tied 3-phase legacy protocol — FC04 read-only subset; 3X addresses use the manual's -1 PDU offset, type register 35000 uses no offset |
 | 23 | SICES MC200 generator controller — 65 documented FC04 input registers, read-only; holding-register passwords, breaker/emergency-stop/governor/voltage-regulator commands excluded |
+| 24 | Janitza UMG 96-S2 — 61 documented FLOAT32 read-only measurements, FC03 worked example, addresses 19000–19120, Motorola big-endian encoding |
 
-CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The five added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x and KLEA/POWYS) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
+CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The six added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x, KLEA/POWYS and Janitza UMG 96-S2) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
+
+## Janitza UMG 96-S2 profile
+
+The `janitza-umg96-s2` profile uses the Library/Drive copy `janitza-bhb-umg96S2-en.pdf` (Janitza UMG 96-S2 User Manual and Technical Data, document 2.062.019.0.l, 04/2023). Section 8 documents the RS485 Modbus RTU address range 1–247, IEEE-754 FLOAT32 and Motorola high-byte-first byte ordering, and explicitly excludes broadcast address 0. Table 17.4 lists 61 read-only FLOAT32 measurements at raw Modbus addresses 19000–19120. The worked voltage-read example uses FC03 at address 19000, so the simulator exposes this documented FC03 path only; the manual's function summary separately lists FC04 but does not provide a separate FC04 measurement-address table. No write registers are enabled. The farm assigns default Unit ID 24 to avoid collisions; the UI allows changing it.
+
+The 32-bit values use the manual's Motorola big-endian representation. The model derives per-phase energy counters as equal shares of the simulated three-phase total; these are synthetic simulator values, not field measurements.
 
 ## SMA CORE1 profile boundary
 
@@ -49,6 +56,7 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 
 | Device/document | Reason |
 |---|---|
+| Janitza UMG 96RM / UMG 96RM-E / UMG 96-PA / UMG 96RM-PN | Drive contains model-specific address lists and Modbus function summaries. The measured-value tables do not unambiguously associate the listed addresses with FC03 versus FC04; RM-PN is an extension of the RM base device. These are retained as candidates until the exact per-table function mapping is confirmed. No FC choice is guessed. |
 | KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
 | AOTAI ASP-500/630KTL | The Library contains the ASP-500/630KTL field commissioning guide only. It confirms RS485 Modbus RTU, 9600 bit/s, 8N1, address range 1–254 and daisy-chain wiring, but explicitly states that it does not contain register addresses, function codes, data types or scaling. No simulator profile is enabled. |
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
@@ -65,9 +73,14 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Sungrow Logger1000 User Manual | Describes Modbus server/client and data-transfer configuration for the logger, not a standalone inverter register map. The Sungrow inverter profile remains separate. |
 | ePowerControl / ePowerLog manuals | EMS/monitoring integration documentation; they do not supply a new model-specific inverter register table for this simulator. |
 
+## Editable Unit IDs and Any Slave ID mode
+
+Every simulator has an editable Unit ID from 1 to 247. The optional `respondOnAnyUnitId` setting makes one selected device respond to any valid Unit ID on its shared host:port endpoint, taking priority over exact Unit ID routes. Other devices on that endpoint remain configured but are shadowed while the wildcard responder is running. Only one wildcard responder is permitted per endpoint. Unit ID 0 remains a broadcast address and is not included in the wildcard range. The option is disabled by default and is persisted across application restarts.
+
 ## Safety boundaries
 
 - Software simulation does not imply physical hardware commissioning.
+- Janitza UMG 96-S2 is read-only; the profile follows the FC03 worked example, does not expose broadcast Unit ID 0, and does not enable write functions.
 - CN310's ambiguous 24-bit energy counters and parameter/settings block are excluded.
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.
@@ -93,7 +106,7 @@ No empty or guessed profiles are added for these blockers. The implemented SMA p
 
 ## Portable Linux package boundary
 
-The 21 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 21 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–23. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
+The 22 profile definitions and generic simulator runtime are included in the SQLite branch. They run on supported Node.js 22.13+ hosts and can be deployed on ARMv7, ARM64 or x86-64 Linux. The managed installer currently targets Debian/Ubuntu-compatible systemd hosts; other OSes require a manual Node.js deployment. The installer and acceptance script do not deploy to a device automatically. All 22 simulators share one configured Modbus TCP port (default 502) with Unit IDs 1–18 and 21–24. Acceptance checks each device's first documented register block and verifies that physical gateway and zero-export outputs remain disabled.
 
 
 ## INV1–INV6 aggregation candidate map

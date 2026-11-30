@@ -96,6 +96,7 @@ test('SQLite seeds, validates, persists and atomically claims polling leases', a
         host: '0.0.0.0',
         port: key === 'em500' ? 15020 : key === 'sungrow' ? 15023 : 502,
         unitId: index + 1,
+        respondOnAnyUnitId: index % 2 === 0,
         updateIntervalMs: 1000,
         options: { ratingKw: 50 + index },
       };
@@ -180,6 +181,7 @@ test('SQLite seeds, validates, persists and atomically claims polling leases', a
       const actual = await settings.get(key);
       assert.equal(actual.port, expected.port, key + ' port survives reopen');
       assert.equal(actual.unitId, expected.unitId, key + ' Unit ID survives reopen');
+      assert.equal(actual.respondOnAnyUnitId, expected.respondOnAnyUnitId, key + ' Any Slave ID setting survives reopen');
       assert.deepEqual(actual.options, expected.options, key + ' options survive reopen');
     }
   } finally {
