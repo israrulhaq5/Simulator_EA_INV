@@ -917,48 +917,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       onChange={(event) => setField(key, "updateIntervalMs", event.target.value)}
                     />
                   </Field>
-                  <div className="hidden" />
-                  <div className="hidden" />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  <Field
-                    label={form.respondOnAnyUnitId ? "Preferred Unit ID" : "Unit ID (Slave ID)"}
-                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : form.respondOnAnyUnitId ? "Saved ID remains the linked EMS default; Any Slave ID mode answers on 1–247." : "Editable Modbus Slave ID (1–247)."}
-                  >
-                    <Input
-                      type="number"
-                      min="1"
-                      max="247"
-                      value={form.unitId}
-                      aria-invalid={Boolean(conflictWith)}
-                      onChange={(event) => setField(key, "unitId", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="TCP port" hint={`Default shared ${MODBUS_TCP_PORT}. Any Slave ID devices use separate ports. Linux ports below 1024 need CAP_NET_BIND_SERVICE.`}>
-                    <Input
-                      type="number"
-                      min="1"
-                      max="65535"
-                      value={form.port}
-                      onChange={(event) => setField(key, "port", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Update (ms)">
-                    <Input
-                      type="number"
-                      min="250"
-                      max="60000"
-                      value={form.updateIntervalMs}
-                      onChange={(event) => setField(key, "updateIntervalMs", event.target.value)}
-                    />
-                  </Field>
                   {isInverter && (
                     <>
                       <Field label="Solar rating (kW)">
                         <Input
                           type="number"
                           min="0.1"
+                          max="100000"
+                          step="0.1"
                           value={form.ratingKw}
                           onChange={(event) => setField(key, "ratingKw", event.target.value)}
                         />
@@ -968,6 +937,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                           type="number"
                           min="0"
                           max="100"
+                          step="0.1"
                           value={form.availabilityPct}
                           onChange={(event) => setField(key, "availabilityPct", event.target.value)}
                         />
@@ -975,10 +945,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       {key === 'knox' && (
                         <>
                           <Field label="MPPT count" hint="1–10; inactive PV channels return zero.">
-                            <Input type="number" min="1" max="10" value={form.mpptCount} onChange={(event) => setField(key, "mpptCount", event.target.value)} />
+                            <Input type="number" min="1" max="10" step="1" value={form.mpptCount} onChange={(event) => setField(key, "mpptCount", event.target.value)} />
                           </Field>
                           <Field label="PV string count" hint="1–32; controls string-current telemetry.">
-                            <Input type="number" min="1" max="32" value={form.stringCount} onChange={(event) => setField(key, "stringCount", event.target.value)} />
+                            <Input type="number" min="1" max="32" step="1" value={form.stringCount} onChange={(event) => setField(key, "stringCount", event.target.value)} />
                           </Field>
                         </>
                       )}
@@ -998,13 +968,13 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   {key === 'iskra-mc3x0x' && (
                     <>
                       <Field label="CT primary rating (A)" hint="Set this to the installed CT primary current rating.">
-                        <Input type="number" min="1" step="1" value={form.ratedCurrentA} onChange={(event) => setField(key, "ratedCurrentA", event.target.value)} />
+                        <Input type="number" min="1" max="100000" step="1" value={form.ratedCurrentA} onChange={(event) => setField(key, "ratedCurrentA", event.target.value)} />
                       </Field>
                       <Field label="Rated voltage (V)">
-                        <Input type="number" min="1" step="0.1" value={form.ratedVoltageV} onChange={(event) => setField(key, "ratedVoltageV", event.target.value)} />
+                        <Input type="number" min="1" max="1000" step="0.1" value={form.ratedVoltageV} onChange={(event) => setField(key, "ratedVoltageV", event.target.value)} />
                       </Field>
                       <Field label="Rated frequency (Hz)">
-                        <Input type="number" min="1" step="0.01" value={form.ratedFrequencyHz} onChange={(event) => setField(key, "ratedFrequencyHz", event.target.value)} />
+                        <Input type="number" min="1" max="100" step="0.01" value={form.ratedFrequencyHz} onChange={(event) => setField(key, "ratedFrequencyHz", event.target.value)} />
                       </Field>
                     </>
                   )}
@@ -1013,6 +983,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       type="number"
                       min="1"
                       max="125"
+                      step="1"
                       value={form.maxReadQuantity}
                       onChange={(event) => setField(key, "maxReadQuantity", event.target.value)}
                     />
@@ -1060,8 +1031,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                         />
                       </Field>
                       <Button size="sm" onClick={() => writeLimit(key)} disabled={busy || !running}>
-                        {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                        Write limit
+                        {working[key] === "control" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+                        {working[key] === "control" ? "Writing…" : "Write limit"}
                       </Button>
                     </div>
                     {powerControl.enableRegister && (
@@ -1069,6 +1040,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                         label="Power-limit control enabled"
                         description={`Register ${powerControl.enableRegister.address}: the limit is only applied while enabled.`}
                         checked={Boolean(controlState?.powerControlEnabled)}
+                        disabled={busy || !running}
                         onCheckedChange={(checked) =>
                           control(key, { powerControlEnabled: checked }, `${deviceLabel(deviceStatus)}: power control ${checked ? "enabled" : "disabled"}.`)}
                       />
@@ -1099,8 +1071,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     <div className="min-w-[220px] flex-1">
                       <SwitchRow
                         label="Tariff"
-                        description="Register 8448 (0x2100): ON = 1, OFF = 0"
+                        description={linked ? "Register 8448 (0x2100): ON = 1, OFF = 0" : "Create the linked EM500 EMS device before writing this register."}
                         checked={Number(tariffValue) === 1}
+                        disabled={busy || !linked || !running || valuesLoading}
                         onCheckedChange={setTariff}
                       />
                     </div>
@@ -1109,27 +1082,29 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith) || Boolean(wildcardConflictWith)}>
-                    <Save className="h-4 w-4" /> Save
+                    {working[key] === "save" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    {working[key] === "save" ? "Saving…" : "Save"}
                   </Button>
                   {running ? (
                     <Button variant="destructive" size="sm" onClick={() => stop(key)} disabled={busy}>
-                      {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-                      Stop
+                      {working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
+                      {working[key] === "stop" ? "Stopping…" : "Stop"}
                     </Button>
                   ) : (
                     <Button size="sm" onClick={() => start(key)} disabled={busy}>
-                      {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                      Start
+                      {working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                      {working[key] === "start" ? "Starting…" : "Start"}
                     </Button>
                   )}
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => forward(profile)}
-                    disabled={!linked || !profile || Boolean(working)}
+                    onClick={() => forward(key, profile)}
+                    disabled={!linked || !profile || busy}
                     title={linked ? "Add this profile to the forwarding gateway at the same addresses." : "Create the simulator device first."}
                   >
-                    <ArrowRightLeft className="h-4 w-4" /> Forward profile
+                    {working[key] === "forward" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
+                    {working[key] === "forward" ? "Forwarding…" : "Forward profile"}
                   </Button>
                 </div>
 
@@ -1151,20 +1126,28 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <FlaskConical className="h-4 w-4" /> Live values
+              <Activity className="h-4 w-4" /> Live values
               <Badge variant="outline">{selectedValues.length}</Badge>
             </CardTitle>
-            <CardDescription>Snapshot served by the selected simulator; refreshes every three seconds.</CardDescription>
+            <CardDescription>Snapshot served by the selected simulator. Only the selected device and EM500 tariff state are polled; refresh pauses when this page is hidden.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-end gap-4">
               <Field label="Device" className="min-w-[260px] flex-1">
-                <Select
-                  value={valuesKey}
-                  onChange={(event) => setValuesKey(event.target.value)}
+                <SearchableSelect
+                  value={activeValuesKey}
+                  onChange={(nextValue) => {
+                    setValuesKey(nextValue);
+                    setValuesFilter("");
+                    setValuesError("");
+                  }}
+                  placeholder="Select a simulator"
+                  searchPlaceholder="Search model, manufacturer or Unit ID…"
                   options={deviceEntries.map(([key, device]) => ({
                     value: key,
-                    label: `Unit ${device.unitId} — ${deviceLabel(device)} (${(values[key] || []).length})`,
+                    label: `Unit ${device.unitId} — ${deviceLabel(device)}`,
+                    description: `${device.state || "STOPPED"} · ${(values[key] || []).length} live values · ${key}`,
+                    keywords: [key, device.capabilities?.profile?.identifier, device.host, device.port],
                   }))}
                 />
               </Field>
@@ -1176,8 +1159,24 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 />
               </Field>
             </div>
-            {filteredValues.length === 0 ? (
-              <EmptyState title="No values" description="Start this simulator device (or clear the filter) to see values." />
+            {valuesError && <ErrorBanner message={valuesError} />}
+            {valuesLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-10 text-sm text-slate-500" role="status">
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+                Loading register values…
+              </div>
+            ) : filteredValues.length === 0 ? (
+              <EmptyState
+                title={valuesFilter ? "No matching registers" : "No live values"}
+                description={
+                  valuesFilter
+                    ? "Try another register name, key or address."
+                    : status?.devices?.[activeValuesKey]?.state === "RUNNING"
+                      ? "This simulator is running but has not published a register snapshot yet."
+                      : "Start this simulator device to see its live register values."
+                }
+                action={valuesFilter ? <Button variant="outline" onClick={() => setValuesFilter("")}>Clear register filter</Button> : undefined}
+              />
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-sm">
