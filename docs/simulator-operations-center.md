@@ -51,3 +51,42 @@ The JSON backup does not contain passwords, credentials, communication history, 
 ## Live register export
 
 The live monitor can export the current filtered register values as CSV, including register key/name, address, data type, engineering value, unit, raw words and sample timestamp. Cells that could be interpreted as spreadsheet formulas are prefixed to prevent formula execution when opened in spreadsheet software.
+
+## Active Slave IDs on simulator cards
+
+The runtime status response exposes two different ID collections:
+
+- `unitIds`: the profile's saved/selected Slave IDs. These remain visible when the simulator is stopped.
+- `activeUnitIds`: IDs currently attached to a running Modbus responder. This is non-empty only when the profile is configured, its saved desired state is ON, and its runtime state is `RUNNING`. Starting and stopping a profile updates this list with the runtime state.
+
+The simulator card displays Active Slave IDs as compact badges. The primary EMS polling ID is marked `P`. A stopped profile displays `None active` and keeps its selected IDs visible separately; the UI must not present selected IDs as active while the server is stopped. When a profile has more than five active IDs, the card shows the first five and a `+N` indicator while retaining the complete list in the accessible label and card data attribute.
+
+## Browser acceptance and UI polish
+
+The production React build is checked with Chromium and Playwright using deterministic API fixtures. The browser suite does not require a physical meter, live Modbus endpoint, plant network or production database.
+
+Acceptance covers:
+
+- Active IDs are shown for a running device and remain empty for a configured-but-stopped device.
+- Start adds the selected IDs to the active list; Stop clears them without deleting the selected IDs.
+- Search by a secondary Slave ID finds the correct device card.
+- Phone (390 px), tablet (768 px) and desktop (1440 px) layouts have no horizontal page/card overflow.
+- No uncaught browser exceptions or console errors.
+- The primary EMS ID is visually distinguishable, and large ID sets remain readable without expanding the card excessively.
+
+Run after the frontend production build:
+
+```sh
+npm run test:e2e
+```
+
+The UI polish acceptance checklist is:
+
+1. Keep the card hierarchy consistent: device identity and runtime state first, active IDs and endpoint next, communication health and actions last.
+2. Keep active IDs visually distinct from selected IDs; never infer a live responder from saved ON intent alone.
+3. Preserve compact, wrapping ID badges on narrow screens; use a count overflow indicator for unusually large assignments.
+4. Keep all actions keyboard reachable with visible focus, accessible names and non-colour-only status indicators.
+5. Avoid horizontal scrolling at phone/tablet breakpoints and keep dialogs within the viewport.
+6. Validate loading, empty, stopped, running, error, conflict and busy states with browser tests.
+7. Capture screenshots at 390 px, 768 px and 1440 px for visual review before release.
+8. Do not change the configured Modbus bind address, port, selected Slave IDs or device power state as a side effect of UI-only work.
