@@ -3,6 +3,7 @@
 **Report date:** 2026-11-30  
 **Repository:** israrulhaq5/Simulator_EA_INV  
 **Deployment branch:** deploy/simulator-page-20261130  
+**Deployment tooling commit:** befcb35fc351c1edeb2f1cbc894c2f7feb551d36  
 **Pinned application release branch:** release/windows-simulator-20261130  
 **Pinned application commit:** d1fdc0e6bfebe32017b0a108815b9f15f42e051c
 
@@ -20,6 +21,19 @@ The current release commit d1fdc0e6bfebe32017b0a108815b9f15f42e051c has an exact
 - React frontend production build: PASS
 
 A separate duplicate run was cancelled by workflow concurrency; the successful exact-head run above is the passing evidence.
+
+## Deployment-tooling CI
+
+The final deployment-preparation commit is befcb35fc351c1edeb2f1cbc894c2f7feb551d36.
+
+- Workflow run: [46462862584 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46462862584)
+- Backend lint: PASS
+- Backend tests: 197 passed, 0 failed
+- Portable shell deployment checks: PASS
+- Node.js SQLite smoke test: PASS
+- Frontend production build: PASS
+
+PowerShell Core is not installed on the self-hosted Mac runner, so its optional PowerShell AST parser step used the documented fallback. The deployment invariants are covered by Node tests; native PowerShell parsing and execution remain part of the Windows-host deployment acceptance.
 
 ## Offline preparation completed
 
