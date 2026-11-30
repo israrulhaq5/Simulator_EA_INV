@@ -40,6 +40,8 @@ function snapshot() {
         respondOnAnyUnitId: false,
         updateIntervalMs: status.updateIntervalMs,
         options: { ...status.options },
+        enabled: status.enabled === true,
+        configured: status.configured === true,
       }];
     }),
   );
@@ -49,7 +51,15 @@ function restore(saved) {
   for (const [key, settings] of Object.entries(saved)) {
     const device = simulatorDevices[key];
     device.state = 'STOPPED';
-    device.configure(settings);
+    const { enabled, configured, ...configuration } = settings;
+    device.configure(configuration);
+    device.setDesiredState({ enabled: enabled === true, configured: configured === true });
+  }
+}
+
+function enableDevices(keys = Object.keys(simulatorDevices)) {
+  for (const key of keys) {
+    simulatorDevices[key].setDesiredState({ configured: true, enabled: true });
   }
 }
 
@@ -188,6 +198,7 @@ test('conflicting custom Unit IDs are reported, never silently overwritten', asy
       assert.match(results.find((result) => result.key === key).conflict, /Duplicate Slave ID 4/);
     }
     assert.deepEqual(findUnitConflicts().map((conflict) => conflict.keys.sort()), [['knox', 'sungrow']]);
+    enableDevices(['knox', 'sungrow']);
     await assert.rejects(startAll(), /Duplicate unit ID 4/);
   } finally {
     await stopAll();
@@ -218,6 +229,7 @@ test('card-level Start activates only the selected device and preserves the shar
     for (const device of Object.values(simulatorDevices)) {
       device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
     }
+    enableDevices(['huawei', 'solis']);
 
     await startDevice('huawei');
     assert.equal(simulatorDevices.huawei.getStatus().state, 'RUNNING');
@@ -302,6 +314,7 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
     for (const device of Object.values(simulatorDevices)) {
       device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
     }
+    enableDevices();
     await startAll();
     await client.connectTCP('127.0.0.1', { port });
     client.setTimeout(3000);
@@ -369,6 +382,7 @@ test('one device profile answers multiple selected Slave IDs on the same shared 
           : [spareId++];
       device.configure({ host: '127.0.0.1', port, unitIds, updateIntervalMs: 60000 });
     }
+    enableDevices();
     assert.deepEqual(findUnitConflicts(), [], 'each selected Slave ID has one profile owner');
     await startAll();
     await client.connectTCP('127.0.0.1', { port });
@@ -419,6 +433,7 @@ test('duplicate selected Slave IDs across profiles are rejected before a shared 
     }
     simulatorDevices.huawei.configure({ unitIds: [1, 4, 32, 36] });
     simulatorDevices.solis.configure({ unitIds: [4, 9, 43] });
+    enableDevices();
     assert.ok(findUnitConflicts().some((conflict) => conflict.unitId === 4));
     await assert.rejects(startAll(), /Duplicate unit ID 4/);
   } finally {
@@ -444,6 +459,7 @@ test('meter coupling sums Knox and all eight generic inverters; meters start las
     for (const device of Object.values(simulatorDevices)) {
       device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000 });
     }
+    enableDevices();
     simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
     await startAll();
     assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
