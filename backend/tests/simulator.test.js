@@ -115,7 +115,7 @@ test('simulator communication diagnostics count Modbus requests per Slave ID and
   vector.getMultipleHoldingRegisters(0x0002, 2, 1);
   vector.setRegister(8448, 1, 36);
   assert.throws(
-    () => vector.getMultipleHoldingRegisters(0x0002, 2, 99),
+    () => vector.getCoil(0, 99),
     (error) => error.modbusErrorCode === 0x02,
   );
 
@@ -128,7 +128,7 @@ test('simulator communication diagnostics count Modbus requests per Slave ID and
   assert.equal(communication.perUnitId['1'].readRequests, 1);
   assert.equal(communication.perUnitId['36'].writeRequests, 1);
   assert.equal(communication.perUnitId['99'].failedRequests, 1);
-  assert.equal(communication.lastFunctionCode, 3);
+  assert.equal(communication.lastFunctionCode, 1);
   assert.equal(communication.lastUnitId, 99);
   assert.equal(communication.lastError.code, 'MODBUS_EXCEPTION_2');
   assert.ok(communication.averageDurationMs >= 0);

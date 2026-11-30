@@ -834,7 +834,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           if (config.port && Number(config.port) !== Number(current.port)) {
             throw new Error(`${key}: backup TCP port differs from this PC. Shared TCP port is managed globally and was not changed.`);
           }
-          const unitIds = [...new Set((Array.isArray(config.unitIds) ? config.unitIds : [config.unitId]).map(Number))].sort((a, b) => a - b);
+          const rawUnitIds = (Array.isArray(config.unitIds) ? config.unitIds : [config.unitId]).map(Number);
+          if (new Set(rawUnitIds).size !== rawUnitIds.length) {
+            throw new Error(`${key}: duplicate Slave IDs are not allowed in a backup.`);
+          }
+          const unitIds = rawUnitIds.sort((a, b) => a - b);
           const unitId = Number(config.unitId ?? unitIds[0]);
           if (!unitIds.length || unitIds.some((id) => !Number.isInteger(id) || id < 1 || id > 247) || !unitIds.includes(unitId)) {
             throw new Error(`${key}: invalid or missing Slave ID assignment.`);
@@ -867,13 +871,28 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
       const plannedByKey = new Map(planned.map((entry) => [entry.key, entry.payload]));
       const owners = new Map();
+      const currentOwners = new Map();
       for (const [key, current] of Object.entries(currentByKey)) {
+        for (const unitId of (current.unitIds || [current.unitId])) {
+          currentOwners.set(unitId, key);
+        }
         const effectiveIds = plannedByKey.get(key)?.unitIds || current.unitIds || [current.unitId];
         for (const unitId of effectiveIds) {
           if (owners.has(unitId)) {
             throw new Error(`Slave ID ${unitId} would be assigned to both ${owners.get(unitId)} and ${key}. Resolve the duplicate before importing.`);
           }
           owners.set(unitId, key);
+        }
+      }
+      for (const { key, payload } of planned) {
+        for (const unitId of payload.unitIds) {
+          const currentOwner = currentOwners.get(unitId);
+          if (currentOwner && currentOwner !== key && plannedByKey.has(currentOwner)) {
+            const ownerTarget = plannedByKey.get(currentOwner).unitIds;
+            if (!ownerTarget.includes(unitId)) {
+              throw new Error(`Slave ID ${unitId} is currently held by ${currentOwner}. To avoid an unsafe temporary duplicate, reassign that profile first, then retry the restore.`);
+            }
+          }
         }
       }
 
