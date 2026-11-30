@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   ArrowRightLeft,
   CirclePlus,
   FlaskConical,
+  LayoutGrid,
+  List,
   LoaderCircle,
   Play,
   Power,
+  RefreshCw,
   Save,
+  Search,
   Square,
   Zap,
 } from "lucide-react";
@@ -22,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ErrorBanner, EmptyState, KeyValue } from "@/components/common/Feedback";
 import { Field, Select, SwitchRow } from "@/components/common/FormControls";
+import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { api } from "@/lib/api";
 import { formatValue } from "@/lib/formatters";
 
@@ -77,10 +83,27 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
   const [status, setStatus] = useState(null);
   const [forms, setForms] = useState({});
   const [values, setValues] = useState({});
-  const [working, setWorking] = useState("");
+  const valuesRef = useRef(values);
+  const [working, setWorking] = useState({});
   const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
+  const [formErrors, setFormErrors] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [valuesLoading, setValuesLoading] = useState(true);
+  const [valuesError, setValuesError] = useState("");
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
   const [valuesKey, setValuesKey] = useState("em500");
   const [valuesFilter, setValuesFilter] = useState("");
+  const [deviceSearch, setDeviceSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [stateFilter, setStateFilter] = useState("all");
+  const [viewMode, setViewMode] = useState("grid");
+  const [expandedDevices, setExpandedDevices] = useState({});
+
+  useEffect(() => {
+    valuesRef.current = values;
+  }, [values]);
 
   // Devices exactly as the backend runtime reports them, ordered by Unit ID.
   const deviceEntries = useMemo(
@@ -91,65 +114,114 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     [status],
   );
   const deviceKeys = useMemo(() => deviceEntries.map(([key]) => key), [deviceEntries]);
+  const deviceKeysSignature = deviceKeys.join("|");
+  const activeValuesKey = deviceKeys.includes(valuesKey)
+    ? valuesKey
+    : deviceKeys[0] || "";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ initial = false } = {}) => {
+    if (initial) setLoading(true);
+    else setRefreshing(true);
+
     try {
       const response = await api.getSimulator();
+      const nextDevices = response.data?.devices || {};
       setStatus(response.data);
       setForms((current) => {
         const next = { ...current };
-        for (const [key, device] of Object.entries(response.data.devices || {})) {
+        for (const [key, device] of Object.entries(nextDevices)) {
           next[key] = formFromStatus(device, current[key]);
         }
         return next;
       });
       setError("");
+      setPollError("");
+      setLastUpdatedAt(Date.now());
     } catch (loadError) {
       setError(loadError?.message || "Unable to load the simulator status.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load({ initial: true });
   }, [load]);
 
-  // Live telemetry + status polling for every device the backend exposes.
   useEffect(() => {
-    if (deviceKeys.length === 0) return undefined;
+    if (activeValuesKey && activeValuesKey !== valuesKey) {
+      setValuesKey(activeValuesKey);
+    }
+  }, [activeValuesKey, valuesKey]);
+
+  // Refresh one selected register snapshot plus EM500 tariff state, not all
+  // 32 value endpoints. Status and values fail independently.
+  useEffect(() => {
+    if (!deviceKeysSignature) return undefined;
+
     let cancelled = false;
     let timer;
     let failures = 0;
+    const availableKeys = new Set(deviceKeysSignature.split("|"));
+    const valueKeys = [...new Set([activeValuesKey, "em500"].filter((key) => availableKeys.has(key)))];
+
+    setValuesLoading(
+      Boolean(activeValuesKey) &&
+        !Object.prototype.hasOwnProperty.call(valuesRef.current, activeValuesKey),
+    );
 
     const tick = async () => {
       if (cancelled) return;
+
       if (!document.hidden) {
-        try {
-          const [statusResponse, ...entries] = await Promise.all([
-            api.getSimulator(),
-            ...deviceKeys.map(async (key) => [
-              key,
-              await api.getSimulatorValues(key).then((response) => response.data || []),
-            ]),
-          ]);
-          if (!cancelled) {
-            setStatus(statusResponse.data);
-            setValues(Object.fromEntries(entries));
-          }
-          failures = 0;
-        } catch {
-          failures += 1;
+        const [statusResult, ...valueResults] = await Promise.allSettled([
+          api.getSimulator(),
+          ...valueKeys.map((key) => api.getSimulatorValues(key)),
+        ]);
+
+        if (cancelled) return;
+
+        const statusOk = statusResult.status === "fulfilled";
+        if (statusOk) {
+          setStatus(statusResult.value.data);
+          setPollError("");
+          setLastUpdatedAt(Date.now());
+        } else {
+          setPollError(statusResult.reason?.message || "Unable to refresh simulator status.");
         }
+
+        let selectedValuesOk = true;
+        valueResults.forEach((result, index) => {
+          const key = valueKeys[index];
+          if (result.status === "fulfilled") {
+            setValues((current) => ({
+              ...current,
+              [key]: result.value.data || [],
+            }));
+            if (key === activeValuesKey) {
+              setValuesLoading(false);
+              setValuesError("");
+            }
+          } else if (key === activeValuesKey) {
+            selectedValuesOk = false;
+            setValuesLoading(false);
+            setValuesError(result.reason?.message || "Unable to refresh register values.");
+          }
+        });
+
+        failures = statusOk && selectedValuesOk ? 0 : failures + 1;
       }
-      // Back off when the backend is down: 3s normally, 15s after failures.
+
       timer = setTimeout(tick, failures >= 3 ? 15000 : 3000);
     };
 
-    timer = setTimeout(tick, 1000);
+    timer = setTimeout(tick, 750);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [deviceKeys]);
+  }, [deviceKeysSignature, activeValuesKey]);
 
   const profileFor = useCallback(
     (key) => {
