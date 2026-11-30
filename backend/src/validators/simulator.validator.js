@@ -17,6 +17,9 @@ const simulatorDeviceUpdateSchema = z
       .optional(),
     port: z.number().int().min(1).max(65535).optional(),
     unitId: z.number().int().min(1).max(247).optional(),
+    unitIds: z.array(z.number().int().min(1).max(247)).min(1).max(247)
+      .refine((ids) => new Set(ids).size === ids.length, 'Slave IDs must be unique.')
+      .optional(),
     respondOnAnyUnitId: z.boolean().optional(),
     updateIntervalMs: z.number().int().min(250).max(60000).optional(),
     options: z

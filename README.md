@@ -5,7 +5,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 ## Included software
 
 - 32 manual-derived device/register profiles and 32 corresponding simulator devices.
-- One shared Modbus TCP listener by default (port 502), with optional dedicated per-device TCP ports; Unit IDs 1–18 and 21–34.
+- One shared Modbus TCP listener by default (port 502); every profile can own multiple explicitly selected Slave IDs (1–247), unique across profiles on the same endpoint.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -14,7 +14,9 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Device farm
 
-| Unit ID | Device |
+The table below shows each profile's default primary Slave ID. The Simulator page provides a searchable multi-select list to assign additional IDs; all selected IDs route to that profile's register map on the same TCP listener.
+
+| Default primary Slave ID | Device |
 |---:|---|
 | 1 | EM500 |
 | 2 | Huawei SUN2000 |
@@ -49,7 +51,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 33 | Eastron SDM630MCT / SDM630MCT-2T (69 read-only measurements and energy counters) |
 | 34 | Eastron SDM630MCT-TCP Ethernet meter (69 read-only measurements and energy counters) |
 
-By default, devices share the configured simulator TCP port and have distinct editable Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The Simulator page also offers **Respond on Any Slave ID**. Multiple Any Slave ID devices can run concurrently in one Simulator process by using separate TCP ports; enabling the mode on a shared endpoint automatically assigns a free dedicated port. A single host:port can only have one wildcard responder because a Modbus request carries no additional device selector. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
+By default, all simulator profiles share one configured Modbus TCP listener (port 502). Each profile can be assigned one or more explicit Slave IDs (1–247); every selected ID routes to that profile's own register map and simulated values. Slave IDs must be unique across profiles on the shared endpoint. The linked EMS polling device uses the profile's primary selected ID. The default primary allocation remains editable; set `SIMULATOR_TCP_PORT` to move the entire farm to another shared port. Legacy Any Slave ID and dedicated-port settings are migrated to the shared endpoint and the previously configured primary ID.
 
 ## Runtime requirements
 
@@ -79,7 +81,7 @@ For local development, run the backend and frontend dev servers separately or us
 See [deploy/linux/README.md](deploy/linux/README.md). A safe loopback-only fresh install is:
 
 ```bash
-git clone --branch orange-pi/sqlite --single-branch https://github.com/israrulhaq5/Simulator_EA_INV.git /tmp/automatrix-simulator
+git clone --branch deploy/simulator-page-20261130 --single-branch https://github.com/israrulhaq5/Simulator_EA_INV.git /tmp/automatrix-simulator
 cd /tmp/automatrix-simulator
 sudo bash deploy/linux/install.sh
 ```
@@ -103,7 +105,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. Require a successful run for the exact commit before release. Target-side installer acceptance runs the same backend tests and performs live local Modbus reads against all 32 simulator Unit IDs (1–18, 21–34).
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. Require a successful run for the exact commit before release. Target-side installer acceptance runs the same backend tests and performs live local Modbus reads against every selected Slave ID for all 32 simulator profiles on the shared TCP listener.
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
