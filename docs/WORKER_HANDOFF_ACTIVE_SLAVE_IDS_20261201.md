@@ -80,3 +80,17 @@ Do not overwrite PR #30 or replace its RTU changes with this branch. Reconcile t
 - Active-Slave-ID implementation and browser acceptance are committed and green at the exact integration SHA above.
 - PR #30's RTU implementation remains separately owned by its current worker.
 - This handoff is for reconciliation; it does not claim that the combined RTU + active-Slave-ID feature set is already merged or deployed.
+
+
+## Latest handoff verification — exact PR head (2026-12-01)
+
+- Current branch/PR #31 head: `14f052034ca68b45a52f1af0e02ccb1e0e4669e7`.
+- Exact-head pull-request workflow [46501188917](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46501188917): **SUCCESS**.
+- Backend regression/lint: **199 tests, 199 passed, 0 failed**.
+- Frontend production build: PASS.
+- Chromium + Playwright: PASS — active/selected IDs, Start/Stop transitions, secondary-ID search, 390/768/1440 px no-overflow, no page/console errors.
+- Screenshot artifact: `simulator-ui-playwright-evidence-c51034d3e311bf66de7812e0c2ecca152e46e237` (Actions artifact ID 15418821441).
+
+The PR-event run skipped the optional isolated-container snapshot packaging steps. The ChatGPT local container attempt is separately blocked by its managed Chromium URLBlocklist and unavailable browser-download DNS; neither is represented as a local-container PASS. The exact-head CI above is the valid Chromium/Playwright evidence.
+
+PR #31 remains DRAFT for the RTU worker's reconciliation with PR #30. The RTU worker was sent the handoff prompt on PR #30.
