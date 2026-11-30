@@ -2,11 +2,11 @@
 
 Each of the 32 existing profiles can be started on TCP, RTU, or both. The RTU instance is independent: it has its own register state, configured and enabled flags, serial Slave IDs and request counters. It snapshots the current profile simulation inputs when started, while the serial read quantity is independently configurable (default 125 words).
 
-## Setup on Windows
+## Setup on Windows, macOS or Linux
 
-1. Plug an isolated USB-to-RS485 adapter into the simulator PC. Install its driver if necessary.
+1. Plug an isolated USB-to-RS485 adapter into the simulator PC and install its driver if the operating system requires one.
 2. Connect RS485 A/B and reference ground as required by the adapter and test master. Use termination only at the bus ends. The adapter must support automatic transmit-direction switching and not echo its own transmissions.
-3. In each device card open RTU setup / live, scan ports and choose the detected COM port.
+3. In each device card open RTU setup / live, scan ports and choose the detected adapter. Typical paths are `COM3` on Windows, `/dev/cu.usbserial-*` on macOS, and `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux. On Linux, grant the service account serial-device permissions (commonly the `dialout` group) and reconnect after changing group membership.
 4. Select the same baud rate, parity and stop bits used by the master (default 9600, even, 1 stop bit; 8 data bits). Set unique Slave IDs 1–247.
 5. Save the RTU setup, then explicitly Start RTU. TCP can be left stopped, or started independently.
 6. Use an external Modbus RTU master to poll the profile's documented registers. The simulator is a responding slave, not a periodic unsolicited transmitter.
