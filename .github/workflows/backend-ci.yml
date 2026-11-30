@@ -42,13 +42,20 @@ jobs:
       - name: Validate portable deployment scripts
         run: bash -n deploy/linux/install.sh deploy/linux/acceptance.sh deploy/linux/backup.sh deploy/pi/install.sh deploy/pi/acceptance.sh
         working-directory: .
-      - name: Validate Windows PowerShell syntax when available
+      - name: Install PowerShell Core for Windows deployment validation
         run: |
-          if command -v pwsh >/dev/null 2>&1; then
-            pwsh -NoProfile -NonInteractive -Command '$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile("deploy/windows/upgrade.ps1", [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }'
-          else
-            echo "PowerShell Core is unavailable on this runner; Windows deployment invariants are covered by Node tests."
+          if ! command -v pwsh >/dev/null 2>&1; then
+            if ! command -v brew >/dev/null 2>&1; then
+              echo "Homebrew is required to install PowerShell Core on the self-hosted Mac runner."
+              exit 1
+            fi
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask powershell
           fi
+          pwsh -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString()'
+        working-directory: .
+      - name: Validate Windows PowerShell syntax
+        run: |
+          pwsh -NoProfile -NonInteractive -Command '$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile("deploy/windows/upgrade.ps1", [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }; Write-Host "Windows upgrade PowerShell AST: PASS"'
         working-directory: .
       - name: Verify built-in SQLite runtime
         run: node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (value INTEGER); INSERT INTO probe VALUES (22)'); if (db.prepare('SELECT value FROM probe').get().value !== 22) process.exit(1); db.close();"
