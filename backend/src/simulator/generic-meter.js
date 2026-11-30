@@ -10,7 +10,14 @@ function createGenericMeterModel(profile){
  thdVoltageA:1.4,thdVoltageB:1.3,thdVoltageC:1.5,thdCurrentA:2.1,thdCurrentB:2.0,thdCurrentC:2.2,totalCurrentA:136.9,neutralCurrentA:0.18,
  zeroSequenceVoltage:0.2,zeroSequenceCurrent:0.18,phaseSequence:0,powerFactorA:0.95,powerFactorB:0.95,powerFactorC:0.95,
  systemPowerFactor:0.95,energyTotalPositiveKwh:12345.6,energyTotalNegativeKwh:321.4,
- energyTotalPositiveKvarh:5678.9,energyTotalNegativeKvarh:98.7,energyTotalApparentKvah:18888.8};
+ energyTotalPositiveKvarh:5678.9,energyTotalNegativeKvarh:98.7,energyTotalApparentKvah:18888.8,
+ janitzaI4CurrentA:0.6,janitzaI5CurrentA:0.4,janitzaI6CurrentA:0.3,
+ janitzaTemperatureInput1C:31.2,janitzaTemperatureInput2C:32.1,
+ janitzaDigitalInput1:1,janitzaDigitalInput2:0,janitzaDigitalInput3:1,janitzaDigitalInputsBinary:5,
+ janitzaI5NotConnected:0,janitzaI6NotConnected:0,janitzaDigitalOutput3:0,janitzaDigitalOutput4:0,janitzaDigitalOutput5:0,
+ lovatoPhaseSequenceOk:1,lovatoPartialActiveImportKwh:1234.56,lovatoPartialActiveExportKwh:45.67,
+ lovatoPartialReactiveImportKvarh:234.56,lovatoPartialReactiveExportKvarh:12.34,lovatoPartialApparentKvah:4567.89,
+ lovatoHourMeterTotal:12345,lovatoHourMeterPartial:2345};
 }
 function computeGenericMeter(device){
  const m=device.model,sim=device.profile.metadata?.simulator||{},opt=device.configuration.options||{};
@@ -65,7 +72,7 @@ function computeGenericMeter(device){
   }
   if(device.state==='RUNNING'){m.energyTotalPositiveKwh+=Math.max(gridKw,0)*dt;m.energyTotalNegativeKwh+=Math.max(-gridKw,0)*dt;}
  }
- if(sim.deviceKey==='janitza-umg96-s2'){
+ if(sim.deviceKey?.startsWith('janitza-')){
   if(device.state==='RUNNING'){
    m.energyTotalPositiveKvarh+=Math.max(m.totalReactivePowerKvar,0)*dt;
    m.energyTotalNegativeKvarh+=Math.max(-m.totalReactivePowerKvar,0)*dt;
@@ -83,6 +90,19 @@ function computeGenericMeter(device){
    janitzaInductiveEnergyL1Varh:inductiveVarh/3,janitzaInductiveEnergyL2Varh:inductiveVarh/3,janitzaInductiveEnergyL3Varh:inductiveVarh/3,janitzaInductiveEnergyTotalVarh:inductiveVarh,
    janitzaCapacitiveEnergyL1Varh:capacitiveVarh/3,janitzaCapacitiveEnergyL2Varh:capacitiveVarh/3,janitzaCapacitiveEnergyL3Varh:capacitiveVarh/3,janitzaCapacitiveEnergyTotalVarh:capacitiveVarh,
   });
+ }
+ if(sim.deviceKey==='lovato-dmg210'||sim.deviceKey==='lovato-dmed330'){
+  if(device.state==='RUNNING'){
+   m.energyTotalPositiveKvarh+=Math.max(m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalNegativeKvarh+=Math.max(-m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalApparentKvah+=m.totalApparentPowerKva*dt;
+  }
+  m.lovatoPhaseSequenceOk=1;
+  m.lovatoPartialActiveImportKwh=m.energyTotalPositiveKwh/10;
+  m.lovatoPartialActiveExportKwh=m.energyTotalNegativeKwh/10;
+  m.lovatoPartialReactiveImportKvarh=m.energyTotalPositiveKvarh/10;
+  m.lovatoPartialReactiveExportKvarh=m.energyTotalNegativeKvarh/10;
+  m.lovatoPartialApparentKvah=m.energyTotalApparentKvah/10;
  }
  const map=sim.registerValues||{};
  return Object.fromEntries(device.profile.registers.map(r=>{const s=map[r.key],v=typeof s==='number'?s:(typeof s==='string'?m[s]:0);return [r.key,Number.isFinite(Number(v))?Number(v):0];}));

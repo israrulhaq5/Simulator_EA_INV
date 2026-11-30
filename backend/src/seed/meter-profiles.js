@@ -247,5 +247,176 @@ const JANITZA_UMG96S2_PROFILE = P(
  'Read-only excerpt of 61 documented FLOAT32 measurements at raw Modbus addresses 19000–19120. The worked voltage-read example explicitly uses FC03 and the table marks the measurements RD. The function summary separately lists FC04 but does not define a separate FC04 measurement map, so this profile exposes only the worked-example FC03 path. The manual specifies IEEE-754 FLOAT32 and Motorola high-byte-first ordering; address 0 broadcast is explicitly unsupported. No write registers are exposed.',
  'three-phase-ac','janitza-umg96-s2',24,[3],125,JANITZA_S2_REGISTERS,JANITZA_S2_VALUES);
 
-const METER_SIMULATOR_PROFILES=Object.freeze([CN310_PROFILE,WM15_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,KLEA_POWYS_PROFILE,JANITZA_UMG96S2_PROFILE]);
-module.exports={CN310_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE};
+
+const JANITZA_UMG96RM_PROFILE = P(
+ 'janitza-umg96-rm','Janitza UMG 96RM energy analyzer','Janitza','UMG 96RM',
+ 'janitza-mal-umg96rm-en.pdf, Modbus address list and formulary, doc. 1.040.034.s (07/2022), firmware 1.14+, measured values FLOAT table',
+ '61 documented read-only FLOAT32 measurements. Raw addresses 19000–19120, Motorola big-endian byte/word sequence. The profile exposes the FC03 read path; FC04 is also listed by the device manual but is not duplicated as a second register bank. Extension command/configuration registers are not enabled.',
+ 'three-phase-ac','janitza-umg96-rm',25,[3],125,JANITZA_S2_REGISTERS,JANITZA_S2_VALUES);
+
+const JANITZA_UMG96RME_PROFILE = P(
+ 'janitza-umg96-rm-e','Janitza UMG 96RM-E energy analyzer','Janitza','UMG 96RM-E',
+ 'janitza-mal-umg96rme-en.pdf, Modbus address list and formulary, doc. 1.040.085.8.l (08/2021), firmware 3.01+, hardware release 104, measured values FLOAT table',
+ '61 documented read-only FLOAT32 measurements at addresses 19000–19120. The manufacturer table matches the common UMG96RM measured-value block. Motorola big-endian encoding. FC03 is exposed as the simulator read bank; no parameter writes are enabled.',
+ 'three-phase-ac','janitza-umg96-rm-e',26,[3],125,JANITZA_S2_REGISTERS,JANITZA_S2_VALUES);
+
+const JANITZA_PA_FIELDS = JANITZA_S2_FIELDS.map((field) => {
+ const [address,key,name,sourceKey,unit,group] = field;
+ if(address===19086)return [address,key,'Reactive energy inductive L1','janitzaInductiveEnergyL1Varh',unit,group];
+ if(address===19088)return [address,key,'Reactive energy inductive L2','janitzaInductiveEnergyL2Varh',unit,group];
+ if(address===19090)return [address,key,'Reactive energy inductive L3','janitzaInductiveEnergyL3Varh',unit,group];
+ if(address===19092)return [address,key,'Reactive energy total L1-L3','janitzaReactiveEnergyTotalVarh',unit,group];
+ return field;
+});
+const JANITZA_PA_REGISTERS = JANITZA_PA_FIELDS.map(([address,key,name,,unit,group]) =>
+ R(address,key,name,'FLOAT32',1,unit,group,'HOLDING_REGISTER','BIG_ENDIAN'));
+const JANITZA_PA_VALUES = Object.fromEntries(JANITZA_PA_FIELDS.map(([,key,,sourceKey]) => [key,sourceKey]));
+const JANITZA_UMG96PA_PROFILE = P(
+ 'janitza-umg96-pa','Janitza UMG 96-PA / UMG 96-PAMID+ energy analyzer','Janitza','UMG 96-PA / UMG 96-PAMID+',
+ 'janitza-mal-umg96pa-fw3-en.pdf, Modbus address list, doc. 2.061.029.2.e (06/2021), firmware 3.0+, measured values FLOAT table',
+ '61 documented read-only FLOAT32 measured-value addresses. The PA manual defines its own starred per-phase energy aliases; the simulator maps 19086/19088/19090 to inductive per-phase energy and keeps 19092 as total reactive energy. Addresses 19000–19120 use Motorola big-endian encoding. FC03 is exposed; write and setup registers are excluded.',
+ 'three-phase-ac','janitza-umg96-pa',27,[3],125,JANITZA_PA_REGISTERS,JANITZA_PA_VALUES);
+
+const JANITZA_RMPN_EXTRA_FIELDS = [
+ [10000,'extension_i4_current','Extension I4 current','janitzaI4CurrentA','A','Current','FLOAT32'],
+ [10002,'extension_i5_current','Extension I5 current','janitzaI5CurrentA','A','Current','FLOAT32'],
+ [10004,'extension_i6_current','Extension I6 current','janitzaI6CurrentA','A','Current','FLOAT32'],
+ [10006,'extension_temperature_1','Extension temperature input 1','janitzaTemperatureInput1C','°C','Temperature','FLOAT32'],
+ [10008,'extension_temperature_2','Extension temperature input 2','janitzaTemperatureInput2C','°C','Temperature','FLOAT32'],
+ [10010,'extension_digital_input_1','Extension digital input 1','janitzaDigitalInput1',null,'Digital I/O','UINT16'],
+ [10011,'extension_digital_input_2','Extension digital input 2','janitzaDigitalInput2',null,'Digital I/O','UINT16'],
+ [10012,'extension_digital_input_3','Extension digital input 3','janitzaDigitalInput3',null,'Digital I/O','UINT16'],
+ [10013,'extension_digital_inputs_binary','Extension digital input status bits','janitzaDigitalInputsBinary',null,'Digital I/O','UINT16'],
+ [10014,'extension_i5_converter_missing','Extension I5 transformer not connected flag','janitzaI5NotConnected',null,'Status','UINT16'],
+ [10015,'extension_i6_converter_missing','Extension I6 transformer not connected flag','janitzaI6NotConnected',null,'Status','UINT16'],
+ [20050,'extension_digital_output_3','Extension digital output 3 status','janitzaDigitalOutput3',null,'Digital I/O','UINT16'],
+ [20051,'extension_digital_output_4','Extension digital output 4 status','janitzaDigitalOutput4',null,'Digital I/O','UINT16'],
+ [20052,'extension_digital_output_5','Extension digital output 5 status','janitzaDigitalOutput5',null,'Digital I/O','UINT16'],
+];
+const JANITZA_RMPN_EXTRA_REGISTERS = JANITZA_RMPN_EXTRA_FIELDS.map(([address,key,name,,unit,group,dataType]) =>
+ R(address,key,name,dataType,1,unit,group,'HOLDING_REGISTER','BIG_ENDIAN'));
+const JANITZA_RMPN_REGISTERS = [...JANITZA_S2_REGISTERS,...JANITZA_RMPN_EXTRA_REGISTERS];
+const JANITZA_RMPN_VALUES = {
+ ...JANITZA_S2_VALUES,
+ ...Object.fromEntries(JANITZA_RMPN_EXTRA_FIELDS.map(([,key,,, , , ,sourceKey]) => [key,sourceKey])),
+};
+const JANITZA_UMG96RMPN_PROFILE = P(
+ 'janitza-umg96-rm-pn','Janitza UMG 96RM-PN energy analyzer with PROFINET extension','Janitza','UMG 96RM + UMG 96RM-PN',
+ 'janitza-mal-umg96rm-en.pdf, doc. 1.040.034.s (07/2022), base measured values plus Extension UMG96RM-PN measured-value address list',
+ '61 base UMG96RM read-only FLOAT32 measurements plus 14 extension measured values: I4/I5/I6 current, two temperatures, digital input/status flags and outputs 3–5. Extension configuration and remote-write commands are excluded. FC03 read-only simulator bank; Motorola big-endian base FLOAT32 values.',
+ 'three-phase-ac','janitza-umg96-rm-pn',28,[3],125,JANITZA_RMPN_REGISTERS,JANITZA_RMPN_VALUES);
+
+const LOVATO_DMG210_FIELDS = [
+ [0x0002,'voltage_l1_n','L1-N voltage','UINT32',0.01,'V','Voltage','phaseVoltageA'],
+ [0x0004,'voltage_l2_n','L2-N voltage','UINT32',0.01,'V','Voltage','phaseVoltageB'],
+ [0x0006,'voltage_l3_n','L3-N voltage','UINT32',0.01,'V','Voltage','phaseVoltageC'],
+ [0x0008,'current_l1','L1 current','UINT32',0.0001,'A','Current','phaseCurrentA'],
+ [0x000a,'current_l2','L2 current','UINT32',0.0001,'A','Current','phaseCurrentB'],
+ [0x000c,'current_l3','L3 current','UINT32',0.0001,'A','Current','phaseCurrentC'],
+ [0x000e,'voltage_l1_l2','L1-L2 voltage','UINT32',0.01,'V','Voltage','lineVoltageAB'],
+ [0x0010,'voltage_l2_l3','L2-L3 voltage','UINT32',0.01,'V','Voltage','lineVoltageBC'],
+ [0x0012,'voltage_l3_l1','L3-L1 voltage','UINT32',0.01,'V','Voltage','lineVoltageCA'],
+ [0x0014,'active_power_l1','L1 active power','INT32',0.01,'W','Power','phaseActivePowerAW'],
+ [0x0016,'active_power_l2','L2 active power','INT32',0.01,'W','Power','phaseActivePowerBW'],
+ [0x0018,'active_power_l3','L3 active power','INT32',0.01,'W','Power','phaseActivePowerCW'],
+ [0x001a,'reactive_power_l1','L1 reactive power','INT32',0.01,'var','Power','phaseReactivePowerAVar'],
+ [0x001c,'reactive_power_l2','L2 reactive power','INT32',0.01,'var','Power','phaseReactivePowerBVar'],
+ [0x001e,'reactive_power_l3','L3 reactive power','INT32',0.01,'var','Power','phaseReactivePowerCVar'],
+ [0x0020,'apparent_power_l1','L1 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerAVA'],
+ [0x0022,'apparent_power_l2','L2 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerBVA'],
+ [0x0024,'apparent_power_l3','L3 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerCVA'],
+ [0x0026,'power_factor_l1','L1 power factor','INT32',0.0001,'PF','Power','powerFactorA'],
+ [0x0028,'power_factor_l2','L2 power factor','INT32',0.0001,'PF','Power','powerFactorB'],
+ [0x002a,'power_factor_l3','L3 power factor','INT32',0.0001,'PF','Power','powerFactorC'],
+ [0x0032,'frequency','Frequency','UINT32',0.01,'Hz','Power','frequency'],
+ [0x005e,'thd_current_l3','L3 current THD','UINT32',0.01,'%','Harmonics','thdCurrentC'],
+ [0x0060,'thd_voltage_l1_l2','L1-L2 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageA'],
+ [0x0062,'thd_voltage_l2_l3','L2-L3 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageB'],
+ [0x0064,'thd_voltage_l3_l1','L3-L1 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageC'],
+ [0x2074,'phase_sequence_ok','Phase sequence status (1=good, 0=bad)','UINT16',1,null,'Status','lovatoPhaseSequenceOk'],
+ [0x1a20,'energy_active_import_total_32','Total imported active energy (32-bit)','UINT32',0.01,'kWh','Energy','energyTotalPositiveKwh'],
+ [0x1a22,'energy_active_export_total_32','Total exported active energy (32-bit)','UINT32',0.01,'kWh','Energy','energyTotalNegativeKwh'],
+ [0x1a24,'energy_reactive_import_total_32','Total imported reactive energy (32-bit)','UINT32',0.01,'kvarh','Energy','energyTotalPositiveKvarh'],
+ [0x1a26,'energy_reactive_export_total_32','Total exported reactive energy (32-bit)','UINT32',0.01,'kvarh','Energy','energyTotalNegativeKvarh'],
+ [0x1a28,'energy_apparent_total_32','Total apparent energy (32-bit)','UINT32',0.01,'kVAh','Energy','energyTotalApparentKvah'],
+ [0x1a2a,'energy_active_import_partial_32','Partial imported active energy (32-bit)','UINT32',0.01,'kWh','Energy','lovatoPartialActiveImportKwh'],
+ [0x1a2c,'energy_active_export_partial_32','Partial exported active energy (32-bit)','UINT32',0.01,'kWh','Energy','lovatoPartialActiveExportKwh'],
+ [0x1a2e,'energy_reactive_import_partial_32','Partial imported reactive energy (32-bit)','UINT32',0.01,'kvarh','Energy','lovatoPartialReactiveImportKvarh'],
+ [0x1a30,'energy_reactive_export_partial_32','Partial exported reactive energy (32-bit)','UINT32',0.01,'kvarh','Energy','lovatoPartialReactiveExportKvarh'],
+ [0x1a32,'energy_apparent_partial_32','Partial apparent energy (32-bit)','UINT32',0.01,'kVAh','Energy','lovatoPartialApparentKvah'],
+ [0x1b20,'energy_active_import_total_64','Total imported active energy (64-bit, firmware rev 07+)','UINT64',0.01,'kWh','Energy','energyTotalPositiveKwh'],
+ [0x1b24,'energy_active_export_total_64','Total exported active energy (64-bit, firmware rev 07+)','UINT64',0.01,'kWh','Energy','energyTotalNegativeKwh'],
+ [0x1b28,'energy_reactive_import_total_64','Total imported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','energyTotalPositiveKvarh'],
+ [0x1b2c,'energy_reactive_export_total_64','Total exported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','energyTotalNegativeKvarh'],
+ [0x1b44,'energy_apparent_partial_64','Partial apparent energy (64-bit, firmware rev 07+)','UINT64',0.01,'kVAh','Energy','lovatoPartialApparentKvah'],
+ [0x1e00,'hour_meter_total','Total hour meter','UINT32',1,'h','Counters','lovatoHourMeterTotal'],
+ [0x1e02,'hour_meter_partial','Partial hour meter','UINT32',1,'h','Counters','lovatoHourMeterPartial'],
+];
+const LOVATO_DMG210_REGISTERS = LOVATO_DMG210_FIELDS.map(([tableAddress,key,name,dataType,scale,unit,group]) =>
+ R(tableAddress-1,key,name,dataType,scale,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
+const LOVATO_DMG210_VALUES = Object.fromEntries(LOVATO_DMG210_FIELDS.map(([,key,,,,,,sourceKey]) => [key,sourceKey]));
+const LOVATO_DMG210_PROFILE = P(
+ 'lovato-dmg210','Lovato DMG210 digital multimeter','Lovato Electric','DMG210',
+ 'I317 I GB 02_22, DMG series Modbus communication protocol (07/02/2022), tables 2 and 3; DMG210 column',
+ '44 read-only core measurement/counter definitions. The manual prints 1-based hexadecimal addresses; profile addresses are the wire offsets (table address minus one). FC04 is used because the manufacturer worked example reads measurements with function 04; the manual also lists FC03. 32-bit values are ABCD/high-word-first. The 64-bit energy block at 1B20H+ is firmware revision 07+; legacy 32-bit counters at 1A20H+ remain exposed. No command, setup or write registers are enabled. The physical DMG210 is RS-485 RTU/ASCII; this simulator exposes the mapped slave over its shared Modbus TCP endpoint.',
+ 'three-phase-ac','lovato-dmg210',29,[4],64,LOVATO_DMG210_REGISTERS,LOVATO_DMG210_VALUES);
+
+const LOVATO_DMED330_FIELDS = [
+ [0x0002,'phase_voltage_l1','L1 phase voltage','UINT32',0.01,'V','Voltage','phaseVoltageA'],
+ [0x0004,'phase_voltage_l2','L2 phase voltage','UINT32',0.01,'V','Voltage','phaseVoltageB'],
+ [0x0006,'phase_voltage_l3','L3 phase voltage','UINT32',0.01,'V','Voltage','phaseVoltageC'],
+ [0x0008,'phase_current_l1','L1 current','UINT32',0.0001,'A','Current','phaseCurrentA'],
+ [0x000a,'phase_current_l2','L2 current','UINT32',0.0001,'A','Current','phaseCurrentB'],
+ [0x000c,'phase_current_l3','L3 current','UINT32',0.0001,'A','Current','phaseCurrentC'],
+ [0x0048,'neutral_current','Neutral current','UINT32',0.0001,'A','Current','neutralCurrentA'],
+ [0x000e,'voltage_l1_l2','L1-L2 voltage','UINT32',0.01,'V','Voltage','lineVoltageAB'],
+ [0x0010,'voltage_l2_l3','L2-L3 voltage','UINT32',0.01,'V','Voltage','lineVoltageBC'],
+ [0x0012,'voltage_l3_l1','L3-L1 voltage','UINT32',0.01,'V','Voltage','lineVoltageCA'],
+ [0x0014,'active_power_l1','L1 active power','INT32',0.01,'W','Power','phaseActivePowerAW'],
+ [0x0016,'active_power_l2','L2 active power','INT32',0.01,'W','Power','phaseActivePowerBW'],
+ [0x0018,'active_power_l3','L3 active power','INT32',0.01,'W','Power','phaseActivePowerCW'],
+ [0x001a,'reactive_power_l1','L1 reactive power','INT32',0.01,'var','Power','phaseReactivePowerAVar'],
+ [0x001c,'reactive_power_l2','L2 reactive power','INT32',0.01,'var','Power','phaseReactivePowerBVar'],
+ [0x001e,'reactive_power_l3','L3 reactive power','INT32',0.01,'var','Power','phaseReactivePowerCVar'],
+ [0x0020,'apparent_power_l1','L1 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerAVA'],
+ [0x0022,'apparent_power_l2','L2 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerBVA'],
+ [0x0024,'apparent_power_l3','L3 apparent power','UINT32',0.01,'VA','Power','phaseApparentPowerCVA'],
+ [0x0026,'power_factor_l1','L1 power factor','INT32',0.0001,'PF','Power','powerFactorA'],
+ [0x0028,'power_factor_l2','L2 power factor','INT32',0.0001,'PF','Power','powerFactorB'],
+ [0x002a,'power_factor_l3','L3 power factor','INT32',0.0001,'PF','Power','powerFactorC'],
+ [0x002c,'cos_phi_l1','L1 CosPhi','INT32',0.0001,'PF','Power','powerFactorA'],
+ [0x002e,'cos_phi_l2','L2 CosPhi','INT32',0.0001,'PF','Power','powerFactorB'],
+ [0x0030,'cos_phi_l3','L3 CosPhi','INT32',0.0001,'PF','Power','powerFactorC'],
+ [0x0032,'frequency','Frequency (DMED330: Hz/1000)','UINT32',0.001,'Hz','Power','frequency'],
+ [0x0034,'equivalent_phase_voltage','Equivalent phase voltage','UINT32',0.01,'V','Voltage','averagePhaseVoltage'],
+ [0x0036,'equivalent_phase_to_phase_voltage','Equivalent phase-to-phase voltage','UINT32',0.01,'V','Voltage','averageLineVoltage'],
+ [0x0038,'equivalent_current','Equivalent current','UINT32',0.0001,'A','Current','averageCurrent'],
+ [0x003a,'equivalent_active_power','Equivalent active power','INT32',0.01,'W','Power','systemActivePowerW'],
+ [0x003c,'equivalent_reactive_power','Equivalent reactive power','INT32',0.01,'var','Power','systemReactivePowerVar'],
+ [0x003e,'equivalent_apparent_power','Equivalent apparent power','UINT32',0.01,'VA','Power','systemApparentPowerVA'],
+ [0x0040,'equivalent_power_factor','Equivalent power factor','INT32',0.0001,'PF','Power','systemPowerFactor'],
+ [0x0042,'phase_phase_voltage_asymmetry','Phase-to-phase voltage asymmetry','UINT32',0.01,'%','Quality','lineVoltageUnbalancePct'],
+ [0x0044,'phase_neutral_voltage_asymmetry','Phase-to-neutral voltage asymmetry','UINT32',0.01,'%','Quality','phaseVoltageUnbalancePct'],
+ [0x0046,'current_asymmetry','Current asymmetry','UINT32',0.01,'%','Quality','currentUnbalancePct'],
+ [0x1b20,'energy_active_import_total','Total imported active energy','UINT64',0.01,'kWh','Energy','energyTotalPositiveKwh'],
+ [0x1b24,'energy_active_export_total','Total exported active energy','UINT64',0.01,'kWh','Energy','energyTotalNegativeKwh'],
+ [0x1b28,'energy_reactive_import_total','Total imported reactive energy','UINT64',0.01,'kvarh','Energy','energyTotalPositiveKvarh'],
+ [0x1b2c,'energy_reactive_export_total','Total exported reactive energy','UINT64',0.01,'kvarh','Energy','energyTotalNegativeKvarh'],
+ [0x1b30,'energy_apparent_total','Total apparent energy','UINT64',0.01,'kVAh','Energy','energyTotalApparentKvah'],
+ [0x1b34,'energy_active_import_partial','Partial imported active energy','UINT64',0.01,'kWh','Energy','lovatoPartialActiveImportKwh'],
+ [0x1b38,'energy_active_export_partial','Partial exported active energy','UINT64',0.01,'kWh','Energy','lovatoPartialActiveExportKwh'],
+ [0x1b3c,'energy_reactive_import_partial','Partial imported reactive energy','UINT64',0.01,'kvarh','Energy','lovatoPartialReactiveImportKvarh'],
+ [0x1b40,'energy_reactive_export_partial','Partial exported reactive energy','UINT64',0.01,'kvarh','Energy','lovatoPartialReactiveExportKvarh'],
+ [0x1b44,'energy_apparent_partial','Partial apparent energy','UINT64',0.01,'kVAh','Energy','lovatoPartialApparentKvah'],
+];
+const LOVATO_DMED330_REGISTERS = LOVATO_DMED330_FIELDS.map(([tableAddress,key,name,dataType,scale,unit,group]) =>
+ R(tableAddress-1,key,name,dataType,scale,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
+const LOVATO_DMED330_VALUES = Object.fromEntries(LOVATO_DMED330_FIELDS.map(([,key,,,,,,sourceKey]) => [key,sourceKey]));
+const LOVATO_DMED330_PROFILE = P(
+ 'lovato-dmed330','Lovato DMED330 digital energy meter','Lovato Electric','DMED330',
+ 'I315IGB08_22, DME series Modbus communication protocol (23/08/2022), tables 2 and 4, DMED330 column',
+ '46 documented read-only measurement definitions: 36 instantaneous values and 10 total/partial energy counters. Manual addresses are 1-based hexadecimal; profile addresses are the wire offsets (table address minus one). The worked example uses FC04; 32-bit values are ABCD/high-word-first, and the four-word energy counters are represented as UINT64. DMED330 frequency scale is Hz/1000. Max/min/average blocks, tariff extensions, setup parameters and all write commands are intentionally excluded.',
+ 'three-phase-ac','lovato-dmed330',30,[4],80,LOVATO_DMED330_REGISTERS,LOVATO_DMED330_VALUES);
+
+const METER_SIMULATOR_PROFILES=Object.freeze([CN310_PROFILE,WM15_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,KLEA_POWYS_PROFILE,JANITZA_UMG96S2_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RMPN_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE]);
+module.exports={CN310_PROFILE,DJSF1352RN_PROFILE,ISKRA_PROFILE,JANITZA_PA_FIELDS,JANITZA_UMG96PA_PROFILE,JANITZA_UMG96RM_PROFILE,JANITZA_UMG96RME_PROFILE,JANITZA_UMG96RMPN_PROFILE,JANITZA_UMG96S2_PROFILE,KLEA_POWYS_PROFILE,LOVATO_DMG210_PROFILE,LOVATO_DMED330_PROFILE,METER_SIMULATOR_PROFILES,WM15_PROFILE};
