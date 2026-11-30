@@ -40,7 +40,7 @@ function closeServer(server) {
   });
 }
 
-test('all twelve extended profiles enforce documented FC03/FC04 and only supported control writes over TCP', async () => {
+test('all ten extended profiles enforce documented FC03/FC04 and only supported control writes over TCP', async () => {
   const port = await unusedTcpPort();
   const devices = EXTENDED_INVERTER_PROFILES.map((profile, index) => new SimulatorDevice({
     key: profile.identifier,
