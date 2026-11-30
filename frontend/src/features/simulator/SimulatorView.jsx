@@ -79,7 +79,7 @@ function describeCapabilities(capabilities) {
   return `Reads ${reads}; writes ${writes}.`;
 }
 
-export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
+export function SimulatorView({ devices, profiles, notify, onForwardProfile, onRefresh }) {
   const [status, setStatus] = useState(null);
   const [forms, setForms] = useState({});
   const [values, setValues] = useState({});
@@ -239,7 +239,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           devices.find((device) => device.identifier === simulatorIdentifier(key)),
         ]),
       ),
-    [devices, deviceKeys],
+    [devices, deviceKeysSignature],
   );
 
   // Client-side preview of the backend's host/port/Unit ID routing rules.
@@ -282,21 +282,46 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     return conflicts;
   }, [forms]);
 
-  const run = async (deviceKey, operation, successMessage) => {
-    setWorking(deviceKey);
+  const filteredDeviceEntries = useMemo(() => {
+    const needle = deviceSearch.trim().toLowerCase();
+    return deviceEntries.filter(([key, device]) => {
+      const role = device.capabilities?.role || "other";
+      const state = device.state || "STOPPED";
+      if (roleFilter !== "all" && role !== roleFilter) return false;
+      if (stateFilter !== "all" && state !== stateFilter) return false;
+      if (!needle) return true;
+      const haystack = [
+        key,
+        deviceLabel(device),
+        device.capabilities?.profile?.identifier,
+        device.host,
+        device.port,
+        device.unitId,
+        role,
+        state,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [deviceEntries, deviceSearch, roleFilter, stateFilter]);
+
+  const run = async (deviceKey, operation, successMessage, action = "action") => {
+    setWorking((current) => ({ ...current, [deviceKey]: action }));
     setError("");
     try {
       const response = await operation();
-      const deviceStatus = response.data;
-      setStatus((current) => ({
-        ...current,
-        devices: { ...current?.devices, [deviceKey]: deviceStatus },
-      }));
-      const synced = response.meta?.syncedDevice;
+      if (response?.data) {
+        setStatus((current) => current ? ({
+          ...current,
+          devices: { ...current.devices, [deviceKey]: response.data },
+        }) : current);
+      }
+      const synced = response?.meta?.syncedDevice;
+      const message = synced
+        ? `${successMessage} (linked EMS device ${synced.identifier} synced to the same port/Unit ID.)`
+        : successMessage;
       notify(
-        synced
-          ? `${successMessage} (linked EMS device ${synced.identifier} synced to the same port/Unit ID.)`
-          : successMessage,
+        response?.syncWarning ? `${message} ${response.syncWarning}` : message,
+        response?.syncWarning ? "error" : "success",
       );
       return response;
     } catch (operationError) {
@@ -304,27 +329,76 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       notify(operationError?.message || "Simulator operation failed.", "error");
       return null;
     } finally {
-      setWorking("");
+      setWorking((current) => {
+        const next = { ...current };
+        delete next[deviceKey];
+        return next;
+      });
     }
   };
 
   const save = (deviceKey) => {
     const form = forms[deviceKey];
     const device = status?.devices?.[deviceKey];
+    if (!form || !device) return undefined;
+
+    const validationErrors = [];
+    const checkNumber = (field, label, min, max, integer = false, optional = false) => {
+      const raw = String(form[field] ?? "").trim();
+      if (optional && raw === "") return;
+      const value = Number(raw);
+      if (
+        !Number.isFinite(value) ||
+        value < min ||
+        value > max ||
+        (integer && !Number.isInteger(value))
+      ) {
+        validationErrors.push(`${label} must be ${integer ? "an integer " : ""}between ${min} and ${max}.`);
+      }
+    };
+
+    if (!form.host.trim()) validationErrors.push("Bind address is required.");
+    checkNumber("port", "TCP port", 1, 65535, true);
+    checkNumber("unitId", "Slave ID", 1, 247, true);
+    checkNumber("updateIntervalMs", "Update interval", 250, 60000, true);
+    if (device.capabilities?.role === "inverter") {
+      checkNumber("ratingKw", "Solar rating", 0.1, 100000);
+      checkNumber("availabilityPct", "Solar availability", 0, 100);
+      if (deviceKey === "knox") {
+        checkNumber("mpptCount", "MPPT count", 1, 10, true);
+        checkNumber("stringCount", "PV string count", 1, 32, true);
+      }
+    }
+    if (device.capabilities?.role === "meter" && device.capabilities?.meterKind !== "dc") {
+      checkNumber("loadKw", "Site load", 0, 100000);
+      if (deviceKey === "iskra-mc3x0x") {
+        checkNumber("ratedCurrentA", "CT primary rating", 1, 100000);
+        checkNumber("ratedVoltageV", "Rated voltage", 1, 1000);
+        checkNumber("ratedFrequencyHz", "Rated frequency", 1, 100);
+      }
+    }
+    checkNumber("maxReadQuantity", "Max read quantity", 1, 125, true, true);
+
+    if (validationErrors.length > 0) {
+      const message = validationErrors.join(" ");
+      setFormErrors((current) => ({ ...current, [deviceKey]: message }));
+      notify(message, "error");
+      return undefined;
+    }
     if (unitConflicts[deviceKey]) {
-      notify(
-        `Port ${form.port} / Unit ID ${form.unitId} is already used by ${deviceLabel(status?.devices?.[unitConflicts[deviceKey]])}.`,
-        "error",
-      );
+      const message = `Port ${form.port} / Unit ID ${form.unitId} is already used by ${deviceLabel(status?.devices?.[unitConflicts[deviceKey]])}.`;
+      setFormErrors((current) => ({ ...current, [deviceKey]: message }));
+      notify(message, "error");
       return undefined;
     }
     if (wildcardConflicts[deviceKey]) {
-      notify(
-        `Any Slave ID mode is already enabled by ${deviceLabel(status?.devices?.[wildcardConflicts[deviceKey]])} on this shared endpoint.`,
-        "error",
-      );
+      const message = `Any Slave ID mode is already enabled by ${deviceLabel(status?.devices?.[wildcardConflicts[deviceKey]])} on this shared endpoint.`;
+      setFormErrors((current) => ({ ...current, [deviceKey]: message }));
+      notify(message, "error");
       return undefined;
     }
+
+    setFormErrors((current) => ({ ...current, [deviceKey]: "" }));
     const payload = {
       host: form.host.trim(),
       port: Number(form.port),
@@ -332,48 +406,69 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       respondOnAnyUnitId: Boolean(form.respondOnAnyUnitId),
       updateIntervalMs: Number(form.updateIntervalMs),
     };
-    if (device?.capabilities?.role === "inverter") {
+    if (device.capabilities?.role === "inverter") {
       payload.options = {
         ratingKw: Number(form.ratingKw),
         availabilityPct: Number(form.availabilityPct),
-        ...(deviceKey === 'knox' ? { mpptCount: Number(form.mpptCount), stringCount: Number(form.stringCount) } : {}),
+        ...(deviceKey === "knox" ? {
+          mpptCount: Number(form.mpptCount),
+          stringCount: Number(form.stringCount),
+        } : {}),
       };
     }
-    if (device?.capabilities?.role === "meter" && device?.capabilities?.meterKind !== "dc") {
-      const loadKw = Number(form.loadKw);
+
+    const isGridMeter = device.capabilities?.role === "meter" && device.capabilities?.meterKind !== "dc";
+    const loadKw = Number(form.loadKw);
+    if (isGridMeter) {
       payload.options = {
         loadKw,
-        ...(deviceKey === 'iskra-mc3x0x' ? {
+        ...(deviceKey === "iskra-mc3x0x" ? {
           ratedCurrentA: Number(form.ratedCurrentA),
           ratedVoltageV: Number(form.ratedVoltageV),
           ratedFrequencyHz: Number(form.ratedFrequencyHz),
         } : {}),
       };
-      // Every inverter mirrors the same grid point; keep their load in sync.
-      for (const [key, other] of deviceEntries) {
-        if (other.capabilities?.role === "inverter") {
-          void api.updateSimulatorDevice(key, { options: { loadKw } }).catch(() => undefined);
-        }
-      }
     }
+
     const maxReadQuantity = form.maxReadQuantity.trim();
     if (maxReadQuantity !== "") {
       payload.options = { ...payload.options, maxReadQuantity: Number(maxReadQuantity) };
     }
+
     return run(
       deviceKey,
-      () => api.updateSimulatorDevice(deviceKey, payload),
+      async () => {
+        const response = await api.updateSimulatorDevice(deviceKey, payload);
+        if (!isGridMeter) return response;
+
+        const inverterKeys = deviceEntries
+          .filter(([, other]) => other.capabilities?.role === "inverter")
+          .map(([key]) => key);
+        const syncResults = await Promise.allSettled(
+          inverterKeys.map((key) => api.updateSimulatorDevice(key, { options: { loadKw } })),
+        );
+        const failedKeys = syncResults
+          .map((result, index) => result.status === "rejected" ? inverterKeys[index] : null)
+          .filter(Boolean);
+        return failedKeys.length > 0
+          ? {
+              ...response,
+              syncWarning: `Site load was saved on this meter, but could not be synchronized to: ${failedKeys.join(", ")}.`,
+            }
+          : response;
+      },
       `${deviceLabel(device)} settings saved.`,
+      "save",
     );
   };
 
   const start = (deviceKey) =>
-    run(deviceKey, () => api.startSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} started.`);
+    run(deviceKey, () => api.startSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} started.`, "start");
   const stop = (deviceKey) =>
-    run(deviceKey, () => api.stopSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} stopped.`);
+    run(deviceKey, () => api.stopSimulatorDevice(deviceKey), `${deviceLabel(status?.devices?.[deviceKey])} stopped.`, "stop");
 
   const control = (deviceKey, payload, message) =>
-    run(deviceKey, () => api.controlSimulatorDevice(deviceKey, payload), message);
+    run(deviceKey, () => api.controlSimulatorDevice(deviceKey, payload), message, "control");
 
   const writeLimit = (deviceKey) => {
     const device = status?.devices?.[deviceKey];
@@ -391,11 +486,13 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     );
   };
 
-  const setField = (deviceKey, field, value) =>
+  const setField = (deviceKey, field, value) => {
     setForms((current) => ({
       ...current,
       [deviceKey]: { ...current[deviceKey], [field]: value },
     }));
+    setFormErrors((current) => ({ ...current, [deviceKey]: "" }));
+  };
 
   // A wildcard responder consumes every valid Unit ID on its TCP endpoint.
   // Isolate it automatically when other simulator devices share that endpoint.
@@ -450,7 +547,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     }
     const created = [];
     const skipped = [];
-    setWorking("create");
+    setWorking((current) => ({ ...current, create: "create" }));
     try {
       for (const [key, device] of deviceEntries) {
         if (linkedDevices[key]) continue;
@@ -484,19 +581,35 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       if (created.length > 0) parts.push(`Created and polling: ${created.join(", ")}.`);
       if (skipped.length > 0) parts.push(`Skipped: ${skipped.join("; ")}.`);
       notify(parts.length > 0 ? parts.join(" ") : "All simulator devices already exist; open them from the Devices page.", skipped.length > 0 ? "error" : undefined);
+      if (created.length > 0) await onRefresh?.();
     } catch (createError) {
       notify(createError?.message || "Unable to create simulator devices.", "error");
     } finally {
-      setWorking("");
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.create;
+        return next;
+      });
     }
   };
 
-  const forward = async (profile) => {
+  const forward = async (deviceKey, profile) => {
     if (!profile) {
       notify("Restore the built-in profile before forwarding it.", "error");
       return;
     }
-    await onForwardProfile(profile);
+    setWorking((current) => ({ ...current, [deviceKey]: "forward" }));
+    try {
+      await onForwardProfile(profile);
+    } catch (forwardError) {
+      notify(forwardError?.message || "Unable to forward this profile.", "error");
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next[deviceKey];
+        return next;
+      });
+    }
   };
 
   /** Toggle the EM500 tariff register (8448): 0 = off, 1 = on. */
@@ -506,7 +619,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       notify("Create the EM500 simulator device first.", "error");
       return;
     }
-    setWorking("em500");
+    setWorking((current) => ({ ...current, em500: "tariff" }));
     try {
       await api.rawWrite(deviceRef._id, {
         registerType: "HOLDING_REGISTER",
@@ -517,14 +630,18 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     } catch (writeError) {
       notify(writeError?.message || "Unable to write the tariff register.", "error");
     } finally {
-      setWorking("");
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.em500;
+        return next;
+      });
     }
   };
 
   const tariffValue = values.em500?.find((value) => value.registerKey === "tariff_enable")?.value;
   const runningCount = deviceEntries.filter(([, device]) => device.state === "RUNNING").length;
 
-  const selectedValues = values[valuesKey] || [];
+  const selectedValues = values[activeValuesKey] || [];
   const filteredValues = useMemo(() => {
     const needle = valuesFilter.trim().toLowerCase();
     const rows = needle
