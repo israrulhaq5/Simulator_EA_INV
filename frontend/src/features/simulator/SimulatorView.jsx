@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowRightLeft, BatteryCharging, CircleAlert, CircleCheck,
+  Activity, ArrowLeft, ArrowRight, ArrowRightLeft, BatteryCharging, CircleAlert, CircleCheck,
   CirclePlus, Clock, Cpu, Database, Gauge, Layers, LayoutGrid, List,
   LoaderCircle, Network, Play, Power, RadioTower, RefreshCw, Save, Search, Settings2,
   Square, Sun, Wifi, Zap,
@@ -35,6 +35,7 @@ function sameEndpoint(left, right) {
 }
 // Rows rendered in the live values table before asking the user to filter.
 const VALUE_ROW_LIMIT = 300;
+const DEVICE_PAGE_SIZE = 12;
 
 const simulatorIdentifier = (key) => `${key}-simulator`;
 
@@ -203,6 +204,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   const [stateFilter, setStateFilter] = useState("all");
   const [configurationFilter, setConfigurationFilter] = useState("all");
   const [viewMode, setViewMode] = useState("grid");
+  const [devicePage, setDevicePage] = useState(1);
   const [configuringDeviceKey, setConfiguringDeviceKey] = useState(null);
 
   useEffect(() => {
@@ -393,6 +395,22 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       return haystack.includes(needle);
     });
   }, [deviceEntries, deviceSearch, roleFilter, stateFilter, configurationFilter]);
+
+  const devicePageCount = Math.max(1, Math.ceil(filteredDeviceEntries.length / DEVICE_PAGE_SIZE));
+  const visibleDeviceEntries = filteredDeviceEntries.slice(
+    (devicePage - 1) * DEVICE_PAGE_SIZE,
+    devicePage * DEVICE_PAGE_SIZE,
+  );
+  const devicePageStart = filteredDeviceEntries.length === 0 ? 0 : (devicePage - 1) * DEVICE_PAGE_SIZE + 1;
+  const devicePageEnd = Math.min(devicePage * DEVICE_PAGE_SIZE, filteredDeviceEntries.length);
+
+  useEffect(() => {
+    setDevicePage(1);
+  }, [deviceSearch, roleFilter, stateFilter, configurationFilter]);
+
+  useEffect(() => {
+    if (devicePage > devicePageCount) setDevicePage(devicePageCount);
+  }, [devicePage, devicePageCount]);
 
   const run = async (deviceKey, operation, successMessage, action = "action") => {
     setWorking((current) => ({ ...current, [deviceKey]: action }));
@@ -820,7 +838,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 }
               />
             </Card>
-          ) : filteredDeviceEntries.map(([key, deviceStatus]) => {
+          ) : visibleDeviceEntries.map(([key, deviceStatus]) => {
           const running = deviceStatus.state === "RUNNING";
           const hasError = deviceStatus.state === "ERROR" || Boolean(deviceStatus.lastError?.message);
           const configured = deviceStatus.configured === true;
@@ -1106,6 +1124,27 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             </Dialog>
           );
         })}
+        </div>
+      )}
+
+      {filteredDeviceEntries.length > 0 && devicePageCount > 1 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs font-medium text-slate-500">
+            Showing <span className="font-semibold text-slate-800">{devicePageStart}–{devicePageEnd}</span> of <span className="font-semibold text-slate-800">{filteredDeviceEntries.length}</span> devices
+          </p>
+          <nav className="flex items-center justify-center gap-1" aria-label="Device pages">
+            <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg" aria-label="Previous device page" disabled={devicePage <= 1} onClick={() => setDevicePage((page) => Math.max(1, page - 1))}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            {Array.from({ length: devicePageCount }, (_, index) => index + 1).map((page) => (
+              <Button key={page} type="button" size="sm" variant={devicePage === page ? "default" : "ghost"} className="h-9 min-w-9 rounded-lg px-2.5" aria-current={devicePage === page ? "page" : undefined} onClick={() => setDevicePage(page)}>
+                {page}
+              </Button>
+            ))}
+            <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg" aria-label="Next device page" disabled={devicePage >= devicePageCount} onClick={() => setDevicePage((page) => Math.min(devicePageCount, page + 1))}>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </nav>
         </div>
       )}
 
