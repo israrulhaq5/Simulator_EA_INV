@@ -6,7 +6,6 @@ STATE_DIR=${STATE_DIR:-/var/lib/automatrix/zero-export}
 RUNTIME_DIR=${RUNTIME_DIR:-/opt/automatrix/node-v22}
 HTTP_PORT=${HTTP_PORT:-8080}
 API_PORT=${API_PORT:-3001}
-SIMULATOR_TCP_PORT=${SIMULATOR_TCP_PORT:-502}
 SIMULATOR_BIND_ADDRESS=${SIMULATOR_BIND_ADDRESS:-127.0.0.1}
 SQLITE_PATH=${SQLITE_PATH:-$STATE_DIR/zero-export.sqlite}
 NODE_BIN=${NODE_BIN:-$RUNTIME_DIR/bin/node}
@@ -28,17 +27,22 @@ payload = json.load(sys.stdin)
 assert payload["profileCount"] >= 32, payload.get("profileCount")
 '
 
-curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | SIMULATOR_TCP_PORT="$SIMULATOR_TCP_PORT" python3 -c '
-import json, os, sys
+curl -fsS "$PUBLIC_BASE_URL/api/v1/simulator" | python3 -c '
+import json, sys
 devices = json.load(sys.stdin)["data"]["devices"]
 assert len(devices) == 32, len(devices)
-expected_port = int(os.environ["SIMULATOR_TCP_PORT"])
-unit_ids = []
-for key, device in devices.items():
+entries = list(devices.items())
+wildcard_hosts = {"0.0.0.0", "::"}
+def hosts_overlap(left, right):
+    return left == right or left in wildcard_hosts or right in wildcard_hosts
+for index, (key, device) in enumerate(entries):
     assert device["state"] == "RUNNING", (key, device["state"])
-    assert device["port"] == expected_port, (key, device["port"], expected_port)
-    unit_ids.append(device["unitId"])
-assert len(set(unit_ids)) == 32, unit_ids
+    for other_key, other in entries[index + 1:]:
+        same_endpoint = device["port"] == other["port"] and hosts_overlap(device["host"], other["host"])
+        if not same_endpoint:
+            continue
+        assert not device.get("respondOnAnyUnitId") and not other.get("respondOnAnyUnitId"), (key, other_key, "Any Slave ID endpoint must be dedicated")
+        assert device["unitId"] != other["unitId"], (key, other_key, "duplicate Unit ID")
 '
 
 for path in gateway zero-export; do
@@ -57,9 +61,8 @@ sqlite3 "$SQLITE_PATH" 'PRAGMA integrity_check;' | grep -qx ok
 (
   cd "$APP_DIR/backend"
   SIMULATOR_HOST="$SIMULATOR_BIND_ADDRESS" \
-  SIMULATOR_PORT="$SIMULATOR_TCP_PORT" \
   SIMULATOR_API="$SIMULATOR_API" \
   "$NODE_BIN" scripts/verify-simulator-farm.js
 )
 
-echo "ACCEPTANCE PASS: UI/API, SQLite integrity, all 32 devices on shared TCP $SIMULATOR_TCP_PORT, unique Unit IDs, and disabled physical controls."
+echo "ACCEPTANCE PASS: UI/API, all 32 devices RUNNING with unambiguous Modbus TCP endpoints, SQLite integrity, and disabled physical controls."

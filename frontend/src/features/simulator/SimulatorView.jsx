@@ -25,8 +25,18 @@ import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { api } from "@/lib/api";
 import { formatValue } from "@/lib/formatters";
 
-// Shared Modbus TCP listener used by every simulated device.
+// Default shared Modbus TCP port for devices using exact Unit ID routing.
 const MODBUS_TCP_PORT = 502;
+const FIRST_DEDICATED_ANY_SLAVE_PORT = 1502;
+const WILDCARD_HOSTS = ["0.0.0.0", "::"];
+
+function hostsOverlap(left, right) {
+  return left === right || WILDCARD_HOSTS.includes(left) || WILDCARD_HOSTS.includes(right);
+}
+
+function sameEndpoint(left, right) {
+  return Number(left.port) === Number(right.port) && hostsOverlap(left.host, right.host);
+}
 // Rows rendered in the live values table before asking the user to filter.
 const VALUE_ROW_LIMIT = 300;
 
@@ -160,34 +170,40 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     [devices, deviceKeys],
   );
 
-  // Client-side preview of the backend's duplicate port/Unit ID rule.
+  // Client-side preview of the backend's host/port/Unit ID routing rules.
   const unitConflicts = useMemo(() => {
     const conflicts = {};
-    const wildcard = (host) => ["0.0.0.0", "::"].includes(host);
     for (const [key, form] of Object.entries(forms)) {
       const clash = Object.entries(forms).find(
         ([otherKey, other]) =>
           otherKey !== key &&
-          other.port === form.port &&
-          other.unitId === form.unitId &&
-          (other.host === form.host || wildcard(other.host) || wildcard(form.host)),
+          sameEndpoint(other, form) &&
+          other.unitId === form.unitId,
       );
       if (clash) conflicts[key] = clash[0];
     }
     return conflicts;
   }, [forms]);
 
+  const endpointPeers = useMemo(() => {
+    const peers = {};
+    for (const [key, form] of Object.entries(forms)) {
+      peers[key] = Object.entries(forms)
+        .filter(([otherKey, other]) => otherKey !== key && sameEndpoint(other, form))
+        .map(([otherKey]) => otherKey);
+    }
+    return peers;
+  }, [forms]);
+
   const wildcardConflicts = useMemo(() => {
     const conflicts = {};
-    const wildcard = (host) => ["0.0.0.0", "::"].includes(host);
     for (const [key, form] of Object.entries(forms)) {
       if (!form.respondOnAnyUnitId) continue;
       const clash = Object.entries(forms).find(
         ([otherKey, other]) =>
           otherKey !== key &&
           other.respondOnAnyUnitId &&
-          other.port === form.port &&
-          (other.host === form.host || wildcard(other.host) || wildcard(form.host)),
+          sameEndpoint(other, form),
       );
       if (clash) conflicts[key] = clash[0];
     }
@@ -309,6 +325,46 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       [deviceKey]: { ...current[deviceKey], [field]: value },
     }));
 
+  // A wildcard responder consumes every valid Unit ID on its TCP endpoint.
+  // Isolate it automatically when other simulator devices share that endpoint.
+  const setRespondOnAnyUnitId = (deviceKey, enabled) => {
+    const form = forms[deviceKey];
+    if (!form) return;
+
+    let assignedPort = null;
+    if (enabled && (endpointPeers[deviceKey] || []).length > 0) {
+      const occupiedPorts = new Set(
+        Object.entries(forms)
+          .filter(([otherKey, other]) =>
+            otherKey !== deviceKey && hostsOverlap(other.host, form.host))
+          .map(([, other]) => Number(other.port))
+          .filter((port) => Number.isInteger(port) && port >= 1 && port <= 65535),
+      );
+      let candidate = FIRST_DEDICATED_ANY_SLAVE_PORT;
+      while (candidate <= 65535 && occupiedPorts.has(candidate)) candidate += 1;
+      if (candidate > 65535) {
+        notify("No free TCP port is available for another Any Slave ID simulator.", "error");
+        return;
+      }
+      assignedPort = candidate;
+    }
+
+    setForms((current) => ({
+      ...current,
+      [deviceKey]: {
+        ...current[deviceKey],
+        respondOnAnyUnitId: enabled,
+        ...(assignedPort === null ? {} : { port: String(assignedPort) }),
+      },
+    }));
+
+    if (assignedPort !== null) {
+      notify(
+        `Assigned dedicated TCP port ${assignedPort}. This device can run alongside other Any Slave ID devices in the same Simulator instance.`,
+      );
+    }
+  };
+
   /** Create one linked EMS polling device per simulator, never duplicating an
    *  existing identifier or an occupied host/port/Unit ID endpoint. */
   const addSimulatorDevices = async () => {
@@ -417,10 +473,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running). Devices on the
-            same host and port share one listener (default TCP {MODBUS_TCP_PORT}) and each answers only
-            on its own Unit ID, like an RS485 bus over TCP. Function codes and power-control registers come
-            from each device&apos;s register profile.
+            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running). Devices can share
+            the default listener (TCP {MODBUS_TCP_PORT}) using unique Unit IDs, or use dedicated TCP ports.
+            Any Slave ID devices are automatically isolated onto separate ports so multiple inverters can
+            run together in this Simulator instance. Register maps and power controls follow each profile.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -481,7 +537,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                     {deviceStatus.host}:{deviceStatus.port}
                   </span>
                   <span>·</span>
-                  <span>Unit {deviceStatus.unitId}</span>
+                  <span>{deviceStatus.respondOnAnyUnitId
+                    ? `Any Slave ID (preferred ${deviceStatus.unitId})`
+                    : `Unit ${deviceStatus.unitId}`}</span>
                   {isInverter && controlState?.limitPercent !== undefined && (
                     <>
                       <span>·</span>
@@ -515,7 +573,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                       onChange={(event) => setField(key, "unitId", event.target.value)}
                     />
                   </Field>
-                  <Field label="TCP port" hint={`Shared default ${MODBUS_TCP_PORT}. On Linux, ports below 1024 need CAP_NET_BIND_SERVICE.`}>
+                  <Field label="TCP port" hint={`Default shared ${MODBUS_TCP_PORT}. Any Slave ID devices use separate ports. Linux ports below 1024 need CAP_NET_BIND_SERVICE.`}>
                     <Input
                       type="number"
                       min="1"
@@ -601,13 +659,15 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
 
                 <SwitchRow
                   label="Respond on Any Slave ID"
-                  description="Like Modbus Slave software: this device takes priority for every valid Unit ID (1–247) on this shared TCP endpoint."
+                  description="Accept every valid Unit ID (1–247). Multiple devices can use this mode in one Simulator instance when each has a different TCP port."
                   checked={Boolean(form.respondOnAnyUnitId)}
-                  onCheckedChange={(checked) => setField(key, "respondOnAnyUnitId", checked)}
+                  onCheckedChange={(checked) => setRespondOnAnyUnitId(key, checked)}
                 />
                 {form.respondOnAnyUnitId && (
-                  <p className="text-xs text-amber-700">
-                    Only one Any Slave ID responder is allowed per shared endpoint. Other simulator devices on this endpoint remain configured but cannot receive requests until this mode is disabled.
+                  <p className={`text-xs ${(endpointPeers[key] || []).length ? "text-amber-700" : "text-sky-700"}`}>
+                    {(endpointPeers[key] || []).length
+                      ? `This endpoint is shared with ${(endpointPeers[key] || []).map((peer) => deviceLabel(status?.devices?.[peer])).join(", ")}. This device takes priority for every valid Unit ID (1–247); those other devices will not receive requests. Use a dedicated TCP port to test them together.`
+                      : `Dedicated Any Slave ID endpoint at ${form.host}:${form.port}. Other Any Slave ID devices can run at the same time in this Simulator instance on their own TCP ports.`}
                   </p>
                 )}
                 {deviceStatus.shadowedByAnyUnitId && (

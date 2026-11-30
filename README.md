@@ -4,8 +4,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Included software
 
-- 28 manual-derived device/register profiles and 28 corresponding simulator devices.
-- One shared Modbus TCP listener (default port 502), Unit IDs 1–18 and 21–34.
+- 32 manual-derived device/register profiles and 32 corresponding simulator devices.
+- One shared Modbus TCP listener by default (port 502), with optional dedicated per-device TCP ports; Unit IDs 1–18 and 21–34.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -49,7 +49,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 33 | Eastron SDM630MCT / SDM630MCT-2T (69 read-only measurements and energy counters) |
 | 34 | Eastron SDM630MCT-TCP Ethernet meter (69 read-only measurements and energy counters) |
 
-All devices share the configured simulator TCP port and have distinct editable Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The Simulator page also offers **Respond on Any Slave ID**: one selected device can take precedence for valid slave IDs 1–247 on its shared endpoint; other simulators on that endpoint are shadowed until the option is disabled. Only one wildcard responder is allowed per endpoint. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
+By default, devices share the configured simulator TCP port and have distinct editable Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The Simulator page also offers **Respond on Any Slave ID**. Multiple Any Slave ID devices can run concurrently in one Simulator process by using separate TCP ports; enabling the mode on a shared endpoint automatically assigns a free dedicated port. A single host:port can only have one wildcard responder because a Modbus request carries no additional device selector. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
 ## Runtime requirements
 

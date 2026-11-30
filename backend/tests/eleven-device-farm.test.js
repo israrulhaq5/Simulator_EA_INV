@@ -62,6 +62,22 @@ async function unusedTcpPort() {
   return port;
 }
 
+async function unusedTcpPorts(count) {
+  const probes = Array.from({ length: count }, () => net.createServer());
+  try {
+    await Promise.all(probes.map((probe) => new Promise((resolve, reject) => {
+      probe.once('error', reject);
+      probe.listen(0, '127.0.0.1', resolve);
+    })));
+    return probes.map((probe) => probe.address().port);
+  } finally {
+    await Promise.all(probes.map((probe) => new Promise((resolve) => {
+      if (probe.listening) probe.close(resolve);
+      else resolve();
+    })));
+  }
+}
+
 function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
   const settingsWrites = {};
   const linkedWrites = {};
@@ -280,6 +296,67 @@ test('one Any Slave ID responder takes precedence for all valid IDs and releases
     assert.deepEqual(actualEm500.data, expectedEm500, 'normal Unit ID 1 routing resumes after wildcard device stops');
   } finally {
     await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
+    await stopAll();
+    restore(saved);
+  }
+});
+
+test('multiple Any Slave ID responders run concurrently on separate ports in one simulator instance', async () => {
+  const saved = snapshot();
+  const [huaweiPort, solisPort, sharedPort] = await unusedTcpPorts(3);
+  const huaweiClient = new ModbusRTU();
+  const solisClient = new ModbusRTU();
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({
+        host: '127.0.0.1',
+        port: sharedPort,
+        updateIntervalMs: 60000,
+        respondOnAnyUnitId: false,
+      });
+    }
+    const huawei = simulatorDevices.huawei;
+    const solis = simulatorDevices.solis;
+    huawei.configure({ port: huaweiPort, respondOnAnyUnitId: true });
+    solis.configure({ port: solisPort, respondOnAnyUnitId: true });
+
+    assert.deepEqual(findUnitConflicts(), [], 'separate endpoints may each have a wildcard responder');
+    await startAll();
+    await Promise.all([
+      huaweiClient.connectTCP('127.0.0.1', { port: huaweiPort }),
+      solisClient.connectTCP('127.0.0.1', { port: solisPort }),
+    ]);
+    huaweiClient.setTimeout(3000);
+    solisClient.setTimeout(3000);
+    huaweiClient.setID(247);
+    solisClient.setID(247);
+
+    for (const [client, device] of [[huaweiClient, huawei], [solisClient, solis]]) {
+      const register = device.profile.registers.find((candidate) =>
+        device.servesRegister(candidate)
+          && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
+          && candidate.dataType !== 'STRING'
+          && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
+      );
+      assert.ok(register, `${device.key} has a served numeric register`);
+      const isHolding = register.registerType === 'HOLDING_REGISTER';
+      const response = isHolding
+        ? await client.readHoldingRegisters(register.address, register.length)
+        : await client.readInputRegisters(register.address, register.length);
+      const expectedWords = isHolding
+        ? device.createVector().getMultipleHoldingRegisters(register.address, register.length, 247)
+        : device.createVector().getMultipleInputRegisters(register.address, register.length, 247);
+      assert.deepEqual(response.data, expectedWords, `${device.key} answers Any Slave ID on its own port`);
+    }
+
+    assert.equal(huawei.getStatus().state, 'RUNNING');
+    assert.equal(solis.getStatus().state, 'RUNNING');
+  } finally {
+    await Promise.all([
+      new Promise((resolve) => (huaweiClient.isOpen ? huaweiClient.close(resolve) : resolve())),
+      new Promise((resolve) => (solisClient.isOpen ? solisClient.close(resolve) : resolve())),
+    ]);
     await stopAll();
     restore(saved);
   }

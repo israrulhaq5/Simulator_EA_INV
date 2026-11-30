@@ -30,6 +30,11 @@ test('shared Modbus farm verifier has a portable, descriptive filename', () => {
   assert.equal(existsSync(simulatorFarmVerifier), true);
 });
 
+test('shared Modbus farm verifier has valid Node.js syntax', () => {
+  const result = spawnSync(process.execPath, ['--check', simulatorFarmVerifier], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test('portable Linux install and acceptance scripts pass bash syntax validation', { skip: !hasBash && 'bash is not installed on this host' }, () => {
   const scripts = [
     'deploy/linux/install.sh',
