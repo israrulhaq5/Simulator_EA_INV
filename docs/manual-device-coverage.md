@@ -2,7 +2,7 @@
 
 ## Integrated in the 21-device Modbus TCP farm
 
-All devices share the configured TCP port (default 502) and use distinct Unit IDs.
+All devices share the configured TCP port (default 502) and use distinct Unit IDs. IDs 19 and 20 are intentionally unallocated because the available AOTAI Library guide contains no register map.
 
 | Unit ID | Device/profile |
 |---:|---|
