@@ -65,6 +65,25 @@ function computeGenericMeter(device){
   }
   if(device.state==='RUNNING'){m.energyTotalPositiveKwh+=Math.max(gridKw,0)*dt;m.energyTotalNegativeKwh+=Math.max(-gridKw,0)*dt;}
  }
+ if(sim.deviceKey==='janitza-umg96-s2'){
+  if(device.state==='RUNNING'){
+   m.energyTotalPositiveKvarh+=Math.max(m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalNegativeKvarh+=Math.max(-m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalApparentKvah+=m.totalApparentPowerKva*dt;
+  }
+  const activeWh=m.energyTotalPositiveKwh*1000,suppliedWh=m.energyTotalNegativeKwh*1000;
+  const inductiveVarh=m.energyTotalPositiveKvarh*1000,capacitiveVarh=m.energyTotalNegativeKvarh*1000;
+  const apparentVah=m.energyTotalApparentKvah*1000;
+  Object.assign(m,{
+   janitzaRotationField:1,
+   janitzaActiveEnergyL1Wh:activeWh/3,janitzaActiveEnergyL2Wh:activeWh/3,janitzaActiveEnergyL3Wh:activeWh/3,janitzaActiveEnergyTotalWh:activeWh,
+   janitzaSuppliedEnergyL1Wh:suppliedWh/3,janitzaSuppliedEnergyL2Wh:suppliedWh/3,janitzaSuppliedEnergyL3Wh:suppliedWh/3,janitzaSuppliedEnergyTotalWh:suppliedWh,
+   janitzaApparentEnergyL1Vah:apparentVah/3,janitzaApparentEnergyL2Vah:apparentVah/3,janitzaApparentEnergyL3Vah:apparentVah/3,janitzaApparentEnergyTotalVah:apparentVah,
+   janitzaReactiveEnergyL1Varh:(inductiveVarh+capacitiveVarh)/3,janitzaReactiveEnergyL2Varh:(inductiveVarh+capacitiveVarh)/3,janitzaReactiveEnergyL3Varh:(inductiveVarh+capacitiveVarh)/3,janitzaReactiveEnergyTotalVarh:inductiveVarh+capacitiveVarh,
+   janitzaInductiveEnergyL1Varh:inductiveVarh/3,janitzaInductiveEnergyL2Varh:inductiveVarh/3,janitzaInductiveEnergyL3Varh:inductiveVarh/3,janitzaInductiveEnergyTotalVarh:inductiveVarh,
+   janitzaCapacitiveEnergyL1Varh:capacitiveVarh/3,janitzaCapacitiveEnergyL2Varh:capacitiveVarh/3,janitzaCapacitiveEnergyL3Varh:capacitiveVarh/3,janitzaCapacitiveEnergyTotalVarh:capacitiveVarh,
+  });
+ }
  const map=sim.registerValues||{};
  return Object.fromEntries(device.profile.registers.map(r=>{const s=map[r.key],v=typeof s==='number'?s:(typeof s==='string'?m[s]:0);return [r.key,Number.isFinite(Number(v))?Number(v):0];}));
 }

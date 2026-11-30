@@ -4,8 +4,8 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Included software
 
-- 21 manual-derived device/register profiles and 21 corresponding simulator devices.
-- One shared Modbus TCP listener (default port 502), Unit IDs 1–18 and 21–23.
+- 22 manual-derived device/register profiles and 22 corresponding simulator devices.
+- One shared Modbus TCP listener (default port 502), Unit IDs 1–18 and 21–24.
 - Modbus TCP/RTU client transport, register decoding/encoding, polling, communication history and system diagnostics.
 - Modbus forwarding gateway, traffic analyzer and configurable write-through mappings.
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
@@ -36,9 +36,9 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 18 | SMA CORE1 STP 50-40 |
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
 | 22 | Solis grid-tied 3-phase legacy protocol (INV-3000ID / EPM-36000ID) |
-| 23 | SICES MC200 generator controller (read-only input registers) |
+| 23 | SICES MC200 generator controller (read-only input registers) |\n| 24 | Janitza UMG 96-S2 energy analyzer (61 read-only FLOAT32 measurements) |
 
-All devices share the configured simulator TCP port and have distinct Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
+All devices share the configured simulator TCP port and have distinct editable Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The Simulator page also offers **Respond on Any Slave ID**: one selected device can take precedence for valid slave IDs 1–247 on its shared endpoint; other simulators on that endpoint are shadowed until the option is disabled. Only one wildcard responder is allowed per endpoint. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.
 
 ## Runtime requirements
 
@@ -92,7 +92,7 @@ Production installation overrides host, state path, concurrency and retention to
 
 ## Verification
 
-The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. Require a successful run for the exact commit before release. Target-side installer acceptance runs the same backend tests and performs live local Modbus reads against all 21 simulator Unit IDs (1–18, 21–23).
+The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, backend lint and regression suite, then the frontend production build. Require a successful run for the exact commit before release. Target-side installer acceptance runs the same backend tests and performs live local Modbus reads against all 22 simulator Unit IDs (1–18, 21–24).
 
 - [Portable Linux installer](deploy/linux/install.sh)
 - [Portable Linux acceptance script](deploy/linux/acceptance.sh)
@@ -103,6 +103,6 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 
 ## Device evidence boundary
 
-The 21 profiles listed above are integrated. AOTAI ASP-500/630KTL, KPM37 and Axpert VM IV remain evidence-gated because the available Library manuals do not provide a usable Modbus register map. Solis S6 Hybrid 80–125 kW remains separate from the implemented legacy Solis grid-tied protocol because its compiled reference does not establish raw data types and scales. The brand-neutral analyzer candidate map is preserved separately in [candidate-register-maps](docs/candidate-register-maps/brand-neutral-energy-analyzer.json); it is not enabled until FC03/FC04 selection and word order are verified. The INV1–INV6 aggregation map is also preserved as a candidate. The primary Library workbook is the corrected UPDATED_NO_SW_STS version (six 200-register blocks, FC03); an alternative 128-register proposed layout is not mixed into it. FLOAT32 word order is unspecified, source Unit ID 1 conflicts with EM500, and several data semantics remain unresolved. Remaining evidence gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are activated.
+The 22 profiles listed above are integrated. AOTAI ASP-500/630KTL, KPM37 and Axpert VM IV remain evidence-gated because the available Library manuals do not provide a usable Modbus register map. Solis S6 Hybrid 80–125 kW remains separate from the implemented legacy Solis grid-tied protocol because its compiled reference does not establish raw data types and scales. The brand-neutral analyzer candidate map is preserved separately in [candidate-register-maps](docs/candidate-register-maps/brand-neutral-energy-analyzer.json); it is not enabled until FC03/FC04 selection and word order are verified. The INV1–INV6 aggregation map is also preserved as a candidate. The primary Library workbook is the corrected UPDATED_NO_SW_STS version (six 200-register blocks, FC03); an alternative 128-register proposed layout is not mixed into it. FLOAT32 word order is unspecified, source Unit ID 1 conflicts with EM500, and several data semantics remain unresolved. Additional Janitza UMG 96RM, RM-E and PA address lists are retained as candidates until their measured-value function-code mapping is unambiguous. Remaining evidence gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are activated.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.

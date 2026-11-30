@@ -37,6 +37,7 @@ function formFromStatus(device, previous = {}) {
     host: device.host ?? previous.host ?? "0.0.0.0",
     port: String(device.port ?? previous.port ?? MODBUS_TCP_PORT),
     unitId: String(device.unitId ?? previous.unitId ?? ""),
+    respondOnAnyUnitId: Boolean(device.respondOnAnyUnitId ?? previous.respondOnAnyUnitId ?? false),
     updateIntervalMs: String(device.updateIntervalMs ?? previous.updateIntervalMs ?? 1000),
     ratingKw: String(device.options?.ratingKw ?? previous.ratingKw ?? 100),
     availabilityPct: String(device.options?.availabilityPct ?? previous.availabilityPct ?? 80),
@@ -176,6 +177,23 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
     return conflicts;
   }, [forms]);
 
+  const wildcardConflicts = useMemo(() => {
+    const conflicts = {};
+    const wildcard = (host) => ["0.0.0.0", "::"].includes(host);
+    for (const [key, form] of Object.entries(forms)) {
+      if (!form.respondOnAnyUnitId) continue;
+      const clash = Object.entries(forms).find(
+        ([otherKey, other]) =>
+          otherKey !== key &&
+          other.respondOnAnyUnitId &&
+          other.port === form.port &&
+          (other.host === form.host || wildcard(other.host) || wildcard(form.host)),
+      );
+      if (clash) conflicts[key] = clash[0];
+    }
+    return conflicts;
+  }, [forms]);
+
   const run = async (deviceKey, operation, successMessage) => {
     setWorking(deviceKey);
     setError("");
@@ -212,10 +230,18 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
       );
       return undefined;
     }
+    if (wildcardConflicts[deviceKey]) {
+      notify(
+        `Any Slave ID mode is already enabled by ${deviceLabel(status?.devices?.[wildcardConflicts[deviceKey]])} on this shared endpoint.`,
+        "error",
+      );
+      return undefined;
+    }
     const payload = {
       host: form.host.trim(),
       port: Number(form.port),
       unitId: Number(form.unitId),
+      respondOnAnyUnitId: Boolean(form.respondOnAnyUnitId),
       updateIntervalMs: Number(form.updateIntervalMs),
     };
     if (device?.capabilities?.role === "inverter") {
@@ -428,6 +454,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
           const linked = linkedDevices[key];
           const profile = profileFor(key);
           const conflictWith = unitConflicts[key];
+          const wildcardConflictWith = wildcardConflicts[key];
           const absoluteWatts = powerControl?.mode === "absolute-watts";
           return (
             <Card key={key} data-testid={`simulator-card-${key}`}>
@@ -476,8 +503,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
 
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Field
-                    label="Unit ID"
-                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : "Slave ID this device answers on."}
+                    label={form.respondOnAnyUnitId ? "Preferred Unit ID" : "Unit ID (Slave ID)"}
+                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : form.respondOnAnyUnitId ? "Saved ID remains the linked EMS default; Any Slave ID mode answers on 1–247." : "Editable Modbus Slave ID (1–247)."}
                   >
                     <Input
                       type="number"
@@ -572,6 +599,23 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                   </Field>
                 </div>
 
+                <SwitchRow
+                  label="Respond on Any Slave ID"
+                  description="Like Modbus Slave software: this device takes priority for every valid Unit ID (1–247) on this shared TCP endpoint."
+                  checked={Boolean(form.respondOnAnyUnitId)}
+                  onCheckedChange={(checked) => setField(key, "respondOnAnyUnitId", checked)}
+                />
+                {form.respondOnAnyUnitId && (
+                  <p className="text-xs text-amber-700">
+                    Only one Any Slave ID responder is allowed per shared endpoint. Other simulator devices on this endpoint remain configured but cannot receive requests until this mode is disabled.
+                  </p>
+                )}
+                {deviceStatus.shadowedByAnyUnitId && (
+                  <p className="text-xs text-amber-700">
+                    Requests for this device are currently routed to {deviceLabel(status?.devices?.[deviceStatus.shadowedByAnyUnitId])} because its Any Slave ID mode is active.
+                  </p>
+                )}
+
                 {isInverter && powerControl && (
                   <div className="space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
                     <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
@@ -642,7 +686,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile }) {
                 )}
 
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith)}>
+                  <Button variant="outline" size="sm" onClick={() => save(key)} disabled={busy || Boolean(conflictWith) || Boolean(wildcardConflictWith)}>
                     <Save className="h-4 w-4" /> Save
                   </Button>
                   {running ? (

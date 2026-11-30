@@ -7,11 +7,12 @@ const simulatorDeviceSettingsSchema = new mongoose.Schema(
     key: {
       type: String,
       required: true,
-      enum: ['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200'],
+      enum: ['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2'],
     },
     host: { type: String, trim: true, maxlength: 253, default: '0.0.0.0' },
     port: { type: Number, min: 1, max: 65535, required: true },
     unitId: { type: Number, min: 1, max: 247, required: true },
+    respondOnAnyUnitId: { type: Boolean, default: false },
     updateIntervalMs: { type: Number, min: 250, max: 60000, default: 1000 },
     options: { type: mongoose.Schema.Types.Mixed, default: {} },
   },

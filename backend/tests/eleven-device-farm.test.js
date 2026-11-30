@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Regression coverage for the integrated 21-device simulator farm:
+ * Regression coverage for the integrated 22-device simulator farm:
  * Unit ID allocation, legacy Knox migration, shared-listener routing of every
  * device over real Modbus TCP, meter coupling and inverter-before-meter start.
  */
@@ -24,7 +24,7 @@ const { decodeRegister } = require('../src/modbus/register-decoder');
 
 const EXPECTED_UNIT_IDS = Object.freeze({
   em500:1,huawei:2,solis:3,sungrow:4,sofar:5,growatt:6,deye:7,foxess:8,goodwe:9,esinv:10,knox:11,
-  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,'iskra-mc3x0x':17,'sma-core1':18,'solis-grid':22,'klea-powys':21,'sices-mc200':23,
+  cn310:12,wm15:13,djsf1352rn:14,'goodwe-grid':15,growattrtu:16,'iskra-mc3x0x':17,'sma-core1':18,'solis-grid':22,'klea-powys':21,'sices-mc200':23,'janitza-umg96-s2':24,
 });
 
 function snapshot() {
@@ -35,6 +35,7 @@ function snapshot() {
         host: status.host,
         port: status.port,
         unitId: status.unitId,
+        respondOnAnyUnitId: status.respondOnAnyUnitId,
         updateIntervalMs: status.updateIntervalMs,
         options: { ...status.options },
       }];
@@ -85,7 +86,7 @@ function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
   };
 }
 
-test('all 21 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
+test('all 22 devices default to shared TCP 502 with the agreed unique Unit IDs', () => {
   assert.deepEqual(
     Object.fromEntries(Object.entries(simulatorDevices).map(([key, device]) => [key, device.configuration.unitId])),
     EXPECTED_UNIT_IDS,
@@ -94,7 +95,7 @@ test('all 21 devices default to shared TCP 502 with the agreed unique Unit IDs',
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
   }
   assert.deepEqual(findUnitConflicts(), []);
-  assert.equal(BUILTIN_PROFILES.length, 21);
+  assert.equal(BUILTIN_PROFILES.length, 22);
 });
 
 test('API validator and settings model accept every runtime simulator device', () => {
@@ -239,6 +240,69 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
   }
 });
 
+test('one Any Slave ID responder takes precedence for all valid IDs and releases exact routing when stopped', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  const client = new ModbusRTU();
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
+    }
+    const janitza = simulatorDevices['janitza-umg96-s2'];
+    janitza.configure({ respondOnAnyUnitId: true });
+    await startAll();
+    await client.connectTCP('127.0.0.1', { port });
+    client.setTimeout(3000);
+
+    const janitzaVector = janitza.createVector();
+    const expectedJanitza = janitzaVector.getMultipleHoldingRegisters(19000, 2, 1);
+    client.setID(1);
+    assert.deepEqual((await client.readHoldingRegisters(19000, 2)).data, expectedJanitza, 'wildcard overrides EM500 Unit ID 1');
+    client.setID(247);
+    assert.deepEqual((await client.readHoldingRegisters(19000, 2)).data, expectedJanitza, 'wildcard answers at Unit ID 247');
+    assert.equal(require('../src/simulator').getStatus().devices.em500.shadowedByAnyUnitId, 'janitza-umg96-s2');
+
+    await stopDevice('janitza-umg96-s2');
+    const em500 = simulatorDevices.em500;
+    const register = em500.profile.registers.find((candidate) =>
+      em500.servesRegister(candidate) && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
+        && candidate.dataType !== 'STRING' && em500.memory.has(em500.addressKey(candidate.registerType, candidate.address)));
+    assert.ok(register, 'EM500 has a served register after wildcard stop');
+    client.setID(1);
+    const isHolding = register.registerType === 'HOLDING_REGISTER';
+    const expectedEm500 = isHolding
+      ? em500.createVector().getMultipleHoldingRegisters(register.address, register.length, 1)
+      : em500.createVector().getMultipleInputRegisters(register.address, register.length, 1);
+    const actualEm500 = isHolding
+      ? await client.readHoldingRegisters(register.address, register.length)
+      : await client.readInputRegisters(register.address, register.length);
+    assert.deepEqual(actualEm500.data, expectedEm500, 'normal Unit ID 1 routing resumes after wildcard device stops');
+  } finally {
+    await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
+    await stopAll();
+    restore(saved);
+  }
+});
+
+test('only one Any Slave ID responder is allowed per shared TCP endpoint', async () => {
+  const saved = snapshot();
+  const port = await unusedTcpPort();
+  try {
+    await stopAll();
+    for (const device of Object.values(simulatorDevices)) {
+      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
+    }
+    simulatorDevices.em500.configure({ respondOnAnyUnitId: true });
+    simulatorDevices['janitza-umg96-s2'].configure({ respondOnAnyUnitId: true });
+    assert.ok(findUnitConflicts().some((conflict) => conflict.wildcard), 'wildcard conflict is surfaced');
+    await assert.rejects(startAll(), /Only one simulator can respond on any Slave ID/);
+  } finally {
+    await stopAll();
+    restore(saved);
+  }
+});
+
 test('meter coupling sums Knox and all eight generic inverters; meters start last', async () => {
   const saved = snapshot();
   const port = await unusedTcpPort();
@@ -259,7 +323,7 @@ test('meter coupling sums Knox and all eight generic inverters; meters start las
     simulatorDevices.em500.configure({ options: { loadKw: 1000 } });
     await startAll();
     assert.equal(startOrder.at(-1), 'em500', 'EM500 meter attaches after every inverter');
-    assert.equal(startOrder.length, 21);
+    assert.equal(startOrder.length, 22);
 
     const meter = simulatorDevices.em500;
     const all = meter.defaultCoupledInverterKw();

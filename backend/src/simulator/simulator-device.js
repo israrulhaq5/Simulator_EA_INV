@@ -124,6 +124,7 @@ class SimulatorDevice {
       host: '0.0.0.0',
       port: 15020,
       unitId: 1,
+      respondOnAnyUnitId: false,
       updateIntervalMs: 1000,
       options: { ...options },
       ...defaultConfiguration,
@@ -264,8 +265,14 @@ class SimulatorDevice {
   }
 
   assertUnitId(unitId) {
+    if (unitId === undefined) return;
+    if (this.configuration.respondOnAnyUnitId === true) {
+      if (!Number.isInteger(unitId) || unitId < 1 || unitId > 247) {
+        throw modbusError(`Invalid Modbus slave id ${unitId}; Any Slave ID mode accepts 1–247 only.`, 0x02);
+      }
+      return;
+    }
     if (
-      unitId !== undefined &&
       this.configuration.unitId !== undefined &&
       unitId !== 0 &&
       unitId !== this.configuration.unitId
@@ -1183,6 +1190,7 @@ class SimulatorDevice {
       host: this.configuration.host,
       port: this.configuration.port,
       unitId: this.configuration.unitId,
+      respondOnAnyUnitId: this.configuration.respondOnAnyUnitId === true,
       updateIntervalMs: this.configuration.updateIntervalMs,
       options: { ...this.configuration.options },
       startedAt: this.startedAt,

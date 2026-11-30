@@ -407,8 +407,9 @@ test('simulator configure refuses changes while running and merges patches', asy
 });
 
 test('simulator device schema validates settings and options', () => {
-  const parsed = simulatorDeviceUpdateSchema.parse({ port: 15021, options: { ratingKw: 100 } });
+  const parsed = simulatorDeviceUpdateSchema.parse({ port: 15021, respondOnAnyUnitId: true, options: { ratingKw: 100 } });
   assert.equal(parsed.port, 15021);
+  assert.equal(parsed.respondOnAnyUnitId, true);
   assert.equal(parsed.options.ratingKw, 100);
 
   assert.throws(() => simulatorDeviceUpdateSchema.parse({ port: 70000 }), (error) => error.name === 'ZodError');
@@ -602,16 +603,17 @@ test('simulator settings update syncs the linked EMS device unit ID and port', a
   const req = {
     validated: {
       params: { deviceKey: 'sungrow' },
-      body: { host: '0.0.0.0', port: 15024, unitId: 7, updateIntervalMs: 1000 },
+      body: { host: '0.0.0.0', port: 15024, unitId: 7, respondOnAnyUnitId: true, updateIntervalMs: 1000 },
     },
   };
   await controller.updateDevice(req, res);
 
   assert.equal(simulatorDevices.sungrow.getStatus().unitId, 7);
   assert.equal(simulatorDevices.sungrow.getStatus().port, 15024);
+  assert.equal(simulatorDevices.sungrow.getStatus().respondOnAnyUnitId, true);
   assert.equal(updatedPatch.unitId, 7);
   assert.equal(updatedPatch.connection.port, 15024);
   // restore defaults
   await require('../src/simulator').stopDevice('sungrow');
-  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, updateIntervalMs: 1000 });
+  simulatorDevices.sungrow.configure({ host: '0.0.0.0', port: 502, unitId: 4, respondOnAnyUnitId: false, updateIntervalMs: 1000 });
 });

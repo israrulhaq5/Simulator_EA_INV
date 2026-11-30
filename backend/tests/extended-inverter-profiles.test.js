@@ -24,7 +24,7 @@ function restoreDevice(device) {
 
 test('ten extended inverter profiles are valid, unique and included in built-ins', () => {
   assert.equal(EXTENDED_INVERTER_PROFILES.length, 10);
-  assert.equal(BUILTIN_PROFILES.length, 21);
+  assert.equal(BUILTIN_PROFILES.length, 22);
 
   for (const profile of EXTENDED_INVERTER_PROFILES) {
     const parsed = createRegisterProfileBodySchema.parse(profile);
@@ -74,7 +74,7 @@ test('ten extended inverter devices are registered on TCP 502 with unit IDs 5-10
     [1, 2, 3, 4],
   );
   assert.equal(simulatorDevices.knox.configuration.unitId, 11);
-  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 21);
+  assert.equal(new Set(Object.values(simulatorDevices).map((device) => device.configuration.unitId)).size, 22);
 });
 
 test('all ten profiles generate telemetry and serve FC03/FC04 reads by unit ID', () => {
@@ -316,7 +316,7 @@ test('SMA CORE1 STP 50-40 uses the exact SMA map and enforces the absolute activ
   }
 });
 
-test('built-in seeding creates all 21 profiles and upgrades older built-in versions', async () => {
+test('built-in seeding creates all 22 profiles and upgrades older built-in versions', async () => {
   const created = [];
   const repository = {
     findByIdentifier: async () => null,

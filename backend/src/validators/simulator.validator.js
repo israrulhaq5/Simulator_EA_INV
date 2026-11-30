@@ -3,7 +3,7 @@
 const { z } = require('./common.validator');
 
 // Must match the runtime farm in src/simulator/index.js (asserted by tests).
-const SIMULATOR_DEVICE_KEYS = Object.freeze(['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200']);
+const SIMULATOR_DEVICE_KEYS = Object.freeze(['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2']);
 
 const simulatorDeviceKeyParamSchema = z.object({
   deviceKey: z.enum(SIMULATOR_DEVICE_KEYS),
@@ -14,6 +14,7 @@ const simulatorDeviceUpdateSchema = z
     host: z.string().trim().min(1).max(253).optional(),
     port: z.number().int().min(1).max(65535).optional(),
     unitId: z.number().int().min(1).max(247).optional(),
+    respondOnAnyUnitId: z.boolean().optional(),
     updateIntervalMs: z.number().int().min(250).max(60000).optional(),
     options: z
       .object({
