@@ -1310,6 +1310,15 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const hasError = deviceStatus.state === "ERROR" || Boolean(deviceStatus.lastError?.message);
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
+          const configuredUnitIds = Array.isArray(deviceStatus.unitIds) && deviceStatus.unitIds.length > 0
+            ? deviceStatus.unitIds.map(Number)
+            : [Number(deviceStatus.unitId)].filter(Number.isInteger);
+          const activeUnitIds = Array.isArray(deviceStatus.activeUnitIds)
+            ? deviceStatus.activeUnitIds.map(Number)
+            : running && configured && desiredEnabled
+              ? configuredUnitIds
+              : [];
+          const visibleActiveUnitIds = activeUnitIds.slice(0, 5);
           const busy = Boolean(working[key] || working.fleet);
           const communication = deviceStatus.communication || {};
           const form = forms[key] || formFromStatus(deviceStatus);
@@ -1342,7 +1351,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 : "Device";
           return (
             <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setConfiguringDeviceKey(open ? key : null)}>
-              <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
+              <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-within:ring-2 focus-within:ring-blue-500/20">
 
               <CardHeader className="min-w-0 space-y-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
@@ -1370,7 +1379,44 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   {conflictWith && <Badge className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] text-rose-700 shadow-none"><CircleAlert className="mr-1 h-3 w-3" />Slave ID conflict</Badge>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Network className="h-3 w-3" />Slave IDs</p><p className="mt-1 truncate text-sm font-bold text-slate-800" title={(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}>{(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</p></div>
+                  <div
+                    data-testid={`active-slave-ids-${key}`}
+                    data-active-slave-ids={activeUnitIds.join(",")}
+                    aria-label={`Active Slave IDs for ${deviceLabel(deviceStatus)}`}
+                    className={`min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-inset ${activeUnitIds.length > 0 ? "bg-emerald-50/80 ring-emerald-100" : "bg-slate-50 ring-slate-100"}`}
+                  >
+                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <Network className="h-3 w-3" />Active Slave IDs
+                      <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 font-mono text-[9px] text-slate-600">{activeUnitIds.length}</span>
+                    </p>
+                    {activeUnitIds.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1" title={activeUnitIds.join(", ")}>
+                        {visibleActiveUnitIds.map((unitId) => (
+                          <Badge
+                            key={unitId}
+                            className="rounded-md border border-emerald-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 shadow-none"
+                            title={unitId === Number(deviceStatus.unitId) ? "Primary EMS polling Slave ID" : `Active Slave ID ${unitId}`}
+                          >
+                            {unitId}{unitId === Number(deviceStatus.unitId) ? " · P" : ""}
+                          </Badge>
+                        ))}
+                        {activeUnitIds.length > visibleActiveUnitIds.length && (
+                          <Badge
+                            variant="outline"
+                            className="rounded-md border-emerald-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-emerald-800"
+                            title={activeUnitIds.slice(visibleActiveUnitIds.length).join(", ")}
+                          >
+                            +{activeUnitIds.length - visibleActiveUnitIds.length}
+                          </Badge>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-xs font-semibold text-slate-500">None active</p>
+                    )}
+                    <p className="mt-1 truncate text-[10px] text-slate-500" title={configuredUnitIds.join(", ")}>
+                      Selected: {configuredUnitIds.length > 0 ? configuredUnitIds.join(", ") : "—"}
+                    </p>
+                  </div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Wifi className="h-3 w-3" />Bind address</p><p className="mt-1 truncate text-xs font-bold text-slate-800" title={deviceStatus.host}>{deviceStatus.host || "—"}</p></div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><RadioTower className="h-3 w-3" />TCP port</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.port ?? MODBUS_TCP_PORT}</p></div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Database className="h-3 w-3" />Registers</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.servedRegisterCount ?? 0}<span className="font-medium text-slate-400"> / {deviceStatus.registerCount ?? 0}</span></p></div>
