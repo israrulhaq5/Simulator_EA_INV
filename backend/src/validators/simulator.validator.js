@@ -3,7 +3,7 @@
 const { z } = require('./common.validator');
 
 // Must match the runtime farm in src/simulator/index.js (asserted by tests).
-const SIMULATOR_DEVICE_KEYS = Object.freeze(['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2']);
+const SIMULATOR_DEVICE_KEYS = Object.freeze(['em500', 'huawei', 'solis', 'sungrow', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'knox', 'cn310', 'wm15', 'djsf1352rn', 'goodwe-grid', 'growattrtu', 'iskra-mc3x0x', 'sma-core1', 'solis-grid', 'klea-powys', 'sices-mc200', 'janitza-umg96-s2', 'janitza-umg96-rm', 'janitza-umg96-rm-e', 'janitza-umg96-pa', 'janitza-umg96-rm-pn', 'lovato-dmg210', 'lovato-dmed330']);
 
 const simulatorDeviceKeyParamSchema = z.object({
   deviceKey: z.enum(SIMULATOR_DEVICE_KEYS),
