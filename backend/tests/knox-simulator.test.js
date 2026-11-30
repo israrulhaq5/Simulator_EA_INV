@@ -277,6 +277,7 @@ test('running Knox keeps the same TCP server when irradiance changes through API
   const sim = getDevice('knox');
   await stopDevice('knox');
   sim.configure({ host: '127.0.0.1', port, unitId: 11 });
+  sim.setDesiredState({ configured: true, enabled: true });
   const res = { status: () => res, json: payload => payload };
   const controller = new SimulatorController(
     { getStatus, getDevice, getValues: () => [] },
@@ -303,6 +304,7 @@ test('running Knox keeps the same TCP server when irradiance changes through API
       host: '0.0.0.0', port: 502, unitId: 11,
       options: { availabilityPct: 80, ratingKw: 110, loadKw: 100 },
     });
+    sim.setDesiredState({ enabled: false, configured: false });
   }
 });
 
@@ -325,6 +327,7 @@ test('Knox shares one Modbus TCP listener with existing and extended unit IDs', 
     for (const [key, device] of Object.entries(simulatorDevices)) {
       const original = originals[key];
       device.configure({ host: '127.0.0.1', port, unitId: original.unitId, updateIntervalMs: original.updateIntervalMs, options: original.options });
+      device.setDesiredState({ configured: true, enabled: true });
     }
     await startAll();
     await client.connectTCP('127.0.0.1', { port });
@@ -347,7 +350,8 @@ test('Knox shares one Modbus TCP listener with existing and extended unit IDs', 
     await stopAll();
     for (const [key, device] of Object.entries(simulatorDevices)) {
       const original = originals[key];
-      device.configure({ host: original.host, port: original.port, unitId: original.unitId, updateIntervalMs: original.updateIntervalMs, options: original.options });
+      device.configure({ host: original.host, port: original.port, unitId: original.unitId, unitIds: original.unitIds, updateIntervalMs: original.updateIntervalMs, options: original.options });
+      device.setDesiredState({ enabled: original.enabled === true, configured: original.configured === true });
     }
   }
 });
