@@ -124,7 +124,7 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes('Expected dashboard port 8080'));
   assert.ok(source.includes('Expected shared Modbus TCP port 502'));
   assert.ok(source.includes("$RequiredNodeVersion = 'v22.23.5'"));
-  assert.ok(source.includes('Expected npm 10 or later'));
+  assert.ok(source.includes('Expected npm $RequiredNpmMajor or later'));
   assert.ok(source.includes('UI_BIND_ADDRESS'));
   assert.ok(source.includes('UI_BIND_ADDRESS'));
   assert.ok(source.includes("$TargetCommit -notmatch '^[0-9a-f]{40}$'"));
