@@ -95,14 +95,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Package production UI for isolated Linux container acceptance
-        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
+        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201' || github.ref == 'refs/heads/feat/simulator-active-slave-integration-20261201'
         run: |
           mkdir -p "$RUNNER_TEMP/simulator-container-snapshot/frontend-dist"
           cp -R frontend/dist/. "$RUNNER_TEMP/simulator-container-snapshot/frontend-dist/"
-          cp e2e/simulator_ui_playwright.py "$RUNNER_TEMP/simulator-container-snapshot/"
+          mkdir -p "$RUNNER_TEMP/simulator-container-snapshot/e2e"
+          cp e2e/simulator_ui_playwright.py "$RUNNER_TEMP/simulator-container-snapshot/e2e/"
         working-directory: .
       - name: Upload isolated container browser-test snapshot
-        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
+        if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201' || github.ref == 'refs/heads/feat/simulator-active-slave-integration-20261201'
         uses: actions/upload-artifact@v4
         with:
           name: simulator-container-playwright-${{ github.sha }}
