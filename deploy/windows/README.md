@@ -1,6 +1,15 @@
 # Windows upgrade — Automatrix Simulator
 
-This upgrades the existing Windows service in place without reinstalling the service wrapper, replacing its runtime, rewriting service.env, deleting SQLite, or rebooting the PC.
+This upgrades the existing Windows service in place. It does not reinstall the service wrapper, replace the bundled Node runtime, rewrite service.env, delete SQLite data, change firewall rules, or reboot the PC.
+
+## Pinned release
+
+- Release branch: release/windows-simulator-20261130
+- Exact application commit: d1fdc0e6bfebe32017b0a108815b9f15f42e051c
+- Exact-head self-hosted Mac CI: [run 46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
+- CI evidence: backend lint, 194 regression tests, built-in SQLite runtime smoke test, deployment-script checks, and React production build all passed.
+
+The deployment branch distributes this upgrade script and its documentation. The application source is fetched from the dedicated release branch above and checked against the full pinned commit SHA. A later movement of the deployment branch cannot silently change the application version installed by this script.
 
 ## Target host
 
@@ -8,13 +17,25 @@ This upgrades the existing Windows service in place without reinstalling the ser
 - Install root: C:\ProgramData\Automatrix\Simulator
 - Application directory: C:\ProgramData\Automatrix\Simulator\app
 - Persistent database: the SQLITE_PATH value in service.env (currently data\zero-export.sqlite)
-- UI: http://192.168.100.189:8080/simulator
-- API: 127.0.0.1:3001
-- Modbus TCP: shared port 502
+- Dashboard: http://192.168.100.189:8080/simulator
+- Backend API: 127.0.0.1:3001 only
+- Shared Modbus TCP: port 502
+
+## Prerequisites
+
+Run from 64-bit Windows PowerShell 5.1 or later, elevated with Run as Administrator. The host must have:
+
+- The existing AutomatrixSimulator service and application directory.
+- The existing bundled Node.js 22 runtime and npm under runtime\.
+- Git for Windows (git.exe) available in PATH.
+- Outbound HTTPS access to GitHub.
+- Enough free disk space for a staged production build, a database backup, and the retained rollback directory.
+
+The script deliberately refuses to guess a missing database path, a missing runtime, a missing service, or an API bind address other than 127.0.0.1.
 
 ## Run the upgrade
 
-Open **PowerShell as Administrator** on the Windows simulator PC and paste:
+Open PowerShell as Administrator on the Windows simulator PC and paste:
 
 ~~~powershell
 $ErrorActionPreference = 'Stop'
@@ -24,47 +45,56 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 & $script
 ~~~
 
-The script fetches the deployment branch, resolves and records its exact commit, builds the backend and frontend using the bundled Node.js 22 runtime, and performs a guarded application-directory swap.
+The script:
+
+1. Fetches the dedicated release branch and rejects any SHA other than the pinned commit.
+2. Checks the installed Node.js 22 runtime, service, API loopback binding, existing service.env, and persistent SQLite path.
+3. Builds backend production dependencies and the React frontend before stopping the running service.
+4. Stops the service cleanly and backs up SQLite plus WAL/SHM files and service.env.
+5. Performs a guarded application-directory swap and records the installed SHA in RELEASE_COMMIT.
+6. Checks API readiness, SQLite connectivity, dashboard HTTP 200, all 32 profiles, and persisted configured/enabled state.
+7. Restarts the service and verifies that every profile's saved desired state is recovered.
+8. Runs the Modbus farm verifier against the shared TCP listener and performs a final SQLite integrity check.
 
 ## What it preserves
 
-- The AutomatrixSimulator Windows service and its automatic-start/recovery configuration
-- AutomatrixSimulator.exe, AutomatrixSimulator.xml, windows-host.js, and bundled Node runtime
-- Existing service.env and all configured ports/bind addresses
-- The persistent SQLite database and all non-application files under data
-- Existing logs
+- The AutomatrixSimulator Windows service and its automatic-start/recovery configuration.
+- AutomatrixSimulator.exe, AutomatrixSimulator.xml, windows-host.js, and the bundled Node runtime.
+- Existing service.env and configured ports/bind addresses.
+- The persistent SQLite database and all non-application files under data.
+- Existing logs.
 
-Before swapping the app, it stops the service cleanly and copies the SQLite database plus any WAL/SHM files into:
+Before swapping the app, the script copies the SQLite database plus any WAL/SHM files into:
 
 C:\ProgramData\Automatrix\Simulator\backups\upgrade-<timestamp>\
 
 The old application is retained at:
 
-C:\ProgramData\Automatrix\Simulator\app.rollback.<timestamp>
+C:\ProgramData\Automatrix\Simulator\app.rollback.<timestamp>\
 
-If readiness, UI, database integrity, device-state recovery, or Modbus acceptance fails, the script attempts to restore the previous app and database, then restarts the existing service. It does not remove the backups.
+If readiness, UI, database integrity, device-state recovery, or Modbus acceptance fails, the script attempts to restore the previous application and database, then restarts the existing service. It does not remove the backups.
 
-## Acceptance performed by the script
+## Network and firewall requirements
 
-1. Exact Git commit checkout and Node.js 22 runtime check
-2. Backend production dependency installation
-3. Frontend production build
-4. Clean Windows service stop and consistent SQLite backup
-5. Service restart and /ready SQLite readiness
-6. HTTP 200 from /simulator
-7. Exactly 32 simulator profiles returned by the API
-8. Runtime state matches configured && enabled
-9. Windows service restart preserves every profile's configured/enabled state
-10. Modbus farm verifier checks unique selected Slave IDs and reads every enabled profile; an all-OFF farm is accepted without opening a Modbus listener
-11. Final SQLite PRAGMA integrity_check
+The application API must remain bound to 127.0.0.1:3001; the upgrade script refuses a non-loopback HOST value.
 
-## Operating rule after upgrade
+The dashboard is unauthenticated. Before calling the Windows deployment complete, verify the Windows Firewall allows inbound TCP 8080 and 502 only from the authorized plant LAN 192.168.100.0/24, and does not expose API port 3001. Do not create public port-forwarding rules. The upgrade script intentionally does not rewrite firewall policy; the live host firewall must be inspected separately.
 
-- Fresh profiles are OFF and unconfigured.
-- Open a card, set its Slave ID(s) and simulation parameters, then Save. Save marks the profile configured but does not start it.
-- Press Start to persist ON in SQLite and start only that profile.
-- Press Stop to persist OFF and stop that profile.
-- On Windows service restart or PC power recovery, only profiles with both configured=true and enabled=true are restored.
-- SQLite uses WAL mode with synchronous=FULL; committed desired-state changes are durable across power loss.
+The script's dashboard smoke test is local to the Windows host. A second LAN client must still confirm dashboard reachability after the host is back on the LAN.
 
-Do not enable all profiles just to test the dashboard. Start only the simulator profiles needed for the current bench test.
+## Modbus and device-state behavior
+
+- All 32 profiles remain available.
+- All profiles use the shared TCP port 502 and their selected Slave IDs (1–247).
+- Duplicate selected IDs on the shared endpoint are rejected by the verifier.
+- Fresh profiles remain OFF and unconfigured.
+- Save persists a profile's configuration; Start persists ON; Stop persists OFF.
+- Only profiles with both configured=true and enabled=true are restored after service restart.
+- If all profiles are OFF, no Modbus listener is expected and the verifier accepts that safe state. To prove live Modbus reads, configure and enable at least two profiles with distinct selected Slave IDs, then rerun the farm verifier.
+
+## Rollback and operator rules
+
+- Do not delete the timestamped backup or rollback directories after a failed upgrade.
+- Do not reinstall the Windows service wrapper or replace its runtime as part of this in-place upgrade.
+- Do not reboot the PC; service restart is sufficient.
+- Do not mark deployment complete until a second LAN client verifies the dashboard, firewall scope is checked, and live Modbus reads pass for enabled profiles.

@@ -1,13 +1,13 @@
 [CmdletBinding()]
 param(
     [string]$Root = 'C:\ProgramData\Automatrix\Simulator',
-    [string]$Repository = 'https://github.com/israrulhaq5/Simulator_EA_INV.git',
-    [string]$Branch = 'deploy/simulator-page-20261130',
-    [string]$ExpectedCommit = ''
+    [string]$Repository = 'https://github.com/israrulhaq5/Simulator_EA_INV.git'
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $ServiceName = 'AutomatrixSimulator'
+$ReleaseBranch = 'release/windows-simulator-20261130'
+$PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $App = Join-Path $Root 'app'
 $Runtime = Join-Path $Root 'runtime'
@@ -93,8 +93,9 @@ function Get-SimulatorDevices {
 }
 function Test-SqliteIntegrity {
     param([string]$Path)
-    $env:SQLITE_PATH = $Path
-    @'
+    $scriptPath = Join-Path $env:TEMP ("automatrix-sqlite-integrity-" + [guid]::NewGuid().ToString('N') + '.cjs')
+    $previousSqlitePath = $env:SQLITE_PATH
+    $source = @'
 const { DatabaseSync } = require('node:sqlite');
 const db = new DatabaseSync(process.env.SQLITE_PATH, { readOnly: true });
 try {
@@ -108,8 +109,21 @@ try {
 } finally {
     db.close();
 }
-'@ | & $Node --input-type=commonjs
-    if ($LASTEXITCODE -ne 0) { throw "SQLite integrity check failed for $Path." }
+'@
+    try {
+        $env:SQLITE_PATH = $Path
+        [System.IO.File]::WriteAllText($scriptPath, $source, [System.Text.UTF8Encoding]::new($false))
+        Invoke-Native -Executable $Node -Arguments @($scriptPath) -Label 'SQLite integrity check'
+    } finally {
+        if ($null -eq $previousSqlitePath) {
+            Remove-Item Env:SQLITE_PATH -ErrorAction SilentlyContinue
+        } else {
+            $env:SQLITE_PATH = $previousSqlitePath
+        }
+        if (Test-Path -LiteralPath $scriptPath) {
+            Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 function Restore-DatabaseBackup {
     if (-not $BackupDatabasePath -or -not (Test-Path -LiteralPath $BackupDatabasePath)) { return }
@@ -140,6 +154,10 @@ try {
 
     $environment = Read-ServiceEnvironment -Path $ServiceEnv
     if (-not $environment.ContainsKey('SQLITE_PATH')) { throw 'service.env has no SQLITE_PATH; refusing to guess the database location.' }
+    $ApiBindAddress = if ($environment.ContainsKey('HOST')) { $environment['HOST'] } else { '0.0.0.0' }
+    if ($ApiBindAddress -ne '127.0.0.1') {
+        throw "Backend HTTP API must bind only to 127.0.0.1; service.env HOST is '$ApiBindAddress'. Refusing to expose the API."
+    }
     $DatabasePath = $environment['SQLITE_PATH']
     if (-not [System.IO.Path]::IsPathRooted($DatabasePath)) { $DatabasePath = Join-Path $Root $DatabasePath }
     $DatabasePath = [System.IO.Path]::GetFullPath($DatabasePath)
@@ -157,17 +175,139 @@ try {
     $git = Get-Command git.exe -ErrorAction Stop
     New-Item -ItemType Directory -Force -Path $Root, (Split-Path -Parent $DatabasePath), (Split-Path -Parent $BackupDir) | Out-Null
 
-    Write-Host "Fetching deployment branch $Branch..." -ForegroundColor Cyan
+    Write-Host "Fetching pinned release branch $ReleaseBranch..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $Stage | Out-Null
     Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'init') -Label 'Git init'
     Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'remote', 'add', 'origin', $Repository) -Label 'Git remote setup'
-    Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'fetch', '--depth', '1', 'origin', "refs/heads/$Branch") -Label 'Fetch deployment branch'
+    Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'fetch', '--depth', '1', 'origin', "refs/heads/$ReleaseBranch") -Label 'Fetch pinned release branch'
     $TargetCommit = (& $git.Source -C $Stage rev-parse FETCH_HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $TargetCommit -notmatch '^[0-9a-f]{40}$') { throw 'Unable to resolve the exact deployment commit.' }
-    if ($ExpectedCommit -and $TargetCommit -ne $ExpectedCommit) { throw "Branch SHA mismatch. Expected $ExpectedCommit; fetched $TargetCommit." }
-    Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'checkout', '--detach', $TargetCommit) -Label 'Checkout deployment commit'
+    if ($LASTEXITCODE -ne 0 -or $TargetCommit -notmatch '^[0-9a-f]{40}
+
+    $env:PATH = "$Runtime;$env:PATH"
+    $env:NODE_OPTIONS = '--max-old-space-size=384'
+
+    Write-Host 'Installing production backend dependencies...' -ForegroundColor Cyan
+    Push-Location (Join-Path $Stage 'backend')
+    try { Invoke-Native -Executable $Npm -Arguments @('ci', '--omit=dev', '--no-audit', '--no-fund') -Label 'Backend npm ci' }
+    finally { Pop-Location }
+
+    Write-Host 'Building the React production UI...' -ForegroundColor Cyan
+    Push-Location (Join-Path $Stage 'frontend')
+    try {
+        Invoke-Native -Executable $Npm -Arguments @('ci', '--no-audit', '--no-fund') -Label 'Frontend npm ci'
+        Invoke-Native -Executable $Npm -Arguments @('run', 'build') -Label 'Frontend production build'
+    } finally { Pop-Location }
+    if (-not (Test-Path -LiteralPath (Join-Path $Stage 'frontend\dist\index.html') -PathType Leaf)) { throw 'Frontend production output is missing.' }
+    $frontendModules = Join-Path $Stage 'frontend\node_modules'
+    if (Test-Path -LiteralPath $frontendModules) { Remove-Item -LiteralPath $frontendModules -Recurse -Force }
+
+    Write-Host "Stopping $ServiceName for a consistent SQLite backup and app swap..." -ForegroundColor Cyan
+    $ServiceStopRequested = $true
+    Stop-Service -Name $ServiceName
+    Wait-ForService -DesiredState 'Stopped' -TimeoutSeconds 60
+
+    New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
+    $BackupDatabasePath = Join-Path $BackupDir (Split-Path -Leaf $DatabasePath)
+    foreach ($suffix in @('', '-wal', '-shm')) {
+        $source = "$DatabasePath$suffix"
+        if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination "$BackupDatabasePath$suffix" -Force }
+    }
+    Copy-Item -LiteralPath $ServiceEnv -Destination (Join-Path $BackupDir 'service.env') -Force
+    if (-not (Test-Path -LiteralPath $BackupDatabasePath -PathType Leaf)) { throw 'SQLite backup file was not created.' }
+    Test-SqliteIntegrity -Path $BackupDatabasePath
+
+    Write-Host "Activating exact commit $TargetCommit..." -ForegroundColor Cyan
+    Move-Item -LiteralPath $App -Destination $RollbackApp
+    $OldAppMoved = $true
+    Move-Item -LiteralPath $Stage -Destination $App
+    $NewAppInstalled = $true
+    $InstalledCommit = (Get-Content -LiteralPath (Join-Path $App 'RELEASE_COMMIT') -Raw).Trim()
+    if ($InstalledCommit -ne $PinnedCommit) { throw "Installed release marker mismatch. Expected $PinnedCommit; got $InstalledCommit." }
+
+    Start-Service -Name $ServiceName
+    Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
+    Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
+
+    $beforeRestart = Get-SimulatorDevices
+    $expected = @{}
+    foreach ($property in $beforeRestart.PSObject.Properties) {
+        $expected[$property.Name] = @{ configured = [bool]$property.Value.configured; enabled = [bool]$property.Value.enabled }
+    }
+    $ui = Invoke-WebRequest -Uri $UiUrl -UseBasicParsing -TimeoutSec 20
+    if ($ui.StatusCode -ne 200) { throw "Simulator UI returned HTTP $($ui.StatusCode)." }
+
+    Write-Host 'Restarting the Windows service to verify SQLite state recovery...' -ForegroundColor Cyan
+    Restart-Service -Name $ServiceName
+    Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
+    Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
+    $afterRestart = Get-SimulatorDevices
+    foreach ($property in $afterRestart.PSObject.Properties) {
+        $saved = $expected[$property.Name]
+        if ($property.Value.configured -ne $saved.configured -or $property.Value.enabled -ne $saved.enabled) {
+            throw "SQLite restart recovery changed desired state for $($property.Name)."
+        }
+    }
+
+    $firstDevice = $afterRestart.PSObject.Properties | Select-Object -First 1
+    $env:SIMULATOR_API = $ApiUrl
+    $env:SIMULATOR_TCP_PORT = [string]$firstDevice.Value.port
+    $env:SIMULATOR_HOST = '127.0.0.1'
+    Push-Location (Join-Path $App 'backend')
+    try { Invoke-Native -Executable $Node -Arguments @('scripts\verify-simulator-farm.js') -Label '32-profile Modbus farm acceptance' }
+    finally { Pop-Location }
+
+    Test-SqliteIntegrity -Path $DatabasePath
+    Write-Host ''
+    Write-Host 'WINDOWS SIMULATOR UPGRADE PASS' -ForegroundColor Green
+    Write-Host "Release branch: $ReleaseBranch"
+    Write-Host "Commit: $PinnedCommit"
+    Write-Host "Dashboard: $UiUrl"
+    Write-Host "SQLite: $DatabasePath"
+    Write-Host "Database backup: $BackupDatabasePath"
+    Write-Host "Previous application: $RollbackApp"
+    Write-Host 'Service restart recovery: PASS'
+    Write-Host 'Only configured + enabled profiles run.'
+    Write-Host 'No PC reboot, service reinstallation, service.env rewrite, or database deletion was performed.'
+}
+catch {
+    $failure = $_.Exception.Message
+    Write-Warning "Simulator upgrade failed: $failure"
+    if (-not $ServiceStopRequested) { throw }
+    try {
+        $currentService = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+        if ($currentService -and $currentService.Status -ne 'Stopped') {
+            Stop-Service -Name $ServiceName
+            Wait-ForService -DesiredState 'Stopped' -TimeoutSeconds 60
+        }
+        if ($OldAppMoved -and (Test-Path -LiteralPath $RollbackApp)) {
+            if (Test-Path -LiteralPath $App) { Move-Item -LiteralPath $App -Destination $FailedApp }
+            Move-Item -LiteralPath $RollbackApp -Destination $App
+        }
+        if ($NewAppInstalled -and $BackupDatabasePath) { Restore-DatabaseBackup }
+        if ($WasRunning) {
+            Start-Service -Name $ServiceName
+            Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
+            if ($ApiUrl) { Wait-ForReady -Url "$ApiUrl/ready" | Out-Null }
+        }
+        Write-Warning 'Rollback completed or previous application restored. Backup and rollback folders were retained.'
+    } catch {
+        Write-Warning "Automatic rollback needs attention: $($_.Exception.Message)"
+        Write-Warning "Do not delete $BackupDir or $RollbackApp."
+    }
+    throw
+}
+finally {
+    if (Test-Path -LiteralPath $Stage) {
+        Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+) { throw 'Unable to resolve the exact deployment commit.' }
+    if ($TargetCommit -ne $PinnedCommit) { throw "Pinned release mismatch. Expected $PinnedCommit; fetched $TargetCommit. No service or database changes have been made." }
+    Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'checkout', '--detach', $PinnedCommit) -Label 'Checkout pinned release commit'
     $actualCommit = (& $git.Source -C $Stage rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $TargetCommit) { throw "Staged source SHA mismatch. Expected $TargetCommit; got $actualCommit." }
+    if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $PinnedCommit) { throw "Staged source SHA mismatch. Expected $PinnedCommit; got $actualCommit." }
+    [System.IO.File]::WriteAllText((Join-Path $Stage 'RELEASE_COMMIT'), $PinnedCommit + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    Remove-Item -LiteralPath (Join-Path $Stage '.git') -Recurse -Force
 
     $env:PATH = "$Runtime;$env:PATH"
     $env:NODE_OPTIONS = '--max-old-space-size=384'

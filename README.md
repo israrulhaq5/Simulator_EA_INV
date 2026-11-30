@@ -97,6 +97,10 @@ sudo bash deploy/linux/install.sh
 
 To expose the Modbus farm to a trusted private controller network, explicitly set `SIMULATOR_BIND_ADDRESS` to the server's private interface IP and `SIMULATOR_LAN_CIDR` to the trusted LAN subnet. The installer rejects public bind addresses. The web UI has no application authentication; keep it behind a trusted LAN/VPN and never port-forward it to the public internet. The API binds to loopback. Fresh installs keep the gateway and zero-export physical-control services disabled.
 
+## Existing Windows service upgrade
+
+An in-place, rollback-capable Windows service upgrade is documented in [deploy/windows/README.md](deploy/windows/README.md). It installs the pinned, CI-verified release without replacing the existing service wrapper, runtime, service environment, or persistent SQLite database. Windows host connectivity and LAN acceptance must be verified on the target PC before deployment can be declared complete.
+
 ## Configuration
 
 | Variable | Default | Description |
