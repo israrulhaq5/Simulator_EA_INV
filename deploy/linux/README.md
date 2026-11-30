@@ -111,4 +111,4 @@ Fresh-install only: the installer refuses to overwrite an existing app, state di
 
 ## Device documentation boundary
 
-The 21 profiles in `docs/manual-device-coverage.md` are implemented. AOTAI ASP-500/630KTL, KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. This does not prevent deployment of the 21-device software package.
+The 21 profiles in `docs/manual-device-coverage.md` are implemented. AOTAI ASP-500/630KTL, KPM37, Axpert VM IV and Solis S6 remain evidence-gated because the available manuals do not establish a complete usable register map and decoding contract. No registers or scaling are guessed. The INV1–INV6 aggregation map remains a separate candidate until its FLOAT32 word order, Unit ID conflict and incomplete data semantics are resolved. This does not prevent deployment of the 21-device software package.
