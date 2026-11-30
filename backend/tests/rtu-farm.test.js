@@ -83,3 +83,16 @@ test('RTU restart restores enabled profiles only and reports missing adapter wit
   assert.equal(restored.status('solis').state, 'STOPPED');
   assert.equal(restored.status('solis').enabled, false);
 });
+
+test('all 32 registered simulator profiles have independent RTU settings', async () => {
+  const { farm } = setup();
+  const keys = Object.keys(simulatorDevices);
+  assert.equal(keys.length, 32);
+  assert.deepEqual(Object.keys(farm.getStatus()).sort(), keys.sort());
+  for (let index = 0; index < keys.length; index += 1) {
+    await farm.configure(keys[index], settings([index + 1]));
+    assert.equal(farm.status(keys[index]).configured, true);
+    assert.equal(farm.status(keys[index]).settings.maxReadQuantity, 125);
+  }
+  assert.equal(FakePort.instances.length, 0, 'configuration does not open a serial port');
+});
