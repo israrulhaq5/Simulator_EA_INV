@@ -429,7 +429,12 @@ test('Solis simulator serves FC04 inputs and accepts active power limit writes',
   const meter = decodeRegister(SOLIS_BY_KEY.get('meter_active_power'), meterWords);
   assert.ok(Number.isFinite(meter.value), `meter grid power served, got ${meter.value} W`);
 
-  // 51-register batch exceeds the 50-register profile limit.
+  // The operator-requested default is 125 words, regardless of profile metadata.
+  assert.equal(vector.getMultipleInputRegisters(3004, 51, 3).length, 51);
+  // A lower value remains available for device-specific bench testing.
+  await instance.stop();
+  instance.configure({ options: { maxReadQuantity: 50 } });
+  await instance.start();
   assert.throws(
     () => vector.getMultipleInputRegisters(3004, 51, 3),
     (error) => error.modbusErrorCode === 0x03,
@@ -689,10 +694,19 @@ test('Sungrow simulator serves FC04 telemetry and FC03 identity', async () => {
   const identity = vector.getMultipleHoldingRegisters(4950, 2, 4);
   assert.ok(identity.length === 2, 'identity registers readable on FC03');
 
+  assert.equal(
+    vector.getMultipleInputRegisters(5031, 51, 4).length,
+    51,
+    'default 125-word batch accepts 51 registers',
+  );
+  // Retain the option to emulate the Sungrow profile's lower 50-word limit.
+  await instance.stop();
+  instance.configure({ options: { maxReadQuantity: 50 } });
+  await instance.start();
   assert.throws(
     () => vector.getMultipleInputRegisters(5031, 51, 4),
     (error) => error.modbusErrorCode === 0x03,
-    '51-register batch exceeds the 50 limit',
+    'explicit 50-word limit rejects a 51-register batch',
   );
 
   // Active power control write on 5007 halves the output (0-1000 scale).
