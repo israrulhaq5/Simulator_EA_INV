@@ -141,6 +141,12 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
     configuration: { port: 15021, unitId: 2, updateIntervalMs: 60000 },
     options: { ratingKw: 100, availabilityPct: 80 },
   });
+  assert.equal(
+    instance.getStatus().capabilities.profile.maxReadQuantity,
+    HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125,
+    'the UI receives the vendor profile read limit',
+  );
+  assert.equal(instance.batchLimit(), HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125);
   await instance.start();
 
   const vector = instance.createVector();

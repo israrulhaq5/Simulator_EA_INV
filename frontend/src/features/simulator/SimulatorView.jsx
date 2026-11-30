@@ -1302,6 +1302,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
           const busy = Boolean(working[key] || working.fleet);
+          const communication = deviceStatus.communication || {};
           const form = forms[key] || formFromStatus(deviceStatus);
           const capabilities = deviceStatus.capabilities;
           const powerControl = capabilities?.powerControl;
@@ -1349,6 +1350,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><CardTitle className="min-w-0 text-[15px] font-bold leading-snug tracking-tight text-slate-950">{deviceLabel(deviceStatus)}</CardTitle>
                       <Badge className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide shadow-none ${running ? "border border-emerald-200 bg-emerald-50 text-emerald-700" : hasError ? "border border-rose-200 bg-rose-50 text-rose-700" : "border border-slate-200 bg-slate-100 text-slate-600"}`}>{running ? "Running" : hasError ? "Error" : "Stopped"}</Badge>
+                      <Badge className={`rounded-full border px-2 py-1 text-[9px] font-semibold shadow-none ${running ? "border-sky-200 bg-sky-50 text-sky-700" : "border-slate-200 bg-white text-slate-500"}`}>TCP {deviceStatus.connectionState || "STOPPED"}</Badge>
                     </div>
                     <CardDescription className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-5 text-slate-500"><span>{roleLabel}</span><span>·</span><span className="font-mono">{capabilities?.profile?.identifier || key}</span>{linked && <span className="font-semibold text-emerald-700">· EMS linked</span>}</CardDescription>
                   </div>
@@ -1368,7 +1370,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Activity className="h-3 w-3" />Last request</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastRequestAt ? new Date(deviceStatus.lastRequestAt).toLocaleTimeString() : "No request yet"}</p></div>
                   <div className="min-w-0 rounded-xl bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Clock className="h-3 w-3" />Last tick</p><p className="mt-1 truncate text-xs font-semibold text-slate-700">{deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "Not started"}</p></div>
                 </div>
-                {deviceStatus.lastError?.message && <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 break-words">{deviceStatus.lastError.message}</span></div>}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Requests</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.totalRequests ?? 0}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Success</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.totalRequests ? `${Math.round((communication.successfulRequests / communication.totalRequests) * 100)}%` : "—"}</p></div>
+                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2"><p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Avg response</p><p className="mt-1 truncate text-sm font-bold tabular-nums text-slate-800">{communication.averageDurationMs == null ? "—" : `${communication.averageDurationMs} ms`}</p></div>
+                </div>
+                {(deviceStatus.lastError?.message || communication.lastError?.message) && (
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="min-w-0 break-words">{deviceStatus.lastError?.message || communication.lastError?.message}</span>
+                  </div>
+                )}
                 <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                   <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
                   <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:max-w-full sm:flex-wrap sm:justify-end">
