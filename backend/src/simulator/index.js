@@ -342,19 +342,31 @@ async function startSharedGroup(devices, devicesToStart = devices) {
   }
 }
 
-/** Group every farm device by host:port and start one shared server per port. */
-async function startAll() {
+/** Restore only devices whose saved configuration explicitly requests ON. */
+async function startEnabledDevices() {
   const groups = new Map();
-  // Preserve inverter-before-meter order inside each shared host:port group.
+  // Keep every profile in its endpoint group for duplicate-ID validation,
+  // but attach only profiles that are both configured and enabled.
   for (const device of orderedDevices()) {
     const groupKey = portKeyOf(device);
     if (!groups.has(groupKey)) groups.set(groupKey, []);
     groups.get(groupKey).push(device);
   }
   for (const group of groups.values()) {
-    await startSharedGroup(group);
+    const enabledDevices = group.filter((device) => {
+      const status = device.getStatus();
+      return status.configured === true && status.enabled === true;
+    });
+    if (enabledDevices.length > 0) {
+      await startSharedGroup(group, enabledDevices);
+    }
   }
   return getStatus();
+}
+
+/** Backwards-compatible name; never starts disabled or unconfigured profiles. */
+async function startAll() {
+  return startEnabledDevices();
 }
 
 async function stopAll() {
@@ -368,6 +380,13 @@ async function stopAll() {
 async function startDevice(key) {
   const device = getDevice(key);
   if (!device) return getStatus();
+  const desired = device.getStatus();
+  if (!desired.configured) {
+    throw new Error('Configure and save this device before starting it.');
+  }
+  if (!desired.enabled) {
+    throw new Error('Enable this configured device before starting it.');
+  }
   const groupKey = portKeyOf(device);
   const group = orderedDevices().filter(
     (candidate) => portKeyOf(candidate) === groupKey,
@@ -400,6 +419,8 @@ async function stopDevice(key) {
 async function applyPersistedSettings(settingsRepository, deviceRepository) {
   const results = [];
   for (const key of Object.keys(simulatorDevices)) {
+    // Never inherit a process-local ON state if a setting is absent or invalid.
+    simulatorDevices[key].setDesiredState({ enabled: false, configured: false });
     let applied = false;
     let migratedHost = false;
     let migratedPort = false;
@@ -411,8 +432,20 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
     try {
       const saved = await settingsRepository.get(key);
       if (saved) {
-        const { key: ignoredKey, createdAt, updatedAt, _id, ...settings } = saved;
+        const {
+          key: ignoredKey,
+          createdAt,
+          updatedAt,
+          _id,
+          enabled: savedEnabled,
+          configured: savedConfigured,
+          ...settings
+        } = saved;
         void ignoredKey; void createdAt; void updatedAt; void _id;
+        // Legacy saved rows count as configured, but never as enabled: older
+        // releases did not persist an operator's desired ON/OFF state.
+        const configured = savedConfigured === undefined ? true : savedConfigured === true;
+        const enabled = configured && savedEnabled === true;
 
         // All profiles share the global bind address and TCP port. Migrate old
         // per-device endpoints, including the previous Any Slave ID port split.
@@ -462,13 +495,15 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
         }
 
         simulatorDevices[key].configure(settings);
+        simulatorDevices[key].setDesiredState({ enabled, configured });
         applied = true;
 
         if (migratedHost || migratedPort || migratedUnitId || migratedUnitIds) {
-          await settingsRepository.save(key, settings);
+          await settingsRepository.save(key, { ...settings, enabled, configured });
         }
       }
     } catch (error) {
+      simulatorDevices[key].setDesiredState({ enabled: false, configured: false });
       errorMessage = error.message;
     }
 
@@ -579,6 +614,7 @@ function getValues(key) {
 module.exports = {
   applyPersistedSettings,
   buildSharedVector,
+  startEnabledDevices,
   findUnitConflicts,
   getDevice,
   getStatus,
