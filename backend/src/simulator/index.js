@@ -212,17 +212,16 @@ function modbusError(message, modbusErrorCode = 0x04) {
 /** Build a server vector that dispatches every request to the device whose
  *  configured unit ID matches the request, like a shared RS485 bus. */
 function buildSharedVector(devices) {
-  const byUnit = new Map(devices.map((device) => [device.configuration.unitId, device]));
-
   const call = (fnName, args) => {
     const unitId = args[args.length - 1];
-    // A running Any Slave ID device takes precedence over exact Unit ID routes.
-    // Modbus slave addresses are 1–247; address 0 is broadcast, not a slave ID.
+    // Resolve Unit IDs from live configuration so a single device can change
+    // its ID without restarting the listener used by the other devices.
     const wildcard = Number.isInteger(unitId) && unitId >= 1 && unitId <= 247
       ? devices.find((candidate) => candidate.configuration.respondOnAnyUnitId === true
         && candidate.getStatus().state === 'RUNNING')
       : undefined;
-    const device = wildcard || byUnit.get(unitId) || (unitId === 0 ? devices[0] : undefined);
+    const exact = devices.find((candidate) => candidate.configuration.unitId === unitId);
+    const device = wildcard || exact || (unitId === 0 ? devices[0] : undefined);
     if (!device || device.getStatus().state !== 'RUNNING') {
       throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
     }
