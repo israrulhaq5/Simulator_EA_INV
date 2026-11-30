@@ -54,6 +54,7 @@ jobs:
             tar -xzf "$archive" -C "$install_dir"
             chmod +x "$install_dir/pwsh"
             echo "$install_dir" >> "$GITHUB_PATH"
+            export PATH="$install_dir:$PATH"
           fi
           pwsh -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString()'
         working-directory: .
