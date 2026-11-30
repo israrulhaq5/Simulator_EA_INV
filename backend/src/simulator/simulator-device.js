@@ -310,8 +310,8 @@ class SimulatorDevice {
         : Number(this.configuration.unitId);
       next.unitId = next.unitIds.includes(requestedPrimary) ? requestedPrimary : next.unitIds[0];
     } else if (rest.unitId !== undefined) {
-      next.unitId = Number(rest.unitId);
-      next.unitIds = [next.unitId];
+      next.unitIds = normalizeUnitIds([rest.unitId]);
+      next.unitId = next.unitIds[0];
     } else {
       next.unitIds = normalizeUnitIds(next.unitIds || [next.unitId]);
     }

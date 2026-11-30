@@ -176,10 +176,9 @@ class SimulatorController {
       if (body.port !== undefined || body.host !== undefined) {
         // Binding to all interfaces is not a connectable destination.
         // Loop back locally, or use the explicit edited bind address.
-        const host =
-          body.host === undefined
-            ? (linked.connection?.host || '127.0.0.1')
-            : (['0.0.0.0', '::'].includes(body.host) ? '127.0.0.1' : body.host);
+        const host = ['0.0.0.0', '::'].includes(desired.host)
+          ? (linked.connection?.host || '127.0.0.1')
+          : desired.host;
         patch.connection = {
           protocol: linked.connection?.protocol || 'TCP',
           host,

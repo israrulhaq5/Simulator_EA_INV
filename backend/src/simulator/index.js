@@ -480,10 +480,13 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
           if (linked.unitId !== status.unitId) {
             patch.unitId = status.unitId;
           }
-          if (linked.connection?.port !== status.port) {
+          const connectHost = ['0.0.0.0', '::'].includes(status.host)
+            ? (linked.connection?.host || '127.0.0.1')
+            : status.host;
+          if (linked.connection?.host !== connectHost || linked.connection?.port !== status.port) {
             patch.connection = {
               protocol: linked.connection?.protocol || 'TCP',
-              host: linked.connection?.host || '127.0.0.1',
+              host: connectHost,
               port: status.port,
             };
           }

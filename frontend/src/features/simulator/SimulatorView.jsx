@@ -616,10 +616,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         const port = Number(device.port);
         const unitId = Number(device.unitId);
         const assignedUnitIds = device.unitIds || [unitId];
+        const simulatorHost = ["0.0.0.0", "::"].includes(device.host) ? "127.0.0.1" : device.host;
         const occupied = devices.find(
           (existing) =>
             existing.connection?.protocol === "TCP" &&
-            ["127.0.0.1", "localhost"].includes(existing.connection?.host) &&
+            [simulatorHost, "127.0.0.1", "localhost"].includes(existing.connection?.host) &&
             Number(existing.connection?.port) === port &&
             assignedUnitIds.includes(Number(existing.unitId)),
         );
@@ -632,7 +633,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           name: `${deviceLabel(device)} Simulator`,
           site: "Simulator",
           unitId,
-          connection: { protocol: "TCP", host: "127.0.0.1", port },
+          connection: { protocol: "TCP", host: simulatorHost, port },
           registerProfileId: profileFor(key)._id,
           polling: { enabled: true, intervalMs: 5000, jitterMs: 1000 },
           reconnect: { timeoutMs: 2000, retries: 1, retryDelayMs: 200 },
