@@ -115,7 +115,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
             {running && <div className="space-y-2 rounded-xl border p-3">
               <p className="text-sm font-semibold">RTU live registers · {values.length}</p>
               <p className="text-xs text-slate-600">Requests: {state?.communication?.totalRequests ?? 0} · Failed: {state?.communication?.failedRequests ?? 0}</p>
-              <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>Address</th><th>Register</th><th>Value</th></tr></thead><tbody>{values.map((value,i) => <tr key={value.key || i} className="border-t"><td className="py-1">{value.address}</td><td className="py-1">{value.name || value.key}</td><td className="py-1">{String(value.value ?? "—")} {value.unit}</td></tr>)}</tbody></table></div>
+              <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>Address</th><th>Register</th><th>Value</th></tr></thead><tbody>{values.map((value,i) => <tr key={value.registerKey || i} className="border-t"><td className="py-1">{value.address}</td><td className="py-1">{value.registerName || value.registerKey || 'Register'}</td><td className="py-1">{String(value.value ?? "—")} {value.unit}</td></tr>)}</tbody></table></div>
             </div>}
           </div>
         </DialogContent>
