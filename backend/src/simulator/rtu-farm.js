@@ -15,13 +15,15 @@ function normalizeSettings(input) {
   const parity = input.parity;
   const stopBits = Number(input.stopBits);
   const unitIds = input.unitIds;
+  const maxReadQuantity = Number(input.maxReadQuantity ?? 125);
+  if (!Number.isInteger(maxReadQuantity) || maxReadQuantity < 1 || maxReadQuantity > 125) throw new Error('Max read quantity must be an integer from 1 to 125.');
   if (!BAUD_RATES.includes(baudRate) || !['none', 'even', 'odd'].includes(parity) || ![1, 2].includes(stopBits)) {
     throw new Error('Invalid serial line settings.');
   }
   if (!Array.isArray(unitIds) || !unitIds.length || unitIds.length > 247
     || unitIds.some(id => !Number.isInteger(id) || id < 1 || id > 247)
     || new Set(unitIds).size !== unitIds.length) throw new Error('RTU Slave IDs must be unique integers from 1 to 247.');
-  return { path: /^com/i.test(path) ? path.toUpperCase() : path, baudRate, parity, stopBits, unitIds: [...unitIds].sort((a,b) => a-b) };
+  return { path: /^com/i.test(path) ? path.toUpperCase() : path, baudRate, parity, stopBits, maxReadQuantity, unitIds: [...unitIds].sort((a,b) => a-b) };
 }
 function serialClass() {
   try { return require('serialport').SerialPort; }
@@ -121,7 +123,7 @@ class RtuFarm {
       if (bus.pending.length > 256) bus.pending = Buffer.alloc(0);
       if (bus.pending.length) {
         const bits = 1 + 8 + (settings.parity === 'none' ? 0 : 1) + settings.stopBits;
-        const silence = Math.max(2, Math.ceil(3500 * bits / settings.baudRate));
+        const silence = Math.max(20, Math.ceil(3500 * bits / settings.baudRate));
         bus.timer = setTimeout(() => {
           const remainder = bus.pending;
           bus.pending = Buffer.alloc(0);
@@ -162,7 +164,7 @@ class RtuFarm {
       const device = new SimulatorDevice({
         key, deviceType: source.deviceType, profile: source.profile,
         defaultConfiguration: { ...source.configuration, unitId: settings.unitIds[0], unitIds: settings.unitIds,
-          options: { ...source.configuration.options, maxReadQuantity: source.configuration.options?.maxReadQuantity ?? 125 } },
+          options: { ...source.configuration.options, maxReadQuantity: settings.maxReadQuantity } },
       });
       // Each bus is an independent simulated site; do not couple it to TCP.
       device.coupledInverterKw = () => device.defaultCoupledInverterKw(k => bus.members.get(k));
