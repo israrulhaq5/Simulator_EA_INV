@@ -99,7 +99,7 @@ function downloadFile(filename, content, mimeType) {
 
 function csvCell(value) {
   let text = value === null || value === undefined ? "" : String(value);
-  if (/^[=+\\-@\\t\\r]/.test(text)) text = `'${text}`;
+  if (["=", "+", "-", "@", "\\t", "\\r"].some((prefix) => text.startsWith(prefix))) text = `'${text}`;
   return `"${text.replaceAll('"', '""')}"`;
 }
 
@@ -455,6 +455,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       setProbeResult(null);
       return undefined;
     }
+    document.getElementById("simulator-diagnostics")?.scrollIntoView({ behavior: "smooth", block: "start" });
     const linked = linkedDevices[diagnosticsKey];
     if (!linked?._id) {
       setDiagnosticLogs([]);
@@ -927,8 +928,8 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
         value.sampledAt ? new Date(value.sampledAt).toISOString() : "",
       ]),
     ];
-    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\\r\\n");
-    downloadFile(`simulator-${activeValuesKey}-registers.csv`, `\\uFEFF${csv}`, "text/csv;charset=utf-8");
+    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    downloadFile(`simulator-${activeValuesKey}-registers.csv`, `\uFEFF${csv}`, "text/csv;charset=utf-8");
   };
 
   const testConnection = async (deviceKey) => {
@@ -1280,7 +1281,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const hasError = deviceStatus.state === "ERROR" || Boolean(deviceStatus.lastError?.message);
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
-          const busy = Boolean(working[key]);
+          const busy = Boolean(working[key] || working.fleet);
           const form = forms[key] || formFromStatus(deviceStatus);
           const capabilities = deviceStatus.capabilities;
           const powerControl = capabilities?.powerControl;
@@ -1351,7 +1352,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                   <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
                   <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:max-w-full sm:flex-wrap sm:justify-end">
-                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setDiagnosticsKey(key); document.getElementById("simulator-diagnostics")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Stethoscope className="h-4 w-4" />Diagnostics</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setDiagnosticsKey(key)}><Stethoscope className="h-4 w-4" />Diagnostics</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setConfiguringDeviceKey(key)}><Settings2 className="h-4 w-4" />Configure</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setValuesKey(key); document.getElementById("simulator-live-values")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Activity className="h-4 w-4" />Live values</Button>
                     {running ? <Button type="button" variant="destructive" size="sm" className="h-9 rounded-xl" onClick={() => stop(key)} disabled={busy}>{working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}{working[key] === "stop" ? "Stopping…" : "Stop"}</Button> : <Button type="button" size="sm" className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => start(key)} disabled={busy || !configured}>{working[key] === "start" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{working[key] === "start" ? "Starting…" : desiredEnabled ? "Retry start" : "Start"}</Button>}
