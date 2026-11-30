@@ -42,7 +42,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 26 | Janitza UMG 96RM-E energy analyzer (61 read-only FLOAT32 measurements) |
 | 27 | Janitza UMG 96-PA / UMG 96-PAMID+ energy analyzer (61 read-only FLOAT32 measurements) |
 | 28 | Janitza UMG 96RM-PN (61 base + 24 extension read-only measurements) |
-| 29 | Lovato DMG210 digital multimeter (44 read-only measurements/counters) |
+| 29 | Lovato DMG210 digital multimeter (50 read-only measurements/counters) |
 | 30 | Lovato DMED330 digital energy meter (46 read-only measurements/counters) |
 
 All devices share the configured simulator TCP port and have distinct editable Unit IDs. IDs 19 and 20 are intentionally unallocated: the available AOTAI Library guide has no register map, so those IDs remain reserved rather than hosting guessed profiles. The Simulator page also offers **Respond on Any Slave ID**: one selected device can take precedence for valid slave IDs 1–247 on its shared endpoint; other simulators on that endpoint are shadowed until the option is disabled. Only one wildcard responder is allowed per endpoint. The default port is 502; set `SIMULATOR_TCP_PORT` to use another port without changing the device allocation.

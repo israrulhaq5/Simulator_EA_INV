@@ -339,10 +339,11 @@ const LOVATO_DMG210_FIELDS = [
  [0x0028,'power_factor_l2','L2 power factor','INT32',0.0001,'PF','Power','powerFactorB'],
  [0x002a,'power_factor_l3','L3 power factor','INT32',0.0001,'PF','Power','powerFactorC'],
  [0x0032,'frequency','Frequency','UINT32',0.01,'Hz','Power','frequency'],
- [0x005e,'thd_current_l3','L3 current THD','UINT32',0.01,'%','Harmonics','thdCurrentC'],
- [0x0060,'thd_voltage_l1_l2','L1-L2 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageA'],
- [0x0062,'thd_voltage_l2_l3','L2-L3 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageB'],
- [0x0064,'thd_voltage_l3_l1','L3-L1 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageC'],
+ [0x0034,'equivalent_phase_voltage','Equivalent phase voltage','UINT32',0.01,'V','Voltage','averagePhaseVoltage'],
+ [0x0036,'equivalent_phase_to_phase_voltage','Equivalent phase-to-phase voltage','UINT32',0.01,'V','Voltage','averageLineVoltage'],
+ [0x0038,'equivalent_current','Equivalent current','UINT32',0.0001,'A','Current','averageCurrent'],
+ [0x0054,'thd_voltage_l1','L1 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageA'],
+ [0x0056,'thd_voltage_l2','L2 voltage THD','UINT32',0.01,'%','Harmonics','thdVoltageB'],
  [0x2074,'phase_sequence_ok','Phase sequence status (1=good, 0=bad)','UINT16',1,null,'Status','lovatoPhaseSequenceOk'],
  [0x1a20,'energy_active_import_total_32','Total imported active energy (32-bit)','UINT32',0.01,'kWh','Energy','energyTotalPositiveKwh'],
  [0x1a22,'energy_active_export_total_32','Total exported active energy (32-bit)','UINT32',0.01,'kWh','Energy','energyTotalNegativeKwh'],
@@ -358,9 +359,14 @@ const LOVATO_DMG210_FIELDS = [
  [0x1b24,'energy_active_export_total_64','Total exported active energy (64-bit, firmware rev 07+)','UINT64',0.01,'kWh','Energy','energyTotalNegativeKwh'],
  [0x1b28,'energy_reactive_import_total_64','Total imported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','energyTotalPositiveKvarh'],
  [0x1b2c,'energy_reactive_export_total_64','Total exported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','energyTotalNegativeKvarh'],
+ [0x1b30,'energy_apparent_total_64','Total apparent energy (64-bit, firmware rev 07+)','UINT64',0.01,'kVAh','Energy','energyTotalApparentKvah'],
+ [0x1b34,'energy_active_import_partial_64','Partial imported active energy (64-bit, firmware rev 07+)','UINT64',0.01,'kWh','Energy','lovatoPartialActiveImportKwh'],
+ [0x1b38,'energy_active_export_partial_64','Partial exported active energy (64-bit, firmware rev 07+)','UINT64',0.01,'kWh','Energy','lovatoPartialActiveExportKwh'],
+ [0x1b3c,'energy_reactive_import_partial_64','Partial imported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','lovatoPartialReactiveImportKvarh'],
+ [0x1b40,'energy_reactive_export_partial_64','Partial exported reactive energy (64-bit, firmware rev 07+)','UINT64',0.01,'kvarh','Energy','lovatoPartialReactiveExportKvarh'],
  [0x1b44,'energy_apparent_partial_64','Partial apparent energy (64-bit, firmware rev 07+)','UINT64',0.01,'kVAh','Energy','lovatoPartialApparentKvah'],
- [0x1e00,'hour_meter_total','Total hour meter','UINT32',1,'h','Counters','lovatoHourMeterTotal'],
- [0x1e02,'hour_meter_partial','Partial hour meter','UINT32',1,'h','Counters','lovatoHourMeterPartial'],
+ [0x1e00,'hour_meter_total','Total hour-meter elapsed time','UINT32',1,'s','Counters','lovatoHourMeterTotal'],
+ [0x1e02,'hour_meter_partial','Partial hour-meter elapsed time','UINT32',1,'s','Counters','lovatoHourMeterPartial'],
 ];
 const LOVATO_DMG210_REGISTERS = LOVATO_DMG210_FIELDS.map(([tableAddress,key,name,dataType,scale,unit,group]) =>
  R(tableAddress-1,key,name,dataType,scale,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
@@ -368,7 +374,7 @@ const LOVATO_DMG210_VALUES = Object.fromEntries(LOVATO_DMG210_FIELDS.map((field)
 const LOVATO_DMG210_PROFILE = P(
  'lovato-dmg210','Lovato DMG210 digital multimeter','Lovato Electric','DMG210',
  'I317 I GB 02_22, DMG series Modbus communication protocol (07/02/2022), tables 2 and 3; DMG210 column',
- '44 read-only core measurement/counter definitions. The manual prints 1-based hexadecimal addresses; profile addresses are the wire offsets (table address minus one). FC04 is used because the manufacturer worked example reads measurements with function 04; the manual also lists FC03. 32-bit values are ABCD/high-word-first. The 64-bit energy block at 1B20H+ is firmware revision 07+; legacy 32-bit counters at 1A20H+ remain exposed. No command, setup or write registers are enabled. The physical DMG210 is RS-485 RTU/ASCII; this simulator exposes the mapped slave over its shared Modbus TCP endpoint.',
+ '50 read-only core measurement/counter definitions. The manual prints 1-based hexadecimal addresses; profile addresses are the wire offsets (table address minus one). FC04 is used because the manufacturer worked example reads measurements with function 04; the manual also lists FC03. 32-bit values are ABCD/high-word-first. The 64-bit energy block at 1B20H+ is firmware revision 07+; legacy 32-bit counters at 1A20H+ remain exposed. No command, setup or write registers are enabled. The physical DMG210 is RS-485 RTU/ASCII; this simulator exposes the mapped slave over its shared Modbus TCP endpoint.',
  'three-phase-ac','lovato-dmg210',29,[4],64,LOVATO_DMG210_REGISTERS,LOVATO_DMG210_VALUES);
 
 const LOVATO_DMED330_FIELDS = [
