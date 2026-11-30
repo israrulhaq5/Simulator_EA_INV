@@ -1154,8 +1154,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               <Field label="Filter" className="min-w-[200px] flex-1">
                 <Input
                   value={valuesFilter}
-                  placeholder="Key, name or address"
+                  placeholder="Register key, name or address"
                   onChange={(event) => setValuesFilter(event.target.value)}
+                  aria-label="Filter register values"
                 />
               </Field>
             </div>
@@ -1179,7 +1180,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               />
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-sm" aria-label="Live register values">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-3 py-2">Register</th>
