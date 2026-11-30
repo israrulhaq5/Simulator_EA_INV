@@ -34,7 +34,6 @@ export HOST=127.0.0.1
 export PORT=3001
 export CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173
 export SQLITE_PATH="$HOME/.local/share/automatrix-simulator/zero-export.sqlite"
-export SIMULATOR_AUTO_START=true
 export SIMULATOR_TCP_PORT=1502
 export SIMULATOR_BIND_ADDRESS=127.0.0.1
 node backend/src/index.js
@@ -50,7 +49,6 @@ $env:HOST = "127.0.0.1"
 $env:PORT = "3001"
 $env:CORS_ORIGINS = "http://127.0.0.1:5173,http://localhost:5173"
 $env:SQLITE_PATH = Join-Path $DataDir "zero-export.sqlite"
-$env:SIMULATOR_AUTO_START = "true"
 $env:SIMULATOR_TCP_PORT = "1502"
 $env:SIMULATOR_BIND_ADDRESS = "127.0.0.1"
 node .\backend\src\index.js
@@ -73,11 +71,14 @@ For development only, run the Vite server from `frontend` with `npm run dev -- -
 - To expose the simulator to a trusted controller LAN, set `SIMULATOR_BIND_ADDRESS` to the host's private interface address, not a public address or wildcard.
 - Set `SIMULATOR_TCP_PORT` to the port expected by the controller. Port 502 is privileged on Unix-like systems; port 1502 avoids elevated privileges.
 - Restrict the host firewall to the intended controller subnet. The UI has no application authentication; do not expose it directly to the public internet.
-- All 18 simulators still share one TCP listener and keep unique Unit IDs 1–18.
+- All 32 simulator profiles share one TCP listener and keep unique selected Slave IDs (1–247) across the endpoint.
 
 ## Persistence and safety
 
 - Set `SQLITE_PATH` to a durable writable path. Do not place the database in a temporary build directory.
 - Back up SQLite with its online backup API before upgrades or moving hosts.
 - Gateway forwarding and zero-export controls remain disabled on a fresh database.
-- This guide does not perform deployment, RTU commissioning, or live-equipment control.
+- Every simulator profile starts OFF. Saving a valid configuration marks only that profile configured; Start persists ON, and Stop persists OFF.
+- SQLite uses WAL mode with synchronous=FULL; configured/enabled state is restored after a Windows service restart or PC power recovery.
+- Only profiles with both configured=true and enabled=true run after startup. A stopped profile stays OFF even when other devices share the same TCP listener.
+- For the existing Windows service deployment, see the Windows upgrade guide at ../windows/README.md. This guide does not perform RTU commissioning or live-equipment control.
