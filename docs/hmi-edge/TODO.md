@@ -23,9 +23,10 @@ This checklist is committed with the source branch documentation and is the dura
 
 ## Branch integration — outstanding
 
-- [ ] Extract the delivered v2.0.1 source archive at the repository root to materialize `hmi-edge/`.
-- [ ] Commit the extracted source tree on this same branch.
-- [ ] Confirm the conditional self-hosted Mac CI steps execute and pass on the exact branch head.
+- [x] Version the complete v2.0.1 source snapshot on this branch at `hmi-edge/source-v2.0.1.tar.xz`.
+- [x] Configure self-hosted Mac CI to extract the archive and run shell, Python, JavaScript and unit/integration checks.
+- [ ] Verify the Mac CI result for the exact source-bundle commit.
+- [ ] Expand the archive into ordinary tracked source files if/when inline GitHub code review is preferred; the committed archive remains the reproducible release snapshot.
 
 ## External acceptance — deliberately pending HMI/hardware
 
