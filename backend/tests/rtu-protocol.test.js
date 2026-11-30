@@ -80,5 +80,5 @@ test('RTU read device identification returns standard MEI 0x0e objects', () => {
   assert.equal(validFrame(response), true);
   assert.deepEqual([...response.subarray(0, 7)], [4, 43, 14, 1, 1, 0, 0]);
   assert.equal(response[7], 3);
-  assert.equal(response.subarray(9, 20).toString('ascii'), 'Zero Export');
+  assert.equal(response.subarray(10, 21).toString('ascii'), 'Zero Export');
 });
