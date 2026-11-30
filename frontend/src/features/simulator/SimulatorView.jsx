@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowLeft, ArrowRight, ArrowRightLeft, BatteryCharging, CircleAlert, CircleCheck,
+  Activity, ArrowRightLeft, BatteryCharging, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
   CirclePlus, Clock, Cpu, Database, Gauge, Layers, LayoutGrid, List,
   LoaderCircle, Network, Play, Power, RadioTower, RefreshCw, Save, Search, Settings2,
   Square, Sun, Wifi, Zap,
@@ -35,7 +35,7 @@ function sameEndpoint(left, right) {
 }
 // Rows rendered in the live values table before asking the user to filter.
 const VALUE_ROW_LIMIT = 300;
-const DEVICE_PAGE_SIZE = 12;
+const DEVICE_PAGE_SIZE = 6;
 
 const simulatorIdentifier = (key) => `${key}-simulator`;
 
@@ -779,7 +779,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       {deviceEntries.length > 0 && (
         <section aria-label="Simulator fleet summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {[
-            { label: "Total devices", value: deviceEntries.length, icon: Layers, tone: "blue", onClick: () => { setStateFilter("all"); setConfigurationFilter("all"); setRoleFilter("all"); setDeviceSearch(""); } },
+            { label: "Total devices", value: deviceEntries.length, icon: Layers, tone: "blue", onClick: () => { setStateFilter("all"); setConfigurationFilter("all"); setRoleFilter("all"); setDeviceSearch(""); setDevicePage(1); } },
             { label: "Configured", value: configuredCount, icon: Settings2, tone: "violet", onClick: () => { setConfigurationFilter(configurationFilter === "configured" ? "all" : "configured"); setStateFilter("all"); } },
             { label: "Running", value: runningCount, icon: Play, tone: "green", onClick: () => { setStateFilter(stateFilter === "RUNNING" ? "all" : "RUNNING"); setConfigurationFilter("all"); } },
             { label: "Stopped", value: stoppedCount, icon: Square, tone: "slate", onClick: () => { setStateFilter(stateFilter === "STOPPED" ? "all" : "STOPPED"); setConfigurationFilter("all"); } },
@@ -831,6 +831,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       setRoleFilter("all");
                       setStateFilter("all");
                       setConfigurationFilter("all");
+                      setDevicePage(1);
                     }}
                   >
                     Clear filters
@@ -1134,7 +1135,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           </p>
           <nav className="flex items-center justify-center gap-1" aria-label="Device pages">
             <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg" aria-label="Previous device page" disabled={devicePage <= 1} onClick={() => setDevicePage((page) => Math.max(1, page - 1))}>
-              <ArrowLeft className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" />
             </Button>
             {Array.from({ length: devicePageCount }, (_, index) => index + 1).map((page) => (
               <Button key={page} type="button" size="sm" variant={devicePage === page ? "default" : "ghost"} className="h-9 min-w-9 rounded-lg px-2.5" aria-current={devicePage === page ? "page" : undefined} onClick={() => setDevicePage(page)}>
@@ -1142,7 +1143,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
               </Button>
             ))}
             <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-lg" aria-label="Next device page" disabled={devicePage >= devicePageCount} onClick={() => setDevicePage((page) => Math.min(devicePageCount, page + 1))}>
-              <ArrowRight className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </nav>
         </div>
