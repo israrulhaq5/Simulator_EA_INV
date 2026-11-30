@@ -1376,16 +1376,16 @@ class SimulatorDevice {
       lastError: this.lastError,
       communication: {
         ...this.requestMetrics,
-        averageDurationMs: this.requestMetrics.successfulRequests > 0
-          ? Number((this.requestMetrics.totalDurationMs / this.requestMetrics.successfulRequests).toFixed(2))
+        averageDurationMs: this.requestMetrics.totalRequests > 0
+          ? Number((this.requestMetrics.totalDurationMs / this.requestMetrics.totalRequests).toFixed(2))
           : null,
         perUnitId: Object.fromEntries(
           Object.entries(this.requestMetrics.perUnitId).map(([unitId, metrics]) => [
             unitId,
             {
               ...metrics,
-              averageDurationMs: metrics.successfulRequests > 0
-                ? Number((metrics.totalDurationMs / metrics.successfulRequests).toFixed(2))
+              averageDurationMs: metrics.totalRequests > 0
+                ? Number((metrics.totalDurationMs / metrics.totalRequests).toFixed(2))
                 : null,
             },
           ]),
