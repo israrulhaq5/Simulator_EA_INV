@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRightLeft, BatteryCharging, ChevronLeft, ChevronRight, CircleAlert, CircleCheck,
-  CirclePlus, Clock, Cpu, Database, Download, FileJson, Gauge, Layers, LayoutGrid, List,
+  CirclePlus, Clock, Cpu, Database, Download, Gauge, Layers, LayoutGrid, List,
   LoaderCircle, Network, Play, Power, RadioTower, RefreshCw, Save, Search, Settings2,
   Square, Stethoscope, Sun, Upload, Wifi, Zap,
 } from "lucide-react";
@@ -1458,7 +1458,10 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                       </Field>
                     </>
                   )}
-                  <Field label="Max read quantity" hint="Default: 125 words per read. Lower this only when the device requires smaller batches.">
+                  <Field
+                    label="Max read quantity"
+                    hint={`Default: ${deviceStatus.capabilities?.profile?.maxReadQuantity ?? 125} words per read; maximum 125. Lower it only when the device requires smaller batches.`}
+                  >
                     <Input
                       type="number"
                       min="1"
