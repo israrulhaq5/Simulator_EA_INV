@@ -175,6 +175,28 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> None:
             })
             return
 
+        if path == "/api/v1/simulator/rtu" and method == "GET":
+            response_payload(route, {
+                "success": True,
+                "data": {
+                    "huawei": {
+                        "configured": True, "enabled": True, "state": "RUNNING",
+                        "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [2, 4, 32, 36]},
+                        "activeUnitIds": [2, 4, 32, 36], "error": None, "communication": {"totalRequests": 4, "failedRequests": 0},
+                    },
+                    "solis": {
+                        "configured": True, "enabled": False, "state": "STOPPED",
+                        "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [9, 43, 45]},
+                        "activeUnitIds": [], "error": None, "communication": None,
+                    },
+                    "em500": {
+                        "configured": False, "enabled": False, "state": "STOPPED",
+                        "settings": None, "activeUnitIds": [], "error": None, "communication": None,
+                    },
+                },
+            })
+            return
+
         if path == "/api/v1/simulator/values" and method == "GET":
             response_payload(route, {"success": True, "data": []})
             return
@@ -295,6 +317,10 @@ def main() -> None:
 
             assert_card_ids(page, "huawei", "2,4,32,36")
             assert_card_ids(page, "solis", "")
+            huawei_rtu_ids = page.locator('[data-testid="rtu-active-slave-ids-huawei"]')
+            assert "Active RTU Slave IDs: 2, 4, 32, 36" in huawei_rtu_ids.inner_text()
+            solis_rtu_ids = page.locator('[data-testid="rtu-active-slave-ids-solis"]')
+            assert "Configured RTU Slave IDs: 9, 43, 45" in solis_rtu_ids.inner_text()
             solis_ids = page.locator('[data-testid="active-slave-ids-solis"]')
             assert "None active" in solis_ids.inner_text()
             assert "Selected: 9, 43, 45" in solis_ids.inner_text()

@@ -67,7 +67,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+    <div data-testid={`rtu-controls-${deviceKey}`} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs font-semibold text-slate-700"><Cable className="h-4 w-4" /> RS485 / RTU</span>
         <span className={running ? "text-xs font-semibold text-emerald-700" : "text-xs text-slate-500"}>{state?.state || "Not loaded"}</span>
@@ -75,7 +75,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
       {state?.settings && (
         <div className="space-y-1">
           <p className="break-words text-xs text-slate-600">{state.settings.path} · {state.settings.baudRate} baud · Desired {state.enabled ? "ON" : "OFF"}</p>
-          <p className="break-words text-xs text-slate-600">
+          <p data-testid={`rtu-active-slave-ids-${deviceKey}`} className="break-words text-xs text-slate-600">
             <span className="font-semibold">{running ? "Active RTU Slave IDs" : "Configured RTU Slave IDs"}:</span>{" "}
             {(running ? (state.activeUnitIds || state.settings.unitIds) : state.settings.unitIds).join(", ") || "—"}
           </p>

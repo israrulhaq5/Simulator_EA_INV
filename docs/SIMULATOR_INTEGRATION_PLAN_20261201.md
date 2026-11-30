@@ -59,7 +59,7 @@ Deliver one coherent, testable simulator release from the current deployment can
 - Backend lint and full regression suite.
 - Frontend production build.
 - Chromium/Playwright against production Vite output.
-- Browser acceptance: initial running/stopped states, Start/Stop, secondary-ID search, no console/page errors, no overflow at 390/768/1440 px and responsive screenshots.
+- Browser acceptance: initial running/stopped states, Start/Stop, secondary-ID search, separate active-vs-configured RTU ID states, no console/page errors, no overflow at 390/768/1440 px and responsive screenshots.
 - RTU tests: CRC, malformed frames, exceptions, quantity limits, multi-profile shared COM routing, duplicate IDs, persistence/restart and adapter-loss isolation.
 - Run exact-head Mac CI on the combined integration commit; a pass on either source PR alone is not combined acceptance.
 - Keep screenshots and CI artifacts linked to the exact tested SHA.
