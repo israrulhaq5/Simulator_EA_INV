@@ -83,7 +83,8 @@ jobs:
           echo "SIMULATOR_PLAYWRIGHT_PYTHON=$RUNNER_TEMP/simulator-playwright-venv/bin/python" >> "$GITHUB_ENV"
         working-directory: .
       - name: Run Chromium and Playwright simulator UI acceptance
-        run: "$SIMULATOR_PLAYWRIGHT_PYTHON" e2e/simulator_ui_playwright.py
+        run: |
+          "$SIMULATOR_PLAYWRIGHT_PYTHON" e2e/simulator_ui_playwright.py
         working-directory: .
       - name: Package production UI for isolated Linux container acceptance
         if: github.ref == 'refs/heads/feat/simulator-playwright-e2e-20261201'
