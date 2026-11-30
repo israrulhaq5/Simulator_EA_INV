@@ -7,6 +7,7 @@ export function SimulatorPage({ data, onForwardProfile }) {
       profiles={data.profiles}
       notify={data.notify}
       onForwardProfile={onForwardProfile}
+      onRefresh={data.refresh}
     />
   );
 }
