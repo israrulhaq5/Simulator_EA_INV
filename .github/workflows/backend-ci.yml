@@ -2,12 +2,15 @@ name: Simulator Backend CI
 
 on:
   pull_request:
-    branches: ["orange-pi/sqlite"]
+    branches:
+      - "orange-pi/sqlite"
+      - "deploy/simulator-page-20261130"
   push:
     branches:
       - "orange-pi/sqlite"
       - "feat/portable-linux-simulator-package-20261129"
       - "deploy/simulator-page-20261130"
+      - "feat/**"
   workflow_dispatch:
 
 concurrency:

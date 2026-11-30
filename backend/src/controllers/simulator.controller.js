@@ -52,7 +52,8 @@ class SimulatorController {
       host: previous.host,
       port: previous.port,
       unitId: previous.unitId,
-      respondOnAnyUnitId: previous.respondOnAnyUnitId === true,
+      unitIds: [...(previous.unitIds || [previous.unitId])],
+      respondOnAnyUnitId: false,
       updateIntervalMs: previous.updateIntervalMs,
       options: { ...previous.options },
     };
@@ -61,45 +62,68 @@ class SimulatorController {
       ...body,
       options: { ...previousSettings.options, ...(body.options || {}) },
     };
+    const requestedUnitIds = Array.isArray(body.unitIds)
+      ? body.unitIds
+      : body.unitId !== undefined
+        ? [body.unitId]
+        : previousSettings.unitIds;
+    desired.unitIds = [...new Set(requestedUnitIds.map(Number))].sort((a, b) => a - b);
+    if (desired.unitIds.length === 0) {
+      throw new AppError('Select at least one Modbus Slave ID.', {
+        statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        details: [{ field: 'unitIds', message: 'At least one Slave ID is required.' }],
+      });
+    }
+    desired.unitId = desired.unitIds.includes(Number(body.unitId))
+      ? Number(body.unitId)
+      : desired.unitIds.includes(Number(previousSettings.unitId))
+        ? Number(previousSettings.unitId)
+        : desired.unitIds[0];
+    desired.respondOnAnyUnitId = false;
 
-    // Validate port/unit collisions without shutting down a working TCP
-    // simulator first. A stopped simulator still reserves its configured ID.
     const otherDevices = this.runtime.getStatus().devices || {};
     const hostsOverlap = (left, right) =>
       left === right ||
       ['0.0.0.0', '::'].includes(left) ||
       ['0.0.0.0', '::'].includes(right);
-    const conflict = Object.entries(otherDevices).find(
-      ([key, candidate]) =>
-        key !== deviceKey &&
-        hostsOverlap(candidate.host, desired.host) &&
-        candidate.port === desired.port &&
-        candidate.unitId === desired.unitId,
+    const sharedEndpoint = Object.entries(otherDevices).find(
+      ([key, candidate]) => key !== deviceKey && hostsOverlap(candidate.host, desired.host),
     );
-    if (conflict) {
+    const sharedHost = sharedEndpoint?.[1]?.host ?? previous.host;
+    const sharedPort = sharedEndpoint?.[1]?.port ?? previous.port;
+    if (
+      (body.host !== undefined && desired.host !== sharedHost)
+      || (body.port !== undefined && desired.port !== sharedPort)
+    ) {
       throw new AppError(
-        `Port ${desired.port} / Unit ID ${desired.unitId} is already assigned to ${conflict[0]}.`,
+        `All simulator profiles use the shared endpoint ${sharedHost}:${sharedPort}. Change SIMULATOR_BIND_ADDRESS or SIMULATOR_TCP_PORT globally instead of editing one device.`,
         {
           statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
           code: ERROR_CODES.VALIDATION_ERROR,
-          details: [{ field: 'unitId', message: 'Duplicate Modbus port/unit ID.' }],
+          details: [{ field: body.host !== undefined && desired.host !== sharedHost ? 'host' : 'port', message: 'Bind address and TCP port are shared by every profile.' }],
         },
       );
     }
-    const wildcardConflict = desired.respondOnAnyUnitId === true && Object.entries(otherDevices).find(
-      ([key, candidate]) =>
-        key !== deviceKey &&
-        hostsOverlap(candidate.host, desired.host) &&
-        candidate.port === desired.port &&
-        candidate.respondOnAnyUnitId === true,
-    );
-    if (wildcardConflict) {
+
+    const conflict = Object.entries(otherDevices).flatMap(([key, candidate]) => {
+      if (
+        key === deviceKey ||
+        !hostsOverlap(candidate.host, desired.host) ||
+        candidate.port !== desired.port
+      ) return [];
+      const candidateIds = candidate.unitIds || [candidate.unitId];
+      return desired.unitIds
+        .filter((unitId) => candidateIds.includes(unitId))
+        .map((unitId) => ({ key, unitId }));
+    })[0];
+    if (conflict) {
       throw new AppError(
-        `Port ${desired.port} already has Any Slave ID responder ${wildcardConflict[0]}; only one is allowed per shared endpoint.`,
+        `Port ${desired.port} / Slave ID ${conflict.unitId} is already assigned to ${conflict.key}.`,
         {
           statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY,
           code: ERROR_CODES.VALIDATION_ERROR,
-          details: [{ field: 'respondOnAnyUnitId', message: 'Only one Any Slave ID responder is allowed per shared endpoint.' }],
+          details: [{ field: 'unitIds', message: `Duplicate Modbus Slave ID ${conflict.unitId}.` }],
         },
       );
     }
@@ -108,13 +132,18 @@ class SimulatorController {
     await this.settingsRepository.save(deviceKey, desired);
 
     const wasRunning = previous.state === 'RUNNING';
-    const requiresRestart = ['host', 'port', 'unitId', 'respondOnAnyUnitId', 'updateIntervalMs'].some(
+    const requiresRestart = ['host', 'port', 'unitId', 'updateIntervalMs'].some(
       (key) => desired[key] !== previousSettings[key],
-    );
+    ) || desired.unitIds.join(',') !== previousSettings.unitIds.join(',');
     try {
       if (requiresRestart) {
         await stopDevice(deviceKey);
-        device.configure(body);
+        device.configure({
+          ...body,
+          unitId: desired.unitId,
+          unitIds: desired.unitIds,
+          respondOnAnyUnitId: false,
+        });
         if (wasRunning) await startDevice(deviceKey);
       } else {
         // Options-only changes are live: don't close port 502 or break a
@@ -143,14 +172,13 @@ class SimulatorController {
     });
     if (linked) {
       const patch = {};
-      if (body.unitId !== undefined) patch.unitId = desired.unitId;
+      if (body.unitId !== undefined || body.unitIds !== undefined) patch.unitId = desired.unitId;
       if (body.port !== undefined || body.host !== undefined) {
         // Binding to all interfaces is not a connectable destination.
         // Loop back locally, or use the explicit edited bind address.
-        const host =
-          body.host === undefined
-            ? (linked.connection?.host || '127.0.0.1')
-            : (['0.0.0.0', '::'].includes(body.host) ? '127.0.0.1' : body.host);
+        const host = ['0.0.0.0', '::'].includes(desired.host)
+          ? (linked.connection?.host || '127.0.0.1')
+          : desired.host;
         patch.connection = {
           protocol: linked.connection?.protocol || 'TCP',
           host,

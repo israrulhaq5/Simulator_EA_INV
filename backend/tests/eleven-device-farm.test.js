@@ -36,7 +36,8 @@ function snapshot() {
         host: status.host,
         port: status.port,
         unitId: status.unitId,
-        respondOnAnyUnitId: status.respondOnAnyUnitId,
+        unitIds: [...(status.unitIds || [status.unitId])],
+        respondOnAnyUnitId: false,
         updateIntervalMs: status.updateIntervalMs,
         options: { ...status.options },
       }];
@@ -61,22 +62,6 @@ async function unusedTcpPort() {
   const { port } = probe.address();
   await new Promise((resolve) => probe.close(resolve));
   return port;
-}
-
-async function unusedTcpPorts(count) {
-  const probes = Array.from({ length: count }, () => net.createServer());
-  try {
-    await Promise.all(probes.map((probe) => new Promise((resolve, reject) => {
-      probe.once('error', reject);
-      probe.listen(0, '127.0.0.1', resolve);
-    })));
-    return probes.map((probe) => probe.address().port);
-  } finally {
-    await Promise.all(probes.map((probe) => new Promise((resolve) => {
-      if (probe.listening) probe.close(resolve);
-      else resolve();
-    })));
-  }
 }
 
 function memoryRepositories(savedSettings = {}, linkedDevices = {}) {
@@ -110,6 +95,7 @@ test('all 32 devices default to shared TCP 502 with the agreed unique Unit IDs',
   );
   for (const device of Object.values(simulatorDevices)) {
     assert.equal(device.configuration.port, 502, `${device.key} default port`);
+    assert.deepEqual(device.configuration.unitIds, [device.configuration.unitId], `${device.key} default Slave ID list`);
   }
   assert.deepEqual(findUnitConflicts(), []);
   assert.equal(BUILTIN_PROFILES.length, 32);
@@ -120,13 +106,15 @@ test('API validator and settings model accept every runtime simulator device', (
   const SimulatorDeviceSettings = require('../src/models/simulator-device-settings.model');
   const keyEnum = SimulatorDeviceSettings.schema.path('key').enumValues;
   assert.deepEqual([...keyEnum].sort(), Object.keys(simulatorDevices).sort());
+  assert.ok(SimulatorDeviceSettings.schema.path('unitIds'), 'settings persist multi-ID assignments');
 });
 
 test('legacy Knox Unit ID 3 migrates to 11 when it collides with Solis, and EMS record follows', async () => {
   const saved = snapshot();
-  const knox = saved.knox;
+  const knox = { ...saved.knox, unitId: 3 };
+  delete knox.unitIds;
   const repos = memoryRepositories(
-    { knox: { ...knox, unitId: 3 } },
+    { knox },
     {
       'knox-simulator': {
         _id: 'knox',
@@ -153,8 +141,8 @@ test('legacy Knox Unit ID 3 migrates to 11 when it collides with Solis, and EMS 
 test('Knox Unit ID 3 is preserved when Solis was deliberately moved to Unit ID 40', async () => {
   const saved = snapshot();
   const repos = memoryRepositories({
-    solis: { ...saved.solis, unitId: 40 },
-    knox: { ...saved.knox, unitId: 3 },
+    solis: { ...saved.solis, unitId: 40, unitIds: [40] },
+    knox: { ...saved.knox, unitId: 3, unitIds: [3] },
   });
   try {
     const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
@@ -168,13 +156,22 @@ test('Knox Unit ID 3 is preserved when Solis was deliberately moved to Unit ID 4
   }
 });
 
-test('Knox on a different TCP port keeps legacy Unit ID 3 (no collision there)', async () => {
+test('legacy per-device endpoints and wildcard settings migrate to the shared endpoint and explicit primary ID', async () => {
   const saved = snapshot();
-  const repos = memoryRepositories({ knox: { ...saved.knox, port: 1502, unitId: 3 } });
+  const legacyKnox = { ...saved.knox, host: '127.0.0.1', port: 1502, unitId: 3, respondOnAnyUnitId: true };
+  delete legacyKnox.unitIds;
+  const repos = memoryRepositories({ knox: legacyKnox });
   try {
     await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
-    assert.equal(simulatorDevices.knox.getStatus().unitId, 3);
-    assert.equal(simulatorDevices.knox.getStatus().port, 1502);
+    const status = simulatorDevices.knox.getStatus();
+    assert.equal(status.unitId, 11, 'legacy Knox ID 3 migrates away from Solis');
+    assert.deepEqual(status.unitIds, [11], 'legacy wildcard mode becomes an explicit single-ID assignment');
+    assert.equal(status.respondOnAnyUnitId, false);
+    assert.equal(status.host, '0.0.0.0', 'legacy per-device bind address rejoins shared endpoint');
+    assert.equal(status.port, 502, 'legacy dedicated port rejoins shared listener');
+    assert.equal(repos.settingsWrites.knox.port, 502);
+    assert.equal(repos.settingsWrites.knox.host, '0.0.0.0');
+    assert.deepEqual(repos.settingsWrites.knox.unitIds, [11]);
   } finally {
     restore(saved);
   }
@@ -182,13 +179,13 @@ test('Knox on a different TCP port keeps legacy Unit ID 3 (no collision there)',
 
 test('conflicting custom Unit IDs are reported, never silently overwritten', async () => {
   const saved = snapshot();
-  const repos = memoryRepositories({ knox: { ...saved.knox, unitId: 4 } });
+  const repos = memoryRepositories({ knox: { ...saved.knox, unitId: 4, unitIds: [4] } });
   try {
     const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
     assert.equal(simulatorDevices.knox.getStatus().unitId, 4, 'custom value kept as configured');
     assert.equal(repos.settingsWrites.knox, undefined);
     for (const key of ['sungrow', 'knox']) {
-      assert.match(results.find((result) => result.key === key).conflict, /Duplicate Unit ID 4/);
+      assert.match(results.find((result) => result.key === key).conflict, /Duplicate Slave ID 4/);
     }
     assert.deepEqual(findUnitConflicts().map((conflict) => conflict.keys.sort()), [['knox', 'sungrow']]);
     await assert.rejects(startAll(), /Duplicate unit ID 4/);
@@ -240,10 +237,13 @@ test('card-level Start activates only the selected device and preserves the shar
 
     // Unit ID changes must take effect on the already-open shared listener.
     await stopDevice('huawei');
-    simulatorDevices.huawei.configure({ unitId: 42 });
+    simulatorDevices.huawei.configure({ unitIds: [42, 43, 247] });
     await startDevice('huawei');
-    assert.ok((await readOne(simulatorDevices.huawei, 42)).data.length > 0);
+    for (const id of [42, 43, 247]) {
+      assert.ok((await readOne(simulatorDevices.huawei, id)).data.length > 0);
+    }
     await assert.rejects(readOne(simulatorDevices.huawei, 2), (error) => error.modbusCode === 0x0b);
+    assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
 
     // Moving a running device to another endpoint must detach it from the old
     // listener while the other shared devices continue to answer.
@@ -273,6 +273,14 @@ test('card-level Start activates only the selected device and preserves the shar
     assert.ok(movedRead.data.length > 0, 'moved device answers on its new endpoint');
 
     await stopDevice('huawei');
+    simulatorDevices.huawei.configure({ port, unitIds: [44, 45] });
+    await startDevice('huawei');
+    for (const id of [44, 45]) {
+      assert.ok((await readOne(simulatorDevices.huawei, id)).data.length > 0);
+    }
+    await assert.rejects(readOne(simulatorDevices.huawei, 42), (error) => error.modbusCode === 0x0b);
+    await stopDevice('huawei');
+    await assert.rejects(readOne(simulatorDevices.huawei, 44), (error) => error.modbusCode === 0x0b);
     assert.equal(simulatorDevices.solis.getStatus().state, 'RUNNING', 'stopping Huawei must leave Solis running');
     assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
   } finally {
@@ -344,44 +352,55 @@ test('every device answers on its own Unit ID through one shared Modbus TCP list
   }
 });
 
-test('one Any Slave ID responder takes precedence for all valid IDs and releases exact routing when stopped', async () => {
+test('one device profile answers multiple selected Slave IDs on the same shared TCP listener', async () => {
   const saved = snapshot();
   const port = await unusedTcpPort();
   const client = new ModbusRTU();
+  const huaweiIds = [1, 4, 32, 36];
+  const solisIds = [9, 43, 45];
   try {
     await stopAll();
-    for (const device of Object.values(simulatorDevices)) {
-      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
+    let spareId = 100;
+    for (const [key, device] of Object.entries(simulatorDevices)) {
+      const unitIds = key === 'huawei'
+        ? huaweiIds
+        : key === 'solis'
+          ? solisIds
+          : [spareId++];
+      device.configure({ host: '127.0.0.1', port, unitIds, updateIntervalMs: 60000 });
     }
-    const janitza = simulatorDevices['janitza-umg96-s2'];
-    janitza.configure({ respondOnAnyUnitId: true });
+    assert.deepEqual(findUnitConflicts(), [], 'each selected Slave ID has one profile owner');
     await startAll();
     await client.connectTCP('127.0.0.1', { port });
     client.setTimeout(3000);
 
-    const janitzaVector = janitza.createVector();
-    const expectedJanitza = janitzaVector.getMultipleHoldingRegisters(19000, 2, 1);
-    client.setID(1);
-    assert.deepEqual((await client.readHoldingRegisters(19000, 2)).data, expectedJanitza, 'wildcard overrides EM500 Unit ID 1');
-    client.setID(247);
-    assert.deepEqual((await client.readHoldingRegisters(19000, 2)).data, expectedJanitza, 'wildcard answers at Unit ID 247');
-    assert.equal(require('../src/simulator').getStatus().devices.em500.shadowedByAnyUnitId, 'janitza-umg96-s2');
-
-    await stopDevice('janitza-umg96-s2');
-    const em500 = simulatorDevices.em500;
-    const register = em500.profile.registers.find((candidate) =>
-      em500.servesRegister(candidate) && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
-        && candidate.dataType !== 'STRING' && em500.memory.has(em500.addressKey(candidate.registerType, candidate.address)));
-    assert.ok(register, 'EM500 has a served register after wildcard stop');
-    client.setID(1);
-    const isHolding = register.registerType === 'HOLDING_REGISTER';
-    const expectedEm500 = isHolding
-      ? em500.createVector().getMultipleHoldingRegisters(register.address, register.length, 1)
-      : em500.createVector().getMultipleInputRegisters(register.address, register.length, 1);
-    const actualEm500 = isHolding
-      ? await client.readHoldingRegisters(register.address, register.length)
-      : await client.readInputRegisters(register.address, register.length);
-    assert.deepEqual(actualEm500.data, expectedEm500, 'normal Unit ID 1 routing resumes after wildcard device stops');
+    for (const [key, unitIds] of [['huawei', huaweiIds], ['solis', solisIds]]) {
+      const device = simulatorDevices[key];
+      const register = device.profile.registers.find((candidate) =>
+        device.servesRegister(candidate)
+          && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
+          && candidate.dataType !== 'STRING'
+          && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
+      );
+      assert.ok(register, `${key} has a served numeric register`);
+      for (const unitId of unitIds) {
+        client.setID(unitId);
+        const isHolding = register.registerType === 'HOLDING_REGISTER';
+        const response = isHolding
+          ? await client.readHoldingRegisters(register.address, register.length)
+          : await client.readInputRegisters(register.address, register.length);
+        const expectedWords = isHolding
+          ? device.createVector().getMultipleHoldingRegisters(register.address, register.length, unitId)
+          : device.createVector().getMultipleInputRegisters(register.address, register.length, unitId);
+        assert.deepEqual(response.data, expectedWords, `${key} returns its own profile on selected Slave ID ${unitId}`);
+      }
+    }
+    assert.equal(simulatorDevices.huawei.getStatus().port, port);
+    assert.deepEqual(simulatorDevices.huawei.getStatus().unitIds, huaweiIds);
+    assert.equal(simulatorDevices.solis.getStatus().port, port);
+    assert.deepEqual(simulatorDevices.solis.getStatus().unitIds, solisIds);
+    client.setID(200);
+    await assert.rejects(client.readHoldingRegisters(0, 1), (error) => error.modbusCode === 0x0b);
   } finally {
     await new Promise((resolve) => (client.isOpen ? client.close(resolve) : resolve()));
     await stopAll();
@@ -389,79 +408,19 @@ test('one Any Slave ID responder takes precedence for all valid IDs and releases
   }
 });
 
-test('multiple Any Slave ID responders run concurrently on separate ports in one simulator instance', async () => {
-  const saved = snapshot();
-  const [huaweiPort, solisPort, sharedPort] = await unusedTcpPorts(3);
-  const huaweiClient = new ModbusRTU();
-  const solisClient = new ModbusRTU();
-  try {
-    await stopAll();
-    for (const device of Object.values(simulatorDevices)) {
-      device.configure({
-        host: '127.0.0.1',
-        port: sharedPort,
-        updateIntervalMs: 60000,
-        respondOnAnyUnitId: false,
-      });
-    }
-    const huawei = simulatorDevices.huawei;
-    const solis = simulatorDevices.solis;
-    huawei.configure({ port: huaweiPort, respondOnAnyUnitId: true });
-    solis.configure({ port: solisPort, respondOnAnyUnitId: true });
-
-    assert.deepEqual(findUnitConflicts(), [], 'separate endpoints may each have a wildcard responder');
-    await startAll();
-    await Promise.all([
-      huaweiClient.connectTCP('127.0.0.1', { port: huaweiPort }),
-      solisClient.connectTCP('127.0.0.1', { port: solisPort }),
-    ]);
-    huaweiClient.setTimeout(3000);
-    solisClient.setTimeout(3000);
-    huaweiClient.setID(247);
-    solisClient.setID(247);
-
-    for (const [client, device] of [[huaweiClient, huawei], [solisClient, solis]]) {
-      const register = device.profile.registers.find((candidate) =>
-        device.servesRegister(candidate)
-          && ['HOLDING_REGISTER', 'INPUT_REGISTER'].includes(candidate.registerType)
-          && candidate.dataType !== 'STRING'
-          && device.memory.has(device.addressKey(candidate.registerType, candidate.address)),
-      );
-      assert.ok(register, `${device.key} has a served numeric register`);
-      const isHolding = register.registerType === 'HOLDING_REGISTER';
-      const response = isHolding
-        ? await client.readHoldingRegisters(register.address, register.length)
-        : await client.readInputRegisters(register.address, register.length);
-      const expectedWords = isHolding
-        ? device.createVector().getMultipleHoldingRegisters(register.address, register.length, 247)
-        : device.createVector().getMultipleInputRegisters(register.address, register.length, 247);
-      assert.deepEqual(response.data, expectedWords, `${device.key} answers Any Slave ID on its own port`);
-    }
-
-    assert.equal(huawei.getStatus().state, 'RUNNING');
-    assert.equal(solis.getStatus().state, 'RUNNING');
-  } finally {
-    await Promise.all([
-      new Promise((resolve) => (huaweiClient.isOpen ? huaweiClient.close(resolve) : resolve())),
-      new Promise((resolve) => (solisClient.isOpen ? solisClient.close(resolve) : resolve())),
-    ]);
-    await stopAll();
-    restore(saved);
-  }
-});
-
-test('only one Any Slave ID responder is allowed per shared TCP endpoint', async () => {
+test('duplicate selected Slave IDs across profiles are rejected before a shared listener starts', async () => {
   const saved = snapshot();
   const port = await unusedTcpPort();
   try {
     await stopAll();
+    let spareId = 100;
     for (const device of Object.values(simulatorDevices)) {
-      device.configure({ host: '127.0.0.1', port, updateIntervalMs: 60000, respondOnAnyUnitId: false });
+      device.configure({ host: '127.0.0.1', port, unitIds: [spareId++], updateIntervalMs: 60000 });
     }
-    simulatorDevices.em500.configure({ respondOnAnyUnitId: true });
-    simulatorDevices['janitza-umg96-s2'].configure({ respondOnAnyUnitId: true });
-    assert.ok(findUnitConflicts().some((conflict) => conflict.wildcard), 'wildcard conflict is surfaced');
-    await assert.rejects(startAll(), /Only one simulator can respond on any Slave ID/);
+    simulatorDevices.huawei.configure({ unitIds: [1, 4, 32, 36] });
+    simulatorDevices.solis.configure({ unitIds: [4, 9, 43] });
+    assert.ok(findUnitConflicts().some((conflict) => conflict.unitId === 4));
+    await assert.rejects(startAll(), /Duplicate unit ID 4/);
   } finally {
     await stopAll();
     restore(saved);

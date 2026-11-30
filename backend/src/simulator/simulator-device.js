@@ -104,6 +104,14 @@ const INTEGER_TYPES = new Set([
  * accept FC06/FC16 writes, which feed back into the simulated model
  * (e.g. Huawei active-power derating).
  */
+function normalizeUnitIds(values) {
+  const unitIds = [...new Set((Array.isArray(values) ? values : []).map(Number))].sort((a, b) => a - b);
+  if (unitIds.length === 0 || unitIds.some((id) => !Number.isInteger(id) || id < 1 || id > 247)) {
+    throw new Error('Select at least one unique Modbus Slave ID from 1–247.');
+  }
+  return unitIds;
+}
+
 class SimulatorDevice {
   constructor({
     key,
@@ -124,18 +132,26 @@ class SimulatorDevice {
       host: '0.0.0.0',
       port: 15020,
       unitId: 1,
+      unitIds: undefined,
       respondOnAnyUnitId: false,
       updateIntervalMs: 1000,
       options: { ...options },
       ...defaultConfiguration,
     };
+    this.configuration.unitIds = normalizeUnitIds(
+      this.configuration.unitIds?.length ? this.configuration.unitIds : [this.configuration.unitId],
+    );
+    this.configuration.unitId = this.configuration.unitIds.includes(Number(this.configuration.unitId))
+      ? Number(this.configuration.unitId)
+      : this.configuration.unitIds[0];
+    this.configuration.respondOnAnyUnitId = false;
     this.serverFactory =
       serverFactory ||
       ((vector, configuration) =>
         new ModbusRTU.ServerTCP(vector, {
           host: configuration.host,
           port: configuration.port,
-          unitID: configuration.unitId,
+          unitID: 255, // The vector enforces each profile's explicit Slave ID set.
         }));
 
     // Reads the current Huawei inverter output for grid-point coupling.
@@ -265,19 +281,10 @@ class SimulatorDevice {
   }
 
   assertUnitId(unitId) {
-    if (unitId === undefined) return;
-    if (this.configuration.respondOnAnyUnitId === true) {
-      if (!Number.isInteger(unitId) || unitId < 1 || unitId > 247) {
-        throw modbusError(`Invalid Modbus slave id ${unitId}; Any Slave ID mode accepts 1–247 only.`, 0x02);
-      }
-      return;
-    }
-    if (
-      this.configuration.unitId !== undefined &&
-      unitId !== 0 &&
-      unitId !== this.configuration.unitId
-    ) {
-      throw modbusError(`Unexpected unit id ${unitId}.`, 0x02);
+    if (unitId === undefined || unitId === 0) return;
+    const assigned = this.configuration.unitIds || [this.configuration.unitId];
+    if (!assigned.includes(unitId)) {
+      throw modbusError(`Unexpected unit id ${unitId}; assigned IDs are ${assigned.join(', ')}.`, 0x02);
     }
   }
 
@@ -291,11 +298,25 @@ class SimulatorDevice {
     ) {
       throw new Error('Stop the simulator before changing its network configuration.');
     }
-    this.configuration = {
+    const next = {
       ...this.configuration,
       ...rest,
       options: { ...this.configuration.options, ...(options || {}) },
     };
+    if (Array.isArray(rest.unitIds)) {
+      next.unitIds = normalizeUnitIds(rest.unitIds);
+      const requestedPrimary = rest.unitId !== undefined
+        ? Number(rest.unitId)
+        : Number(this.configuration.unitId);
+      next.unitId = next.unitIds.includes(requestedPrimary) ? requestedPrimary : next.unitIds[0];
+    } else if (rest.unitId !== undefined) {
+      next.unitIds = normalizeUnitIds([rest.unitId]);
+      next.unitId = next.unitIds[0];
+    } else {
+      next.unitIds = normalizeUnitIds(next.unitIds || [next.unitId]);
+    }
+    next.respondOnAnyUnitId = false;
+    this.configuration = next;
     return this.getStatus();
   }
 
@@ -1190,7 +1211,8 @@ class SimulatorDevice {
       host: this.configuration.host,
       port: this.configuration.port,
       unitId: this.configuration.unitId,
-      respondOnAnyUnitId: this.configuration.respondOnAnyUnitId === true,
+      unitIds: [...(this.configuration.unitIds || [this.configuration.unitId])],
+      respondOnAnyUnitId: false,
       updateIntervalMs: this.configuration.updateIntervalMs,
       options: { ...this.configuration.options },
       startedAt: this.startedAt,

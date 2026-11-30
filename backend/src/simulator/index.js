@@ -14,20 +14,14 @@ const { SICES_MC200_PROFILE } = require('../seed/sices-mc200.profile');
 
 const MODBUS_TCP_PORT = config.simulator.tcpPort;
 const SIMULATOR_BIND_ADDRESS = config.simulator.bindAddress;
-const LEGACY_DEFAULT_PORTS = Object.freeze({
-  em500: 15020,
-  huawei: 15021,
-  solis: 15022,
-  sungrow: 15023,
-});
 
 /**
  * Simulator farm: one or more Modbus TCP slaves.
  *
  * Devices that share the same host:port are served by ONE shared TCP server
- * and are distinguished by unit ID — exactly like an RS485 bus bridged over
- * TCP. All built-in devices share the standard Modbus TCP port 502 and are
- *  distinguished by unique unit IDs: EM500 (1), Huawei SUN2000 (2), Solis (3),
+ * and are distinguished by explicitly assigned Slave ID sets — like multiple
+ * RTU slaves behind one TCP-to-RTU gateway. Each profile may own one or more
+ * unique IDs on the shared endpoint. Default primary IDs: EM500 (1), Huawei SUN2000 (2), Solis (3),
  *  Sungrow (4), SOFAR 110KTL (5), Growatt MAX (6), Deye/NITROX (7), FoxESS (8),
  *  GoodWe Hybrid (9), ESINV (10), Knox/AISWEI (11), CN310 (12), WM15 (13),
  *  DJSF1352-RN (14), GoodWe XS G3 (15), Growatt RTU II V1.05 (16), Iskra MC3x0x (17), SMA CORE1 STP 50-40 (18), KLEA/POWYS 3121/3122 (21), Solis grid-tied legacy profile (22), SICES MC200 controller (23), Janitza UMG 96-S2 (24), UMG 96RM (25), UMG 96RM-E (26), UMG 96-PA (27), UMG 96RM-PN (28), Lovato DMG210 (29), Lovato DMED330 (30).
@@ -209,27 +203,27 @@ function modbusError(message, modbusErrorCode = 0x04) {
   return error;
 }
 
-/** Build a server vector that dispatches every request to the device whose
- *  configured unit ID matches the request, like a shared RS485 bus. */
+function deviceUnitIds(device) {
+  return device.configuration.unitIds || [device.configuration.unitId];
+}
+
+/** Build a server vector that routes every selected Slave ID to its profile. */
 function buildSharedVector(devices) {
   const endpointKey = portKeyOf(devices[0]);
   const belongsToEndpoint = (candidate) => portKeyOf(candidate) === endpointKey;
+  // Resolve against live configuration: a card may be stopped, assigned new
+  // IDs, and restarted while another card keeps this TCP listener open.
+  const endpointDevices = () => devices.filter(belongsToEndpoint);
+  const resolveUnit = (unitId) => endpointDevices().find(
+    (candidate) => deviceUnitIds(candidate).includes(unitId),
+  );
+
   const call = (fnName, args) => {
     const unitId = args[args.length - 1];
-    // Resolve routing from live configuration, but never let a device that
-    // moved to another host:port continue answering on its previous listener.
-    const wildcard = Number.isInteger(unitId) && unitId >= 1 && unitId <= 247
-      ? devices.find((candidate) => belongsToEndpoint(candidate)
-        && candidate.configuration.respondOnAnyUnitId === true
-        && candidate.getStatus().state === 'RUNNING')
-      : undefined;
-    const exact = devices.find((candidate) => belongsToEndpoint(candidate)
-      && candidate.configuration.unitId === unitId);
-    const broadcast = unitId === 0
-      ? devices.find((candidate) => belongsToEndpoint(candidate))
-      : undefined;
-    const device = wildcard || exact || broadcast;
-    if (!device || device.getStatus().state !== 'RUNNING') {
+    const device = resolveUnit(unitId) || (unitId === 0
+      ? endpointDevices().find((candidate) => candidate.getStatus().state === 'RUNNING')
+      : undefined);
+    if (!device || !belongsToEndpoint(device) || device.getStatus().state !== 'RUNNING') {
       throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
     }
     return device.createVector()[fnName](...args);
@@ -245,13 +239,16 @@ function buildSharedVector(devices) {
     setCoil: (...args) => call('setCoil', args),
     setRegister: (...args) => call('setRegister', args),
     setRegisterArray: (...args) => call('setRegisterArray', args),
-    readDeviceIdentification: () => {
-      const wildcard = devices.find((candidate) => belongsToEndpoint(candidate)
-        && candidate.configuration.respondOnAnyUnitId === true
-        && candidate.getStatus().state === 'RUNNING');
-      const firstRunning = devices.find((candidate) => belongsToEndpoint(candidate)
-        && candidate.getStatus().state === 'RUNNING');
-      return (wildcard || firstRunning)?.createVector().readDeviceIdentification();
+    readDeviceIdentification: (...args) => {
+      const unitId = args[args.length - 1];
+      const device = resolveUnit(unitId)
+        || (unitId === undefined ? endpointDevices().find(
+          (candidate) => candidate.getStatus().state === 'RUNNING',
+        ) : undefined);
+      if (!device || device.getStatus().state !== 'RUNNING') {
+        throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
+      }
+      return device?.createVector().readDeviceIdentification(...args);
     },
   };
 }
@@ -277,21 +274,20 @@ async function startSharedGroup(devices, devicesToStart = devices) {
 
   const key = portKeyOf(devices[0]);
 
-  const wildcardDevices = devices.filter((device) => device.configuration.respondOnAnyUnitId === true);
-  if (wildcardDevices.length > 1) {
-    throw new Error(`Only one simulator can respond on any Slave ID per shared Modbus TCP endpoint (${key}).`);
-  }
-
-  // Validate every configured device on the endpoint before opening a listener.
-  const units = new Set();
+  // Validate every selected Slave ID before opening the shared listener.
+  const units = new Map();
   for (const device of devices) {
-    const unitId = device.configuration.unitId;
-    if (units.has(unitId)) {
-      throw new Error(
-        `Duplicate unit ID ${unitId} on shared port ${key}. Use different unit IDs on the same port.`,
-      );
+    for (const unitId of deviceUnitIds(device)) {
+      if (!Number.isInteger(unitId) || unitId < 1 || unitId > 247) {
+        throw new Error(`Invalid Modbus Slave ID ${unitId} on ${device.key}; valid IDs are 1–247.`);
+      }
+      if (units.has(unitId)) {
+        throw new Error(
+          `Duplicate unit ID ${unitId} on shared port ${key} (${units.get(unitId)} and ${device.key}).`,
+        );
+      }
+      units.set(unitId, device.key);
     }
-    units.add(unitId);
   }
 
   let entry = sharedServers.get(key);
@@ -346,18 +342,8 @@ async function startSharedGroup(devices, devicesToStart = devices) {
   }
 }
 
-function assertNoWildcardConflicts() {
-  const conflict = findUnitConflicts().find((entry) => entry.wildcard);
-  if (conflict) {
-    throw new Error(
-      `Only one simulator can respond on any Slave ID per shared Modbus TCP endpoint (${conflict.endpoint}).`,
-    );
-  }
-}
-
 /** Group every farm device by host:port and start one shared server per port. */
 async function startAll() {
-  assertNoWildcardConflicts();
   const groups = new Map();
   // Preserve inverter-before-meter order inside each shared host:port group.
   for (const device of orderedDevices()) {
@@ -380,7 +366,6 @@ async function stopAll() {
 
 /** Start only the requested device while reusing its shared host:port listener. */
 async function startDevice(key) {
-  assertNoWildcardConflicts();
   const device = getDevice(key);
   if (!device) return getStatus();
   const groupKey = portKeyOf(device);
@@ -416,8 +401,10 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
   const results = [];
   for (const key of Object.keys(simulatorDevices)) {
     let applied = false;
+    let migratedHost = false;
     let migratedPort = false;
     let migratedUnitId = false;
+    let migratedUnitIds = false;
     let linkedDeviceSynced = false;
     let errorMessage = null;
 
@@ -427,21 +414,24 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
         const { key: ignoredKey, createdAt, updatedAt, _id, ...settings } = saved;
         void ignoredKey; void createdAt; void updatedAt; void _id;
 
-        // Migrate only the four old built-in defaults. Operator-selected ports
-        // are preserved, while old linked EMS records are synchronized below.
-        if (settings.port === LEGACY_DEFAULT_PORTS[key]) {
+        // All profiles share the global bind address and TCP port. Migrate old
+        // per-device endpoints, including the previous Any Slave ID port split.
+        if (settings.host !== SIMULATOR_BIND_ADDRESS) {
+          settings.host = SIMULATOR_BIND_ADDRESS;
+          migratedHost = true;
+        }
+        if (settings.port !== MODBUS_TCP_PORT) {
           settings.port = MODBUS_TCP_PORT;
           migratedPort = true;
         }
 
-        // Knox previously defaulted to Unit ID 3, which now collides with Solis
-        // on the shared listener. Move only that legacy default, and only when
-        // the collision is real and Unit ID 11 is free on the same endpoint.
-        if (key === 'knox' && settings.unitId === LEGACY_KNOX_UNIT_ID) {
-          const candidate = { ...simulatorDevices.knox.getStatus(), ...settings };
+        // Knox's old default ID 3 collides with Solis. Migrate only a legacy
+        // single-ID setting; an explicit operator-selected ID array wins.
+        if (key === 'knox' && !Array.isArray(settings.unitIds) && settings.unitId === LEGACY_KNOX_UNIT_ID) {
           const holderOf = (unitId) => Object.entries(simulatorDevices).find(
-            ([otherKey, other]) => otherKey !== 'knox' && endpointsOverlap(other.getStatus(), candidate)
-              && other.getStatus().unitId === unitId,
+            ([otherKey, other]) => otherKey !== 'knox'
+              && endpointsOverlap(other.getStatus(), { ...simulatorDevices.knox.getStatus(), ...settings })
+              && (other.getStatus().unitIds || [other.getStatus().unitId]).includes(unitId),
           );
           if (holderOf(LEGACY_KNOX_UNIT_ID) && !holderOf(KNOX_UNIT_ID)) {
             settings.unitId = KNOX_UNIT_ID;
@@ -449,10 +439,32 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
           }
         }
 
+        const legacyUnitIds = Array.isArray(settings.unitIds) && settings.unitIds.length > 0
+          ? settings.unitIds
+          : [settings.unitId];
+        const normalizedUnitIds = [...new Set(legacyUnitIds.map(Number))].sort((a, b) => a - b);
+        if (
+          !Array.isArray(settings.unitIds)
+          || settings.unitIds.length !== normalizedUnitIds.length
+          || settings.unitIds.some((unitId, index) => unitId !== normalizedUnitIds[index])
+          || settings.respondOnAnyUnitId === true
+        ) {
+          settings.unitIds = normalizedUnitIds;
+          migratedUnitIds = true;
+        }
+        if (!settings.unitIds.includes(Number(settings.unitId))) {
+          settings.unitId = settings.unitIds[0];
+          migratedUnitIds = true;
+        }
+        if (settings.respondOnAnyUnitId === true) {
+          settings.respondOnAnyUnitId = false;
+          migratedUnitIds = true;
+        }
+
         simulatorDevices[key].configure(settings);
         applied = true;
 
-        if (migratedPort || migratedUnitId) {
+        if (migratedHost || migratedPort || migratedUnitId || migratedUnitIds) {
           await settingsRepository.save(key, settings);
         }
       }
@@ -460,9 +472,8 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
       errorMessage = error.message;
     }
 
-    // Keep the EMS polling records on the same port/unit ID as their simulator.
-    // This also fixes existing installations that have no saved simulator
-    // settings but still have linked device records using the old ports.
+    // Keep linked EMS polling on the shared endpoint and the profile's primary
+    // selected Slave ID, including legacy installations.
     if (deviceRepository) {
       try {
         const status = simulatorDevices[key].getStatus();
@@ -474,10 +485,13 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
           if (linked.unitId !== status.unitId) {
             patch.unitId = status.unitId;
           }
-          if (linked.connection?.port !== status.port) {
+          const connectHost = ['0.0.0.0', '::'].includes(status.host)
+            ? (linked.connection?.host || '127.0.0.1')
+            : status.host;
+          if (linked.connection?.host !== connectHost || linked.connection?.port !== status.port) {
             patch.connection = {
               protocol: linked.connection?.protocol || 'TCP',
-              host: linked.connection?.host || '127.0.0.1',
+              host: connectHost,
               port: status.port,
             };
           }
@@ -496,21 +510,21 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
     results.push({
       key,
       applied,
+      ...(migratedHost ? { migratedHost: true } : {}),
       ...(migratedPort ? { migratedPort: true } : {}),
       ...(migratedUnitId ? { migratedUnitId: true } : {}),
+      ...(migratedUnitIds ? { migratedUnitIds: true } : {}),
       ...(linkedDeviceSynced ? { linkedDeviceSynced: true } : {}),
       ...(errorMessage ? { error: errorMessage } : {}),
     });
   }
 
-  // Custom operator settings are never rewritten, but conflicting ones are
-  // reported so startup and the UI can surface them instead of hiding them.
+  // Explicit selected ID sets are preserved. Remaining overlaps are reported
+  // so startup and the UI surface them instead of hiding them.
   for (const conflict of findUnitConflicts()) {
     for (const key of conflict.keys) {
       const result = results.find((entry) => entry.key === key);
-      const message = conflict.wildcard
-        ? `Multiple Any Slave ID responders on ${conflict.endpoint} (${conflict.keys.join(', ')}); only one is allowed per shared endpoint.`
-        : `Duplicate Unit ID ${conflict.unitId} on ${conflict.endpoint} (${conflict.keys.join(', ')}).`;
+      const message = `Duplicate Slave ID ${conflict.unitId} on ${conflict.endpoint} (${conflict.keys.join(', ')}).`;
       result.conflict = message;
       result.error = result.error ? `${result.error}; ${message}` : message;
     }
@@ -518,54 +532,38 @@ async function applyPersistedSettings(settingsRepository, deviceRepository) {
   return results;
 }
 
-/** Report every Unit ID claimed by more than one device on one TCP endpoint. */
+/** Report every Slave ID claimed by more than one device on one TCP endpoint. */
 function findUnitConflicts() {
   const entries = Object.entries(simulatorDevices).map(([key, device]) => [key, device.getStatus()]);
-  const conflicts = [];
-  const seen = new Set();
-  for (const [key, status] of entries) {
-    if (seen.has(key)) continue;
-    const keys = entries
-      .filter(([, other]) => other.unitId === status.unitId && endpointsOverlap(other, status))
-      .map(([otherKey]) => otherKey);
-    if (keys.length > 1) {
-      keys.forEach((otherKey) => seen.add(otherKey));
-      conflicts.push({ unitId: status.unitId, endpoint: `${status.host}:${status.port}`, keys });
+  const conflicts = new Map();
+  for (let index = 0; index < entries.length; index += 1) {
+    const [key, status] = entries[index];
+    const ids = status.unitIds || [status.unitId];
+    for (const [otherKey, other] of entries.slice(index + 1)) {
+      if (!endpointsOverlap(other, status)) continue;
+      const otherIds = new Set(other.unitIds || [other.unitId]);
+      for (const unitId of ids) {
+        if (!otherIds.has(unitId)) continue;
+        const conflictKey = `${status.host}:${status.port}:${unitId}`;
+        if (!conflicts.has(conflictKey)) {
+          conflicts.set(conflictKey, { unitId, endpoint: `${status.host}:${status.port}`, keys: [key, otherKey] });
+        } else {
+          const entry = conflicts.get(conflictKey);
+          if (!entry.keys.includes(key)) entry.keys.push(key);
+          if (!entry.keys.includes(otherKey)) entry.keys.push(otherKey);
+        }
+      }
     }
   }
-
-  const wildcardSeen = new Set();
-  for (const [key, status] of entries) {
-    if (status.respondOnAnyUnitId !== true || wildcardSeen.has(key)) continue;
-    const keys = entries
-      .filter(([, other]) => other.respondOnAnyUnitId === true && endpointsOverlap(other, status))
-      .map(([otherKey]) => otherKey);
-    if (keys.length > 1) {
-      keys.forEach((otherKey) => wildcardSeen.add(otherKey));
-      conflicts.push({ wildcard: true, endpoint: `${status.host}:${status.port}`, keys });
-    }
-  }
-  return conflicts;
+  return [...conflicts.values()];
 }
 
 function getStatus() {
-  const entries = Object.entries(simulatorDevices);
-  const devices = {};
-  for (const [key, device] of entries) {
-    const status = device.getStatus();
-    const wildcard = entries.find(([otherKey, otherDevice]) => {
-      if (otherKey === key) return false;
-      const other = otherDevice.getStatus();
-      return other.respondOnAnyUnitId === true
-        && other.state === 'RUNNING'
-        && endpointsOverlap(status, other);
-    });
-    devices[key] = {
-      ...status,
-      ...(wildcard ? { shadowedByAnyUnitId: wildcard[0] } : {}),
-    };
-  }
-  return { devices };
+  return {
+    devices: Object.fromEntries(
+      Object.entries(simulatorDevices).map(([key, device]) => [key, device.getStatus()]),
+    ),
+  };
 }
 
 function getValues(key) {

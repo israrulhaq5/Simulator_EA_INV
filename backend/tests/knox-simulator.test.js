@@ -167,7 +167,7 @@ test('port/ID conflict is rejected before persistence or interrupting an existin
     controller.updateDevice({
       validated: {
         params: { deviceKey: 'knox' },
-        body: { port: getDevice('solis').getStatus().port, unitId: 3 },
+        body: { port: getDevice('solis').getStatus().port, unitId: 3, unitIds: [3, 4] },
       },
     }, {}),
     error => error.statusCode === 422,
@@ -175,6 +175,30 @@ test('port/ID conflict is rejected before persistence or interrupting an existin
   assert.equal(saved, 0);
   assert.equal(sim.getStatus().port, before.port);
   assert.equal(sim.getStatus().unitId, before.unitId);
+});
+
+test('individual simulator bind address and TCP port changes are rejected for the shared listener', async () => {
+  const { getStatus, getDevice, stopDevice } = require('../src/simulator');
+  const SimulatorController = require('../src/controllers/simulator.controller');
+  await stopDevice('knox');
+  let saved = 0;
+  const controller = new SimulatorController(
+    { getStatus, getDevice, getValues: () => [] },
+    { save: async () => { saved += 1; } },
+    { findOne: async () => null },
+  );
+  await assert.rejects(
+    controller.updateDevice({
+      validated: {
+        params: { deviceKey: 'knox' },
+        body: { host: '127.0.0.1', port: 16025, unitId: 124 },
+      },
+    }, {}),
+    error => error.statusCode === 422 && /shared endpoint/.test(error.message),
+  );
+  assert.equal(saved, 0, 'per-device endpoint changes are not persisted');
+  assert.equal(getDevice('knox').getStatus().host, '0.0.0.0');
+  assert.equal(getDevice('knox').getStatus().port, 502);
 });
 
 test('persistence failure leaves Knox TCP port and ID unchanged', async () => {
@@ -192,7 +216,7 @@ test('persistence failure leaves Knox TCP port and ID unchanged', async () => {
     controller.updateDevice({
       validated: {
         params: { deviceKey: 'knox' },
-        body: { port: 16025, unitId: 23 },
+        body: { unitId: 123 },
       },
     }, {}),
     /simulated MongoDB unavailable/,

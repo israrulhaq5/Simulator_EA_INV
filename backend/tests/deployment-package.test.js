@@ -63,6 +63,10 @@ test('simulator TCP listener and bind address are configurable without changing 
       ports: [...new Set(devices.map((device) => device.getStatus().port))],
       hosts: [...new Set(devices.map((device) => device.getStatus().host))],
       unitIds: devices.map((device) => device.getStatus().unitId).sort((a, b) => a - b),
+      unitIdSets: devices.map((device) => ({
+        unitId: device.getStatus().unitId,
+        unitIds: device.getStatus().unitIds,
+      })),
     }));
   `;
   const result = runNode(source, {
@@ -78,6 +82,12 @@ test('simulator TCP listener and bind address are configurable without changing 
   assert.deepEqual(value.ports, [1502]);
   assert.deepEqual(value.hosts, ['127.0.0.1']);
   assert.deepEqual(value.unitIds, [...Array.from({ length: 18 }, (_, index) => index + 1), 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]);
+  assert.equal(value.unitIdSets.length, 32);
+  assert.ok(
+    value.unitIdSets.every(({ unitId, unitIds }) =>
+      Array.isArray(unitIds) && unitIds.length === 1 && unitIds[0] === unitId),
+    'every profile starts with one editable primary Slave ID',
+  );
 });
 
 test('invalid simulator TCP ports and bind addresses fail configuration validation', () => {
