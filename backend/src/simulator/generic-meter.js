@@ -89,7 +89,12 @@ function computeGenericMeter(device){
   m.phaseAngleB=Math.atan2(m.phaseReactivePowerBVar,m.phaseActivePowerBW)*180/Math.PI;
   m.phaseAngleC=Math.atan2(m.phaseReactivePowerCVar,m.phaseActivePowerCW)*180/Math.PI;
   m.totalPhaseAngle=Math.atan2(m.systemReactivePowerVar,m.systemActivePowerW)*180/Math.PI;
-  if(device.state==='RUNNING')m.eastronAmpereHours+=m.averageCurrent*dt;
+  if(device.state==='RUNNING'){
+   m.energyTotalPositiveKvarh+=Math.max(m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalNegativeKvarh+=Math.max(-m.totalReactivePowerKvar,0)*dt;
+   m.energyTotalApparentKvah+=m.totalApparentPowerKva*dt;
+   m.eastronAmpereHours+=m.averageCurrent*dt;
+  }
   const importKwh=m.energyTotalPositiveKwh,exportKwh=m.energyTotalNegativeKwh;
   const importKvarh=m.energyTotalPositiveKvarh,exportKvarh=m.energyTotalNegativeKvarh;
   Object.assign(m,{
