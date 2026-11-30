@@ -260,7 +260,7 @@ test('running Knox keeps the same TCP server when irradiance changes through API
     { findOne: async () => null },
   );
   try {
-    await startAll();
+    await startDevice('knox');
     const listener = sim.server;
     assert.equal(sim.getStatus().state, 'RUNNING');
     await controller.updateDevice({
@@ -302,7 +302,7 @@ test('Knox shares one Modbus TCP listener with existing and extended unit IDs', 
       const original = originals[key];
       device.configure({ host: '127.0.0.1', port, unitId: original.unitId, updateIntervalMs: original.updateIntervalMs, options: original.options });
     }
-    await startDevice('knox');
+    await startAll();
     await client.connectTCP('127.0.0.1', { port });
     client.setTimeout(3000);
     client.setID(11);
