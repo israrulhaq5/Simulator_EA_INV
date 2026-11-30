@@ -26,7 +26,8 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 18 | SMA Sunny Tripower CORE1 STP 50-40 — 38 core definitions from the official SMA register list; firmware 3.11.02.R and country data set year < 2018 |
 | 21 | KLEA 220P / POWYS 3121 / 3122 — 39 FC03 FLOAT32 core measurements; big-endian simulator encoding is provisional because manual omits word-order detail |
 | 22 | Solis grid-tied 3-phase legacy protocol — FC04 read-only subset; 3X addresses use the manual's -1 PDU offset, type register 35000 uses no offset |
-| 23 | SICES MC200 generator controller — 65 documented FC04 input registers, read-only; holding-register passwords, breaker/emergency-stop/governor/voltage-regulator commands excluded |\n| 24 | Janitza UMG 96-S2 — 61 documented FLOAT32 read-only measurements, FC03 worked example, addresses 19000–19120, Motorola big-endian encoding |
+| 23 | SICES MC200 generator controller — 65 documented FC04 input registers, read-only; holding-register passwords, breaker/emergency-stop/governor/voltage-regulator commands excluded |
+| 24 | Janitza UMG 96-S2 — 61 documented FLOAT32 read-only measurements, FC03 worked example, addresses 19000–19120, Motorola big-endian encoding |
 
 CN310 and WM15 are three-phase AC meters; DJSF1352-RN is a DC meter. The six added meter profiles (CN310, WM15, DJSF1352-RN, Iskra MC3x0x, KLEA/POWYS and Janitza UMG 96-S2) are read-only. GoodWe grid-tied G3 is separate from GoodWe Hybrid EN / 3EM. Growatt RTU II V1.05 is separate from Growatt MAX V1.13.
 
@@ -55,7 +56,8 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 
 | Device/document | Reason |
 |---|---|
-| Janitza UMG 96RM / UMG 96RM-E / UMG 96-PA / UMG 96RM-PN | Drive contains model-specific address lists and Modbus function summaries. The measured-value tables do not unambiguously associate the listed addresses with FC03 versus FC04; RM-PN is an extension of the RM base device. These are retained as candidates until the exact per-table function mapping is confirmed. No FC choice is guessed. |\n| KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
+| Janitza UMG 96RM / UMG 96RM-E / UMG 96-PA / UMG 96RM-PN | Drive contains model-specific address lists and Modbus function summaries. The measured-value tables do not unambiguously associate the listed addresses with FC03 versus FC04; RM-PN is an extension of the RM base device. These are retained as candidates until the exact per-table function mapping is confirmed. No FC choice is guessed. |
+| KPM37 | The Library copy `KPM37-Three-Phase-Rail-Smart-Power-Meter-instruction-Manual-V4.4-2025.3.pdf` gives serial settings but explicitly directs integrators to the supplier for the Modbus-RTU protocol. No register map is included. |
 | AOTAI ASP-500/630KTL | The Library contains the ASP-500/630KTL field commissioning guide only. It confirms RS485 Modbus RTU, 9600 bit/s, 8N1, address range 1–254 and daisy-chain wiring, but explicitly states that it does not contain register addresses, function codes, data types or scaling. No simulator profile is enabled. |
 | Axpert VM IV 4K/6K Twin | The available Voltronic user manual identifies PC communication over RS232/USB and a separate BMS RS485 port for battery communication. It does not provide an inverter Modbus register map. The Voltronic serial command protocol is a different protocol and must not be presented as Modbus. |
 | Solis S6 Hybrid 80–125 kW | The available 15-page file is a compiled engineering reference, not an original Solis protocol. It lists monitoring/control addresses but warns that types, scales, signedness, word order and write permissions vary by firmware, country code and logger. No write registers are implemented from this document. |
@@ -77,7 +79,8 @@ Every simulator has an editable Unit ID from 1 to 247. The optional `respondOnAn
 
 ## Safety boundaries
 
-- Software simulation does not imply physical hardware commissioning.\n- Janitza UMG 96-S2 is read-only; the profile follows the FC03 worked example, does not expose broadcast Unit ID 0, and does not enable write functions.
+- Software simulation does not imply physical hardware commissioning.
+- Janitza UMG 96-S2 is read-only; the profile follows the FC03 worked example, does not expose broadcast Unit ID 0, and does not enable write functions.
 - CN310's ambiguous 24-bit energy counters and parameter/settings block are excluded.
 - DJSF1352-RN models the documented base channel only; channel 2 remains disabled until the exact ordered variant/address behavior is confirmed.
 - No service-setting or alarm-word writes are enabled on the new meter profiles.

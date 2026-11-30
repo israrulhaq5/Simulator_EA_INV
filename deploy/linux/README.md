@@ -88,6 +88,7 @@ All 22 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 21 | KLEA 220P / POWYS 3121 / 3122 |
 | 22 | Solis grid-tied 3-phase legacy protocol |
 | 23 | SICES MC200 generator controller (read-only) |
+| 24 | Janitza UMG 96-S2 energy analyzer (61 read-only FLOAT32 measurements) |
 
 
 The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique editable Unit IDs 1–18 and 21–24. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and an optional Any Slave ID mode; one selected device takes priority for Unit IDs 1–247 on its shared endpoint.
