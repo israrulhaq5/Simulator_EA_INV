@@ -314,6 +314,29 @@ function Test-Dashboard {
     }
 }
 
+function Assert-EndpointBindings {
+    $apiListeners = @(Get-NetTCPConnection -State Listen -LocalPort $ApiPort -ErrorAction SilentlyContinue)
+    if ($apiListeners.Count -eq 0) {
+        throw "No backend API listener was found on TCP $ApiPort."
+    }
+    if (@($apiListeners | Where-Object { $_.LocalAddress -ne '127.0.0.1' }).Count -gt 0) {
+        throw "Backend API TCP $ApiPort is listening beyond 127.0.0.1; refusing to expose the API."
+    }
+
+    $uiListeners = @(Get-NetTCPConnection -State Listen -LocalPort $UiPort -ErrorAction SilentlyContinue)
+    if ($uiListeners.Count -eq 0) {
+        throw "No dashboard listener was found on TCP $UiPort."
+    }
+    $allowedUiAddresses = if ($ConfiguredUiBind -in @('0.0.0.0', '::')) {
+        @('0.0.0.0', '::')
+    } else {
+        @($ConfiguredUiBind)
+    }
+    if (-not ($uiListeners | Where-Object { $allowedUiAddresses -contains $_.LocalAddress })) {
+        throw "Dashboard TCP $UiPort is not listening on configured address $ConfiguredUiBind."
+    }
+}
+
 try {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
@@ -533,6 +556,7 @@ try {
     Start-Service -Name $ServiceName
     Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
     Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
+    Assert-EndpointBindings
 
     $AfterInstallDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterInstallDevices -Phase 'Application upgrade'
@@ -542,6 +566,7 @@ try {
     Restart-Service -Name $ServiceName
     Wait-ForService -DesiredState 'Running' -TimeoutSeconds 60
     Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
+    Assert-EndpointBindings
 
     $AfterRestartDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterRestartDevices -Phase 'Service restart recovery'
