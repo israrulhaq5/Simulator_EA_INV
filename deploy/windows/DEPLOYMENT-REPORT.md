@@ -1,69 +1,75 @@
 # Windows deployment preparation report
 
 **Report date:** 2026-11-30  
-**Repository:** israrulhaq5/Simulator_EA_INV  
-**Deployment branch:** deploy/simulator-page-20261130  
-**Deployment tooling commit:** 06f1295680febb48a8f1520481d3b76a3a63440b  
-**Pinned application release branch:** release/windows-simulator-20261130  
-**Pinned application commit:** d1fdc0e6bfebe32017b0a108815b9f15f42e051c
+**Repository:** `israrulhaq5/Simulator_EA_INV`  
+**Deployment branch:** `deploy/simulator-page-20261130`  
+**Pinned application release branch:** `release/windows-simulator-20261130`  
+**Pinned application commit:** `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`
 
-## Verified source and CI
+## Verified application source and CI
 
-The deployment branch had advanced seven commits beyond the earlier merge SHA 553d0704c9da5120fd4cd3a3fa6c0f7b65d69971. Those commits include the Windows upgrade/rollback package, persisted per-device ON/OFF state, the Operations Center, per-Slave-ID diagnostics, and the default maximum read quantity of 125.
+The deployment branch contains the Windows upgrade package and later simulator changes beyond the earlier Windows deployment SHA `553d0704c9da5120fd4cd3a3fa6c0f7b65d69971`. The application release was pinned to an immutable expected commit so a moving deployment branch cannot silently change the installed application.
 
-The current release commit d1fdc0e6bfebe32017b0a108815b9f15f42e051c has an exact-head self-hosted Mac CI success:
-
-- Workflow run: [46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
+- Application exact-head Mac CI: [46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
 - Backend lint: PASS
 - Backend regression tests: 194 passed, 0 failed
-- Built-in Node.js SQLite runtime smoke test: PASS
-- Portable deployment-script validation: PASS
+- Built-in Node.js SQLite smoke test: PASS
+- Portable deployment-script checks: PASS
 - React frontend production build: PASS
 
-A separate duplicate run was cancelled by workflow concurrency; the successful exact-head run above is the passing evidence.
+## Offline Windows upgrade audit and remediation
 
-## Deployment-tooling CI
+A deeper source audit found that the earlier Windows PowerShell upgrade draft had a truncated pinned-SHA guard and a duplicated trailing block. The previous CI only ran the PowerShell parser when `pwsh` happened to be installed; on the Mac runner it was absent, so static Node tests had not caught the syntax defect.
 
-The deployment hardening was completed in two commits: befcb35fc351c1edeb2f1cbc894c2f7feb551d36 (endpoint enforcement) and 06f1295680febb48a8f1520481d3b76a3a63440b (Node.js 22.23.5 and LAN dashboard binding). The exact-head CI run for the final hardening commit is 46463537890.
+The Windows upgrade script has now been rebuilt as one complete, non-duplicated script. The CI workflow now installs PowerShell Core on the self-hosted Mac runner when needed and makes PowerShell AST parsing mandatory. A Node regression test also invokes the parser whenever `pwsh` is present.
 
-- Workflow run: [46463537890 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463537890)
-- Backend lint: PASS
-- Backend tests: 197 passed, 0 failed
-- Portable shell deployment checks: PASS
-- Node.js SQLite smoke test: PASS
-- Frontend production build: PASS
+Additional safeguards now include:
 
-PowerShell Core is not installed on the self-hosted Mac runner, so its optional PowerShell AST parser step used the documented fallback. The deployment invariants are covered by Node tests; native PowerShell parsing and execution remain part of the Windows-host deployment acceptance.
+- Exact release branch and full SHA verification before any service stop or database write.
+- Existing WinSW executable/XML and `windows-host.js` preflight; confirms the wrapper still loads `service.env`.
+- `APP_DIR`, `HOST`, `PORT`, `SQLITE_PATH`, `SIMULATOR_BIND_ADDRESS`, `SIMULATOR_TCP_PORT`, `UI_BIND_ADDRESS`, and `UI_PORT` validation.
+- Exact bundled Node.js `v22.23.5` and npm 10+ checks, matching the previously recorded Windows installation.
+- Active local IPv4 and CORS-origin validation for the dashboard and simulator listeners.
+- Actual listener checks: API port 3001 must listen only on `127.0.0.1`; dashboard port 8080 must listen on its configured address.
+- Full pre-upgrade snapshot and post-upgrade/post-restart comparison of all 32 profiles, including configured/enabled state, host, port, primary Slave ID, and selected Slave ID list.
+- SQLite/WAL/SHM backup, backup integrity check, retained previous application, automatic rollback, and final SQLite integrity check.
+- A `deployment-result.json` written to the timestamped backup directory after successful local Windows acceptance.
+- Caller PowerShell environment variables restored when the upgrade script exits.
 
-Final documentation commit d7dd80c99a8e99fac681396c724c12ce6ef09c5b also passed exact-head CI: [run 46463827395 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46463827395).
+The application release branch remains pinned at `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`; only the deployment script, CI, tests, and documentation have been updated on the deployment branch.
 
-## Offline preparation completed
+## Current deployment-tooling CI
 
-- Created the dedicated release ref release/windows-simulator-20261130 at the exact CI-verified SHA.
-- Updated the Windows upgrade script to fetch that release ref and reject any SHA mismatch before stopping the service or touching SQLite.
-- Added an installed RELEASE_COMMIT marker and removed the temporary Git metadata from the deployed application directory.
-- Added strict preflight for exact Node.js v22.23.5, npm 10+, API loopback binding, LAN-reachable dashboard binding, and required API/UI/Modbus ports 3001/8080/502.
-- Reworked the SQLite integrity check to use a temporary UTF-8 Node script file, avoiding PowerShell-to-native stdin encoding differences.
-- Added automated tests for the immutable release pin, API loopback protection, SQLite backup/rollback, service recovery and Windows deployment documentation.
-- Added optional PowerShell parser validation to Mac CI when PowerShell Core is installed.
-- Documented the LAN firewall acceptance requirement: TCP 8080 and 502 restricted to 192.168.100.0/24; API port 3001 remains loopback-only.
+The updated workflow installs PowerShell Core and requires AST parsing, then runs backend lint/tests and the frontend production build on the self-hosted Mac runner. The latest deployment-branch verification is queued/running; its exact-head result must be green before treating the offline package as CI-verified.
 
 ## Live Windows deployment status
 
 **Not deployed — target host unavailable.**
 
-The Windows PC target 192.168.100.189 was unreachable from the Mac at 192.168.0.103. SSH TCP 22, dashboard TCP 8080, and Modbus TCP 502 timed out. No Windows files, services, firewall rules, or databases were changed.
+The Windows PC is `192.168.100.189`; the Mac was previously on `192.168.0.103`. SSH TCP 22, dashboard TCP 8080, and Modbus TCP 502 timed out from that network. No Windows files, services, firewall rules, or databases have been changed during this continuation.
+
+The existing installation facts used by the upgrade script were previously recorded as:
+
+- Root: `C:\ProgramData\Automatrix\Simulator`
+- Service: `AutomatrixSimulator` (WinSW)
+- Wrapper: `AutomatrixSimulator.exe` and `AutomatrixSimulator.xml`
+- Service entry point: `windows-host.js`
+- Bundled Node: `v22.23.5`; bundled npm: `10.9.9`
+- API: `127.0.0.1:3001`
+- Dashboard: `192.168.100.189:8080`
+- Modbus: `192.168.100.189:502`
+- SQLite: `data\zero-export.sqlite`
 
 ## Remaining target-side acceptance
 
-When the Windows PC is back on the LAN:
+When the Windows PC is back on the plant LAN:
 
-1. Confirm the installed service and source marker report the pinned SHA.
-2. Confirm the existing service wrapper, Node runtime, service.env, and SQLite data remain intact.
-3. Confirm API readiness on 127.0.0.1:3001 and dashboard HTTP 200 on port 8080.
-4. Verify Windows Firewall restricts inbound TCP 8080 and 502 to 192.168.100.0/24; ensure API 3001 is not exposed.
-5. Verify all 32 profiles and their configured/enabled state survive service restart.
-6. Configure and enable at least two profiles with distinct Slave IDs, then verify real Modbus TCP reads through the shared port 502. If all profiles are OFF, no Modbus listener is expected.
-7. Record actual installed SHA, test results, and rollback location in the final deployment report.
+1. Run the pinned in-place upgrade from elevated PowerShell.
+2. Confirm the result file reports the exact application SHA and local acceptance PASS.
+3. Confirm the service wrapper, runtime, service.env, SQLite database, and all 32 saved profile configurations remain intact.
+4. Verify Windows Firewall restricts inbound TCP 8080 and 502 to `192.168.100.0/24`; ensure API 3001 remains loopback-only.
+5. From a second LAN client, open the dashboard and verify its API-backed pages work.
+6. If live Modbus simulation is required, enable at least two profiles with distinct Slave IDs and verify reads on shared TCP 502.
+7. Record the installed SHA, result JSON, firewall scope, second-client test, Modbus results, backup, and rollback paths.
 
-**Completion boundary:** source release and deployment preparation can be verified offline; installation, firewall scope, LAN access, and live Modbus acceptance require the Windows host to be reachable.
+**Completion boundary:** the offline source and deployment tooling can be completed and CI-verified without the Windows PC. Actual installation, service recovery, LAN access, firewall scope, and live Modbus acceptance cannot be honestly marked complete until the Windows host is reachable.
