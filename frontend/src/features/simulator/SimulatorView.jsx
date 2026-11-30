@@ -234,7 +234,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
   const linkedDevices = useMemo(
     () =>
       Object.fromEntries(
-        deviceKeys.map((key) => [
+        deviceKeysSignature.split("|").filter(Boolean).map((key) => [
           key,
           devices.find((device) => device.identifier === simulatorIdentifier(key)),
         ]),
@@ -662,33 +662,152 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           <p className="text-sm font-medium text-indigo-600">Test without hardware</p>
           <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Device simulators</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
-            {deviceEntries.length} simulated Modbus TCP devices ({runningCount} running). Devices can share
-            the default listener (TCP {MODBUS_TCP_PORT}) using unique Unit IDs, or use dedicated TCP ports.
-            Any Slave ID devices are automatically isolated onto separate ports so multiple inverters can
-            run together in this Simulator instance. Register maps and power controls follow each profile.
+            {deviceEntries.length} registered devices · {runningCount} running · {deviceEntries.length - runningCount} stopped or in error.
+            Devices share TCP {MODBUS_TCP_PORT} by default; Any Slave ID devices use isolated ports.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={addSimulatorDevices} disabled={Boolean(working) || deviceEntries.length === 0}>
-            {working === "create" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CirclePlus className="h-4 w-4" />}
-            Add simulator devices
+          <Button
+            variant="outline"
+            onClick={addSimulatorDevices}
+            disabled={Boolean(working.create) || deviceEntries.length === 0}
+          >
+            {working.create ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CirclePlus className="h-4 w-4" />}
+            {working.create ? "Creating…" : "Add EMS devices"}
           </Button>
-          <Button variant="outline" onClick={load} disabled={Boolean(working)}>
-            <Save className="h-4 w-4" /> Reload status
+          <Button variant="outline" onClick={() => void load()} disabled={refreshing || loading}>
+            {refreshing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            {refreshing ? "Refreshing…" : "Reload status"}
           </Button>
         </div>
       </section>
 
       <ErrorBanner message={error} />
-
-      {deviceEntries.length === 0 && !error && (
-        <EmptyState title="Loading simulators" description="Waiting for the backend simulator status." />
+      {pollError && (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Live status may be stale. Automatic refresh will retry: {pollError}
+        </div>
+      )}
+      {lastUpdatedAt && (
+        <p className="text-right text-xs text-slate-500">
+          Last status update: {new Date(lastUpdatedAt).toLocaleTimeString()}
+        </p>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        {deviceEntries.map(([key, deviceStatus]) => {
+      {loading && deviceEntries.length === 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Card key={index} className="animate-pulse">
+              <CardHeader className="space-y-3">
+                <div className="h-4 w-2/5 rounded bg-slate-200" />
+                <div className="h-3 w-3/5 rounded bg-slate-100" />
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="h-8 rounded bg-slate-100" />
+                <div className="h-8 rounded bg-slate-100" />
+                <div className="h-8 w-2/3 rounded bg-slate-100" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {!loading && !error && deviceEntries.length === 0 && (
+        <EmptyState
+          title="No simulator devices found"
+          description="The simulator API returned an empty device catalogue. Check the backend runtime and reload."
+          action={<Button variant="outline" onClick={() => void load()}>Retry</Button>}
+        />
+      )}
+
+      {deviceEntries.length > 0 && (
+        <Card>
+          <CardContent className="flex flex-col gap-3 pt-4 lg:flex-row lg:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={deviceSearch}
+                onChange={(event) => setDeviceSearch(event.target.value)}
+                placeholder="Search model, manufacturer, key, port or Unit ID…"
+                className="pl-9"
+                aria-label="Search simulator devices"
+              />
+            </div>
+            <Field label="Device type" className="min-w-[150px]">
+              <Select
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+                options={[
+                  { value: "all", label: "All types" },
+                  { value: "inverter", label: "Inverters" },
+                  { value: "meter", label: "Meters" },
+                  { value: "controller", label: "Controllers" },
+                ]}
+              />
+            </Field>
+            <Field label="Runtime status" className="min-w-[150px]">
+              <Select
+                value={stateFilter}
+                onChange={(event) => setStateFilter(event.target.value)}
+                options={[
+                  { value: "all", label: "All statuses" },
+                  { value: "RUNNING", label: "Running" },
+                  { value: "STOPPED", label: "Stopped" },
+                  { value: "ERROR", label: "Error" },
+                ]}
+              />
+            </Field>
+            <div className="flex shrink-0 items-center gap-1 self-end rounded-lg border border-slate-200 p-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "grid" ? "secondary" : "ghost"}
+                aria-pressed={viewMode === "grid"}
+                onClick={() => setViewMode("grid")}
+                title="Grid view"
+              >
+                <LayoutGrid className="h-4 w-4" /> Grid
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={viewMode === "list" ? "secondary" : "ghost"}
+                aria-pressed={viewMode === "list"}
+                onClick={() => setViewMode("list")}
+                title="List view"
+              >
+                <List className="h-4 w-4" /> List
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {deviceEntries.length > 0 && (
+        <div className={viewMode === "grid" ? "grid gap-5 xl:grid-cols-2" : "grid grid-cols-1 gap-3"}>
+          {filteredDeviceEntries.length === 0 ? (
+            <Card>
+              <EmptyState
+                title="No matching simulators"
+                description="Try another search term or clear the device type and status filters."
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDeviceSearch("");
+                      setRoleFilter("all");
+                      setStateFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            </Card>
+          ) : filteredDeviceEntries.map(([key, deviceStatus]) => {
           const running = deviceStatus.state === "RUNNING";
-          const busy = working === key;
+          const busy = Boolean(working[key]);
+          const expanded = Boolean(expandedDevices[key]);
           const form = forms[key] || formFromStatus(deviceStatus);
           const capabilities = deviceStatus.capabilities;
           const powerControl = capabilities?.powerControl;
@@ -701,54 +820,108 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const conflictWith = unitConflicts[key];
           const wildcardConflictWith = wildcardConflicts[key];
           const absoluteWatts = powerControl?.mode === "absolute-watts";
+          const roleLabel = capabilities?.role === "inverter"
+            ? "Inverter"
+            : capabilities?.role === "meter"
+              ? "Meter"
+              : capabilities?.role === "controller"
+                ? "Controller"
+                : "Device";
           return (
-            <Card key={key} data-testid={`simulator-card-${key}`}>
-              <CardHeader>
+            <Card key={key} data-testid={`simulator-card-${key}`} className="overflow-hidden">
+              <CardHeader className="gap-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <CardTitle className="flex items-center gap-2">
-                      <FlaskConical className="h-4 w-4" /> {deviceLabel(deviceStatus)}
+                      <FlaskConical className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{deviceLabel(deviceStatus)}</span>
                     </CardTitle>
-                    <CardDescription>
-                      Profile <span className="font-mono">{capabilities?.profile?.identifier || "—"}</span>
+                    <CardDescription className="mt-1">
+                      <span className="font-mono">{capabilities?.profile?.identifier || "—"}</span>
                       {" · "}
                       {describeCapabilities(capabilities)}
                     </CardDescription>
                   </div>
-                  <Badge className={running ? "bg-emerald-600 text-white" : deviceStatus.state === "ERROR" ? "bg-rose-600 text-white" : "bg-slate-500 text-white"}>
-                    {deviceStatus.state || "STOPPED"}
-                  </Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <Badge className={running ? "bg-emerald-600 text-white" : deviceStatus.state === "ERROR" ? "bg-rose-600 text-white" : "bg-slate-500 text-white"}>
+                      {deviceStatus.state || "STOPPED"}
+                    </Badge>
+                    <Badge variant="outline">{roleLabel}</Badge>
+                  </div>
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <span className="font-mono">{deviceStatus.host}:{deviceStatus.port}</span>
+                    <span>{deviceStatus.respondOnAnyUnitId
+                      ? `Any Slave ID · preferred ${deviceStatus.unitId}`
+                      : `Unit ID ${deviceStatus.unitId}`}</span>
+                    <span>{deviceStatus.servedRegisterCount ?? 0}/{deviceStatus.registerCount ?? 0} registers</span>
+                    {linked && <span className="text-emerald-700">EMS linked</span>}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setExpandedDevices((current) => ({ ...current, [key]: !current[key] }))}
+                    aria-expanded={expanded}
+                  >
+                    {expanded ? "Hide details" : "View device"}
+                  </Button>
+                </div>
+                {deviceStatus.lastError?.message && (
+                  <p className="text-xs text-rose-700" role="alert">{deviceStatus.lastError.message}</p>
+                )}
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap gap-3 text-sm">
-                  <span className="font-mono">
-                    {deviceStatus.host}:{deviceStatus.port}
-                  </span>
-                  <span>·</span>
-                  <span>{deviceStatus.respondOnAnyUnitId
-                    ? `Any Slave ID (preferred ${deviceStatus.unitId})`
-                    : `Unit ${deviceStatus.unitId}`}</span>
-                  {isInverter && controlState?.limitPercent !== undefined && (
-                    <>
-                      <span>·</span>
-                      <span>
-                        {absoluteWatts
-                          ? `limit ${controlState.fixedPowerLimitKw ? `${controlState.fixedPowerLimitKw} kW` : "none"}`
-                          : `${Math.round(controlState.limitPercent * 10) / 10}% limit`}
-                      </span>
-                    </>
-                  )}
-                  <span>·</span>
-                  <span className={linked ? "text-emerald-700" : "text-slate-400"}>
-                    {linked ? `EMS: ${linked.identifier}` : "No linked EMS device"}
-                  </span>
-                  {deviceStatus.lastError?.message && (
-                    <span className="w-full text-rose-700">{deviceStatus.lastError.message}</span>
-                  )}
+              {expanded && (
+              <CardContent className="space-y-4 border-t border-slate-100 pt-4">
+                <ErrorBanner message={formErrors[key]} />
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <Field label="Bind address" hint="0.0.0.0 listens on all interfaces; use a specific IP to restrict access.">
+                    <Input
+                      type="text"
+                      value={form.host}
+                      onChange={(event) => setField(key, "host", event.target.value)}
+                      autoComplete="off"
+                    />
+                  </Field>
+                  <Field
+                    label={form.respondOnAnyUnitId ? "Preferred Unit ID" : "Unit ID (Slave ID)"}
+                    hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : form.respondOnAnyUnitId ? "Saved ID remains the linked EMS default; Any Slave ID mode answers on 1–247." : "Editable Modbus Slave ID (1–247)."}
+                  >
+                    <Input
+                      type="number"
+                      min="1"
+                      max="247"
+                      step="1"
+                      value={form.unitId}
+                      aria-invalid={Boolean(conflictWith)}
+                      onChange={(event) => setField(key, "unitId", event.target.value)}
+                    />
+                  </Field>
+                  <Field label="TCP port" hint={`Default shared ${MODBUS_TCP_PORT}. Any Slave ID devices use separate ports. Linux ports below 1024 need CAP_NET_BIND_SERVICE.`}>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="65535"
+                      step="1"
+                      value={form.port}
+                      onChange={(event) => setField(key, "port", event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Update interval (ms)">
+                    <Input
+                      type="number"
+                      min="250"
+                      max="60000"
+                      step="1"
+                      value={form.updateIntervalMs}
+                      onChange={(event) => setField(key, "updateIntervalMs", event.target.value)}
+                    />
+                  </Field>
+                  <div className="hidden" />
+                  <div className="hidden" />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   <Field
                     label={form.respondOnAnyUnitId ? "Preferred Unit ID" : "Unit ID (Slave ID)"}
                     hint={conflictWith ? `Conflicts with ${deviceLabel(status?.devices?.[conflictWith])}.` : form.respondOnAnyUnitId ? "Saved ID remains the linked EMS default; Any Slave ID mode answers on 1–247." : "Editable Modbus Slave ID (1–247)."}
@@ -967,10 +1140,12 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <KeyValue label="Last tick" value={deviceStatus.lastTickAt ? new Date(deviceStatus.lastTickAt).toLocaleTimeString() : "—"} />
                 </div>
               </CardContent>
+              )}
             </Card>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {deviceEntries.length > 0 && (
         <Card>
