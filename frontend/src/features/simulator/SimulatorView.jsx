@@ -855,7 +855,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setConfiguringDeviceKey(open ? key : null)}>
               <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
 
-              <CardHeader className="min-w-0 gap-4 p-4 sm:p-4">
+              <CardHeader className="min-w-0 space-y-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
                   <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ${isInverter ? "bg-amber-50 text-amber-600 ring-amber-100" : isMeter ? "bg-blue-50 text-blue-600 ring-blue-100" : "bg-violet-50 text-violet-600 ring-violet-100"}`}><DeviceTypeIcon device={deviceStatus} className="h-6 w-6" /></div>
                   <div className="min-w-0 flex-1">
@@ -1107,7 +1107,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
       {deviceEntries.length > 0 && (
         <Card id="simulator-live-values" className="scroll-mt-24 overflow-hidden rounded-2xl border-slate-200 shadow-sm">
-          <CardHeader className="gap-3 border-b border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <CardHeader className="space-y-0 gap-3 border-b border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-950"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-100 text-blue-700"><Activity className="h-5 w-5" /></span>Live register values <Badge variant="outline" className="rounded-full bg-white">{selectedValues.length}</Badge></CardTitle>
               <CardDescription className="mt-1">Live snapshot from one selected simulator. Polling pauses when this page is hidden.</CardDescription>
