@@ -63,7 +63,7 @@ Paths must be absolute and contain no spaces. The three TCP ports must be distin
 
 ## Device farm
 
-All 28 documented profiles use one shared Modbus TCP listener and unique Unit IDs. The default allocation is:
+All 32 documented profiles use the shared Modbus TCP listener by default and unique Unit IDs; dedicated per-device ports are also supported. The default allocation is:
 
 | Unit ID | Device |
 |---:|---|
@@ -97,7 +97,7 @@ All 28 documented profiles use one shared Modbus TCP listener and unique Unit ID
 | 30 | Lovato DMED330 digital energy meter |
 
 
-The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. All devices still share that one port and retain unique editable Unit IDs 1–18 and 21–34. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and an optional Any Slave ID mode; one selected device takes priority for Unit IDs 1–247 on its shared endpoint.
+The default Modbus port is 502. Set `SIMULATOR_TCP_PORT` to another free port when the target environment reserves 502. By default, devices share port 502 and retain unique editable Unit IDs 1–18 and 21–34. IDs 19 and 20 are intentionally reserved until an approved AOTAI register map is available. The Simulator page supports editable Unit IDs and Any Slave ID mode. Multiple Any Slave ID devices can run concurrently in one Simulator process by using a separate TCP port per device; enabling the mode on a shared endpoint automatically assigns a free dedicated port. A single host:port can have only one wildcard responder because the Modbus request carries no additional device selector.
 
 ## Acceptance and operations
 
@@ -112,7 +112,7 @@ curl -fsS http://127.0.0.1:8080/ready
 sqlite3 /var/lib/automatrix/zero-export/zero-export.sqlite 'PRAGMA quick_check;'
 ```
 
-For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 28 RUNNING devices, unique Unit IDs, the shared configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
+For custom paths/ports, pass the same values to `deploy/linux/acceptance.sh`. The script verifies 32 RUNNING devices, unique Unit IDs within each shared endpoint, dedicated Any Slave ID endpoints, live Modbus reads across every configured port, SQLite integrity, and that gateway/zero-export physical-control services remain disabled.
 
 Fresh-install only: the installer refuses to overwrite an existing app, state directory, runtime, environment file or service. It does not perform in-place upgrades or delete existing data. Create a consistent online backup before maintenance with `sudo bash deploy/linux/backup.sh`; it uses SQLite's backup API and verifies the resulting database. Physical commissioning, Modbus RTU tests and live equipment control are separate activities and are not performed by this package installer.
 

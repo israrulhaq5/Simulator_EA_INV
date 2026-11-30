@@ -23,8 +23,8 @@ function endpointsOverlap(left, right) {
 }
 
 function connectHostFor(status) {
-  if (HOST_OVERRIDE) return HOST_OVERRIDE;
-  return WILDCARD_HOSTS.includes(status.host) ? '127.0.0.1' : status.host;
+  if (WILDCARD_HOSTS.includes(status.host)) return HOST_OVERRIDE || '127.0.0.1';
+  return status.host;
 }
 
 async function main() {
