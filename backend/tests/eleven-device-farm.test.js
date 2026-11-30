@@ -185,7 +185,7 @@ test('conflicting custom Unit IDs are reported, never silently overwritten', asy
     assert.equal(simulatorDevices.knox.getStatus().unitId, 4, 'custom value kept as configured');
     assert.equal(repos.settingsWrites.knox, undefined);
     for (const key of ['sungrow', 'knox']) {
-      assert.match(results.find((result) => result.key === key).conflict, /Duplicate Unit ID 4/);
+      assert.match(results.find((result) => result.key === key).conflict, /Duplicate Slave ID 4/);
     }
     assert.deepEqual(findUnitConflicts().map((conflict) => conflict.keys.sort()), [['knox', 'sungrow']]);
     await assert.rejects(startAll(), /Duplicate unit ID 4/);
@@ -237,10 +237,13 @@ test('card-level Start activates only the selected device and preserves the shar
 
     // Unit ID changes must take effect on the already-open shared listener.
     await stopDevice('huawei');
-    simulatorDevices.huawei.configure({ unitId: 42 });
+    simulatorDevices.huawei.configure({ unitIds: [42, 43, 247] });
     await startDevice('huawei');
-    assert.ok((await readOne(simulatorDevices.huawei, 42)).data.length > 0);
+    for (const id of [42, 43, 247]) {
+      assert.ok((await readOne(simulatorDevices.huawei, id)).data.length > 0);
+    }
     await assert.rejects(readOne(simulatorDevices.huawei, 2), (error) => error.modbusCode === 0x0b);
+    assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
 
     // Moving a running device to another endpoint must detach it from the old
     // listener while the other shared devices continue to answer.
@@ -270,6 +273,14 @@ test('card-level Start activates only the selected device and preserves the shar
     assert.ok(movedRead.data.length > 0, 'moved device answers on its new endpoint');
 
     await stopDevice('huawei');
+    simulatorDevices.huawei.configure({ port, unitIds: [44, 45] });
+    await startDevice('huawei');
+    for (const id of [44, 45]) {
+      assert.ok((await readOne(simulatorDevices.huawei, id)).data.length > 0);
+    }
+    await assert.rejects(readOne(simulatorDevices.huawei, 42), (error) => error.modbusCode === 0x0b);
+    await stopDevice('huawei');
+    await assert.rejects(readOne(simulatorDevices.huawei, 44), (error) => error.modbusCode === 0x0b);
     assert.equal(simulatorDevices.solis.getStatus().state, 'RUNNING', 'stopping Huawei must leave Solis running');
     assert.ok((await readOne(simulatorDevices.solis, 3)).data.length > 0);
   } finally {

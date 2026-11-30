@@ -211,16 +211,17 @@ function deviceUnitIds(device) {
 function buildSharedVector(devices) {
   const endpointKey = portKeyOf(devices[0]);
   const belongsToEndpoint = (candidate) => portKeyOf(candidate) === endpointKey;
-  const byUnit = new Map();
-  for (const device of devices) {
-    if (!belongsToEndpoint(device)) continue;
-    for (const unitId of deviceUnitIds(device)) byUnit.set(unitId, device);
-  }
+  // Resolve against live configuration: a card may be stopped, assigned new
+  // IDs, and restarted while another card keeps this TCP listener open.
+  const endpointDevices = () => Object.values(simulatorDevices).filter(belongsToEndpoint);
+  const resolveUnit = (unitId) => endpointDevices().find(
+    (candidate) => deviceUnitIds(candidate).includes(unitId),
+  );
 
   const call = (fnName, args) => {
     const unitId = args[args.length - 1];
-    const device = byUnit.get(unitId) || (unitId === 0
-      ? devices.find((candidate) => belongsToEndpoint(candidate))
+    const device = resolveUnit(unitId) || (unitId === 0
+      ? endpointDevices().find((candidate) => candidate.getStatus().state === 'RUNNING')
       : undefined);
     if (!device || !belongsToEndpoint(device) || device.getStatus().state !== 'RUNNING') {
       throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
@@ -240,9 +241,13 @@ function buildSharedVector(devices) {
     setRegisterArray: (...args) => call('setRegisterArray', args),
     readDeviceIdentification: (...args) => {
       const unitId = args[args.length - 1];
-      const device = byUnit.get(unitId)
-        || devices.find((candidate) => belongsToEndpoint(candidate)
-          && candidate.getStatus().state === 'RUNNING');
+      const device = resolveUnit(unitId)
+        || (unitId === undefined ? endpointDevices().find(
+          (candidate) => candidate.getStatus().state === 'RUNNING',
+        ) : undefined);
+      if (!device || device.getStatus().state !== 'RUNNING') {
+        throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
+      }
       return device?.createVector().readDeviceIdentification(...args);
     },
   };
