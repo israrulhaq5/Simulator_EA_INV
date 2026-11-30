@@ -133,17 +133,17 @@ test('legacy Knox Unit ID 3 migrates to 11 when it collides with Solis, and EMS 
   }
 });
 
-test('Knox Unit ID 3 is preserved when Solis was deliberately moved off Unit ID 3', async () => {
+test('Knox Unit ID 3 is preserved when Solis was deliberately moved to Unit ID 31', async () => {
   const saved = snapshot();
   const repos = memoryRepositories({
-    solis: { ...saved.solis, unitId: 30 },
+    solis: { ...saved.solis, unitId: 31 },
     knox: { ...saved.knox, unitId: 3 },
   });
   try {
     const results = await applyPersistedSettings(repos.settingsRepository, repos.deviceRepository);
     assert.equal(results.find((result) => result.key === 'knox').migratedUnitId, undefined);
     assert.equal(simulatorDevices.knox.getStatus().unitId, 3);
-    assert.equal(simulatorDevices.solis.getStatus().unitId, 30);
+    assert.equal(simulatorDevices.solis.getStatus().unitId, 31);
     assert.equal(repos.settingsWrites.knox, undefined, 'custom setting is not rewritten');
     assert.deepEqual(findUnitConflicts(), []);
   } finally {
