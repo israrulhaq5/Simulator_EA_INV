@@ -26,6 +26,7 @@ function requestLength(bytes) {
   if (bytes.length < 2) return null;
   switch (bytes[1]) {
     case 1: case 2: case 3: case 4: case 5: case 6: return 8;
+    case 43: return 7;
     case 15: case 16: return bytes.length >= 7 ? 9 + bytes[6] : null;
     default: return null;
   }
@@ -54,6 +55,16 @@ function respond(bytes, resolve) {
     const quantity = bytes.length >= 6 ? bytes.readUInt16BE(4) : 0;
     if ([1, 2, 3, 4, 5, 6].includes(fc) && bytes.length !== 8) exception(3);
     if ([1, 2, 3, 4, 15, 16].includes(fc) && address + quantity > 65536) exception(2);
+    if (fc === 43) {
+      if (bytes.length !== 7 || bytes[2] !== 0x0e || ![1, 2, 3].includes(bytes[3])) exception(3);
+      const objects = vector.readDeviceIdentification(bytes[3], bytes[4], unit);
+      const entries = Object.entries(objects)
+        .map(([id, value]) => [Number(id), Buffer.from(String(value), 'ascii')])
+        .filter(([id]) => id >= bytes[4] && (bytes[3] !== 1 || id <= 2));
+      const parts = [Buffer.from([43, 14, bytes[3], 1, 0, 0, entries.length])];
+      for (const [id, value] of entries) parts.push(Buffer.from([id, value.length]), value);
+      return frame(unit, Buffer.concat(parts));
+    }
     if (fc === 3 || fc === 4) {
       if (quantity < 1 || quantity > 125) exception(3);
       const values = (fc === 3 ? vector.getMultipleHoldingRegisters : vector.getMultipleInputRegisters)(address, quantity, unit);
@@ -76,6 +87,12 @@ function respond(bytes, resolve) {
         vector.setCoil(address, quantity === 0xff00, unit);
       } else vector.setRegister(address, quantity, unit);
       return Buffer.from(bytes);
+    }
+    if (fc === 15) {
+      const byteCount = Math.ceil(quantity / 8);
+      if (quantity < 1 || quantity > 1968 || bytes[6] !== byteCount || bytes.length !== 9 + byteCount) exception(3);
+      for (let i = 0; i < quantity; i += 1) vector.setCoil(address + i, Boolean(bytes[7 + (i >>> 3)] & (1 << (i % 8))), unit);
+      return frame(unit, bytes.subarray(1, 6));
     }
     if (fc === 16) {
       if (quantity < 1 || quantity > 123 || bytes[6] !== quantity * 2 || bytes.length !== 9 + quantity * 2) exception(3);
