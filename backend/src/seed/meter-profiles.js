@@ -261,7 +261,7 @@ const JANITZA_UMG96RME_PROFILE = P(
  'three-phase-ac','janitza-umg96-rm-e',26,[3],125,JANITZA_S2_REGISTERS,JANITZA_S2_VALUES);
 
 const JANITZA_PA_FIELDS = JANITZA_S2_FIELDS.map((field) => {
- const [address,key,name,sourceKey,unit,group] = field;
+ const [address,key,,,unit,group] = field;
  if(address===19086)return [address,key,'Reactive energy inductive L1','janitzaInductiveEnergyL1Varh',unit,group];
  if(address===19088)return [address,key,'Reactive energy inductive L2','janitzaInductiveEnergyL2Varh',unit,group];
  if(address===19090)return [address,key,'Reactive energy inductive L3','janitzaInductiveEnergyL3Varh',unit,group];
