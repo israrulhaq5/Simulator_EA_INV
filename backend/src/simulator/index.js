@@ -212,16 +212,23 @@ function modbusError(message, modbusErrorCode = 0x04) {
 /** Build a server vector that dispatches every request to the device whose
  *  configured unit ID matches the request, like a shared RS485 bus. */
 function buildSharedVector(devices) {
+  const endpointKey = portKeyOf(devices[0]);
+  const belongsToEndpoint = (candidate) => portKeyOf(candidate) === endpointKey;
   const call = (fnName, args) => {
     const unitId = args[args.length - 1];
-    // Resolve Unit IDs from live configuration so a single device can change
-    // its ID without restarting the listener used by the other devices.
+    // Resolve routing from live configuration, but never let a device that
+    // moved to another host:port continue answering on its previous listener.
     const wildcard = Number.isInteger(unitId) && unitId >= 1 && unitId <= 247
-      ? devices.find((candidate) => candidate.configuration.respondOnAnyUnitId === true
+      ? devices.find((candidate) => belongsToEndpoint(candidate)
+        && candidate.configuration.respondOnAnyUnitId === true
         && candidate.getStatus().state === 'RUNNING')
       : undefined;
-    const exact = devices.find((candidate) => candidate.configuration.unitId === unitId);
-    const device = wildcard || exact || (unitId === 0 ? devices[0] : undefined);
+    const exact = devices.find((candidate) => belongsToEndpoint(candidate)
+      && candidate.configuration.unitId === unitId);
+    const broadcast = unitId === 0
+      ? devices.find((candidate) => belongsToEndpoint(candidate))
+      : undefined;
+    const device = wildcard || exact || broadcast;
     if (!device || device.getStatus().state !== 'RUNNING') {
       throw modbusError(`No running simulated device on unit ${unitId}.`, 0x0b);
     }
@@ -239,9 +246,12 @@ function buildSharedVector(devices) {
     setRegister: (...args) => call('setRegister', args),
     setRegisterArray: (...args) => call('setRegisterArray', args),
     readDeviceIdentification: () => {
-      const wildcard = devices.find((candidate) => candidate.configuration.respondOnAnyUnitId === true
+      const wildcard = devices.find((candidate) => belongsToEndpoint(candidate)
+        && candidate.configuration.respondOnAnyUnitId === true
         && candidate.getStatus().state === 'RUNNING');
-      return (wildcard || devices[0])?.createVector().readDeviceIdentification();
+      const firstRunning = devices.find((candidate) => belongsToEndpoint(candidate)
+        && candidate.getStatus().state === 'RUNNING');
+      return (wildcard || firstRunning)?.createVector().readDeviceIdentification();
     },
   };
 }
