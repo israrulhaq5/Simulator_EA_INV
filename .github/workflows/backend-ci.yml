@@ -7,6 +7,7 @@ on:
     branches:
       - "orange-pi/sqlite"
       - "feat/portable-linux-simulator-package-20261129"
+      - "deploy/simulator-page-20261130"
   workflow_dispatch:
 
 concurrency:
