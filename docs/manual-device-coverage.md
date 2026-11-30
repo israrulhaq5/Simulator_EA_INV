@@ -56,6 +56,15 @@ The Knox profile now includes 105 base identity, PV-string, AC, energy and statu
 | Generic three-phase energy analyzer | The KLEA/POWYS family has its own profile. It is not assigned to the separately recorded generic analyzer (60–280 VAC/DC, 450 V / 5 A, DI, 92×92 mm cutout) because the available nameplate/model does not match. |
 | INV1–INV6 aggregation map | The Library workbook defines one FC03 4X slave with six 200-register FLOAT32 inverter blocks. It is retained as a candidate only: word order is explicitly unspecified, source Unit ID 1 conflicts with EM500, status/fault dictionaries and several units are missing, and the workbook does not define write function codes. |
 
+## Other Drive integration documents reviewed
+
+| Document | Scope decision |
+|---|---|
+| Device Connection Configuration Instructions | Provides communications and serial settings for Caterpillar EMCP4, ComAp InteliLite AMF20/25, DSE 7300/8610, Delta RPI MxA, Eaton SC200 and eGauge devices. It does not provide the complete per-model register addresses, data types and scales needed for new simulator profiles. |
+| SMA ClusterController Modbus technical information | Describes the ClusterController gateway and subordinate SMA profile assignment. The device-level SMA CORE1 register profile is already implemented; the gateway is not a separate inverter model in this farm. |
+| Sungrow Logger1000 User Manual | Describes Modbus server/client and data-transfer configuration for the logger, not a standalone inverter register map. The Sungrow inverter profile remains separate. |
+| ePowerControl / ePowerLog manuals | EMS/monitoring integration documentation; they do not supply a new model-specific inverter register table for this simulator. |
+
 ## Safety boundaries
 
 - Software simulation does not imply physical hardware commissioning.
@@ -89,7 +98,7 @@ The 21 profile definitions and generic simulator runtime are included in the SQL
 
 ## INV1–INV6 aggregation candidate map
 
-The Library workbook `INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx` defines one slave (source Unit ID 1), FC03 holding registers, and six 200-register inverter blocks. The common offsets include V1/V2/V3 at 2/4/6, phase currents at 8/10/12, active power at 14, PF at 18, frequency at 20, 20 PV-string voltage/current pairs from 56–135, status at 136 and configured capacity at 138. Each FLOAT32 value occupies two consecutive 16-bit registers with direct scale 1.0. The workbook explicitly states that byte/word order is not defined and lists ABCD/CDAB/BADC/DCBA as possibilities to verify. It also leaves status/fault dictionaries, efficiency/temperature units and some energy semantics unresolved; INV2 has irregular source addresses for String_A19/String_V20/String_A20. Its source Unit ID 1 conflicts with the existing EM500 profile. The complete evidence summary is retained in [inv1-inv6-aggregation.json](candidate-register-maps/inv1-inv6-aggregation.json). It is not activated, and no write functions are enabled.
+The primary candidate is `INV1_INV6_Modbus_Register_Datasheet_UPDATED_NO_SW_STS.xlsx`, generated from the latest corrected 993-row CSV. It defines one source slave (Unit ID 1), FC03 4X holding registers and six 200-register blocks: 2–139, 202–339, 402–539, 602–739, 802–939 and 1002–1139. It maps 56 parameters for INV1/INV2 and 58 for INV3–INV6; SW/STS are explicitly excluded. FLOAT32 values occupy two registers with direct scale 1.0, but byte/word order remains explicitly TBD (ABCD/CDAB/BADC/DCBA). DeviceStatus/FaultCode dictionaries, efficiency/temperature units and MY/YY energy semantics are unresolved. INV2 source addresses for String_A19 (5340) and String_A20 (5388) are irregular relative to the surrounding sequence. The source Unit ID 1 conflicts with the active EM500 profile, and the workbook marks access `rw` without defining write function codes, so no writes are enabled. The earlier `INV1_INV6_Modbus_Register_Datasheet_FINAL.xlsx` includes SW/STS and is superseded. A separate `INV1_INV6_Modbus_Slave_Register_Map.xlsx` uses a different 128-register-block, 1-based proposed layout; do not combine it with the corrected 200-register-block map. The complete evidence summary is retained in [inv1-inv6-aggregation.json](candidate-register-maps/inv1-inv6-aggregation.json). It remains candidate-only.
 
 ## Brand-neutral three-phase analyzer candidate map
 
