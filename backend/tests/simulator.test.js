@@ -104,6 +104,36 @@ test('EM500 simulator serves raw words that decode back with the EM500 profile',
   );
 });
 
+test('simulator communication diagnostics count Modbus requests per Slave ID and function code', () => {
+  const { instance } = device({
+    profile: EM500_PROFILE,
+    configuration: { unitId: 1, unitIds: [1, 36], updateIntervalMs: 60000 },
+  });
+  instance.tick();
+  const vector = instance.createVector();
+
+  vector.getMultipleHoldingRegisters(0x0002, 2, 1);
+  vector.setRegister(8448, 1, 36);
+  assert.throws(
+    () => vector.getMultipleInputRegisters(0x0002, 2, 36),
+    (error) => error.modbusErrorCode === 0x02,
+  );
+
+  const communication = instance.getStatus().communication;
+  assert.equal(communication.totalRequests, 3);
+  assert.equal(communication.successfulRequests, 2);
+  assert.equal(communication.failedRequests, 1);
+  assert.equal(communication.readRequests, 2);
+  assert.equal(communication.writeRequests, 1);
+  assert.equal(communication.perUnitId['1'].readRequests, 1);
+  assert.equal(communication.perUnitId['36'].writeRequests, 1);
+  assert.equal(communication.perUnitId['36'].failedRequests, 1);
+  assert.equal(communication.lastFunctionCode, 4);
+  assert.equal(communication.lastUnitId, 36);
+  assert.equal(communication.lastError.code, 'MODBUS_EXCEPTION_2');
+  assert.ok(communication.averageDurationMs >= 0);
+});
+
 test('Huawei simulator serves holding registers and accepts derating writes', async () => {
   const { instance } = device({
     profile: HUAWEI_SUN2000_PROFILE,
