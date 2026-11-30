@@ -15,6 +15,8 @@ function createGenericMeterModel(profile){
  janitzaTemperatureInput1C:31.2,janitzaTemperatureInput2C:32.1,
  janitzaDigitalInput1:1,janitzaDigitalInput2:0,janitzaDigitalInput3:1,janitzaDigitalInputsBinary:5,
  janitzaI5NotConnected:0,janitzaI6NotConnected:0,janitzaDigitalOutput3:0,janitzaDigitalOutput4:0,janitzaDigitalOutput5:0,
+ janitzaDigitalOutput3Condition:0,janitzaDigitalOutput4Condition:0,janitzaDigitalOutput5Condition:0,janitzaDigitalOutput6Condition:0,
+ janitzaDigitalInput4:0,janitzaI4Overrange:0,
  lovatoPhaseSequenceOk:1,lovatoPartialActiveImportKwh:1234.56,lovatoPartialActiveExportKwh:45.67,
  lovatoPartialReactiveImportKvarh:234.56,lovatoPartialReactiveExportKvarh:12.34,lovatoPartialApparentKvah:4567.89,
  lovatoHourMeterTotal:12345,lovatoHourMeterPartial:2345};

@@ -31,7 +31,7 @@ All devices share the configured TCP port (default 502) and use distinct Unit ID
 | 25 | Janitza UMG 96RM — 61 documented read-only FLOAT32 measurements, source doc 1.040.034.s, firmware 1.14+ |
 | 26 | Janitza UMG 96RM-E — 61 documented read-only FLOAT32 measurements, source doc 1.040.085.8.l, firmware 3.01+ / hardware 104 |
 | 27 | Janitza UMG 96-PA / UMG 96-PAMID+ — 61 documented read-only FLOAT32 measurements, source doc 2.061.029.2.e, firmware 3.0+ |
-| 28 | Janitza UMG 96RM-PN — 61 base measurements plus 14 read-only extension measurements from the PROFINET extension address list |
+| 28 | Janitza UMG 96RM-PN — 61 base measurements plus 24 read-only extension measurements from the PROFINET extension address list |
 | 29 | Lovato DMG210 — 44 read-only core measurement/counter definitions from DMG Modbus protocol I317 I GB 02_22; 1-based table addresses converted to zero-based wire offsets |
 | 30 | Lovato DMED330 — 46 read-only core measurement/energy definitions from DME Modbus protocol I315IGB08_22; 1-based table addresses converted to zero-based wire offsets |
 
@@ -50,7 +50,7 @@ The remaining Janitza candidate manuals are now integrated as separate selectabl
 - **UMG 96RM (Unit 25):** Library manual janitza-mal-umg96rm-en.pdf, document 1.040.034.s (07/2022), firmware 1.14+. Uses the 61-row measured-values FLOAT table at addresses 19000–19120.
 - **UMG 96RM-E (Unit 26):** Library manual janitza-mal-umg96rme-en.pdf, document 1.040.085.8.l (08/2021), firmware 3.01+ and hardware release 104. Its documented core measured-value table matches the 61-row UMG96RM map.
 - **UMG 96-PA / UMG 96-PAMID+ (Unit 27):** Library manual janitza-mal-umg96pa-fw3-en.pdf, document 2.061.029.2.e (06/2021), firmware 3.0+. It has 61 read-only FLOAT32 values; its starred per-phase energy aliases are mapped to inductive per-phase counters rather than the generic reactive total.
-- **UMG 96RM-PN (Unit 28):** Uses the UMG96RM base 61-row map plus 14 extension measurements from the UMG96RM-PN address list: I4/I5/I6 current, two temperature inputs, digital input states/flags and output 3–5 status.
+- **UMG 96RM-PN (Unit 28):** Uses the UMG96RM base 61-row map plus 24 extension read-only measurements from the UMG96RM-PN address list: I4/I5/I6 current, two temperature inputs, digital input states and bit fields, I4 overrange status, output 3–5 status and output-condition flags.
 
 All four profiles use the documented Motorola big-endian FLOAT32 representation and expose an FC03 read-only bank. The manuals also list FC04 as a supported slave function, but do not provide a separate measured-value address bank to duplicate; FC03 is the explicit simulator read path. No setup, parameter, remote output or control-write registers are enabled. RM-PN extension values are synthetic simulator values and do not constitute physical extension commissioning.
 

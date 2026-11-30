@@ -41,7 +41,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 | 25 | Janitza UMG 96RM energy analyzer (61 read-only FLOAT32 measurements) |
 | 26 | Janitza UMG 96RM-E energy analyzer (61 read-only FLOAT32 measurements) |
 | 27 | Janitza UMG 96-PA / UMG 96-PAMID+ energy analyzer (61 read-only FLOAT32 measurements) |
-| 28 | Janitza UMG 96RM-PN (61 base + 14 extension read-only measurements) |
+| 28 | Janitza UMG 96RM-PN (61 base + 24 extension read-only measurements) |
 | 29 | Lovato DMG210 digital multimeter (44 read-only measurements/counters) |
 | 30 | Lovato DMED330 digital energy meter (46 read-only measurements/counters) |
 

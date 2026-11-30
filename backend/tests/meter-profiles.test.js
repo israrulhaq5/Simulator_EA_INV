@@ -9,7 +9,7 @@ const {decodeRegister}=require('../src/modbus/register-decoder');
 
 test('twelve meter profiles validate and the complete device seed is included',()=>{
  for(const p of METER_SIMULATOR_PROFILES){const v=createRegisterProfileBodySchema.parse(p);assert.equal(v.registers.length,p.registers.length);assert.equal(new Set(v.registers.map(x=>x.key)).size,v.registers.length);}
- assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,75);assert.equal(LOVATO_DMG210_PROFILE.registers.length,44);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(METER_SIMULATOR_PROFILES.length,12);assert.equal(BUILTIN_PROFILES.length,28);
+ assert.equal(CN310_PROFILE.registers.length,34);assert.equal(WM15_PROFILE.registers.length,34);assert.equal(DJSF1352RN_PROFILE.registers.length,14);assert.equal(ISKRA_PROFILE.registers.length,73);assert.equal(KLEA_POWYS_PROFILE.registers.length,39);assert.equal(JANITZA_UMG96S2_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RM_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RME_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96PA_PROFILE.registers.length,61);assert.equal(JANITZA_UMG96RMPN_PROFILE.registers.length,85);assert.equal(LOVATO_DMG210_PROFILE.registers.length,44);assert.equal(LOVATO_DMED330_PROFILE.registers.length,46);assert.equal(METER_SIMULATOR_PROFILES.length,12);assert.equal(BUILTIN_PROFILES.length,28);
 });
 test('CN310 uses FC03 measurement addresses and documented scaling',()=>{
  const m=new Map(CN310_PROFILE.registers.map(r=>[r.key,r]));assert.deepEqual(CN310_PROFILE.metadata.simulator.readFunctionCodes,[3]);
@@ -84,13 +84,17 @@ test('remaining Janitza models use their model-specific read-only measurement ma
  assert.equal(JANITZA_UMG96PA_PROFILE.metadata.simulator.unitId,27);
  assert.equal(JANITZA_UMG96RMPN_PROFILE.metadata.simulator.unitId,28);
  const pa=new Map(JANITZA_UMG96PA_PROFILE.registers.map(r=>[r.key,r]));
- assert.equal(pa.get('reactive_energy_l1').address,19085);
+ assert.equal(pa.get('reactive_energy_l1').address,19086);
  assert.equal(JANITZA_UMG96PA_PROFILE.metadata.simulator.registerValues.reactive_energy_l1,'janitzaInductiveEnergyL1Varh');
  const pn=new Map(JANITZA_UMG96RMPN_PROFILE.registers.map(r=>[r.key,r]));
  assert.equal(pn.get('extension_i4_current').address,10000);
  assert.equal(pn.get('extension_temperature_2').address,10008);
  assert.equal(pn.get('extension_digital_input_1').address,10010);
  assert.equal(pn.get('extension_digital_output_5').address,20052);
+ assert.equal(pn.get('extension_digital_output_3_condition').address,10082);
+ assert.equal(pn.get('extension_digital_input_4_status').address,10135);
+ assert.equal(pn.get('extension_i4_overrange_status').address,10136);
+ assert.equal(pn.get('extension_digital_inputs_3_6_status').address,10138);
  const device=simulatorDevices['janitza-umg96-rm-pn'];device.state='RUNNING';device.tick();
  const values=new Map(device.getValues().map(v=>[v.registerKey,v.value]));
  assert.equal(values.get('extension_i4_current'),0.6);

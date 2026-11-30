@@ -292,13 +292,23 @@ const JANITZA_RMPN_EXTRA_FIELDS = [
  [20050,'extension_digital_output_3','Extension digital output 3 status','janitzaDigitalOutput3',null,'Digital I/O','UINT16'],
  [20051,'extension_digital_output_4','Extension digital output 4 status','janitzaDigitalOutput4',null,'Digital I/O','UINT16'],
  [20052,'extension_digital_output_5','Extension digital output 5 status','janitzaDigitalOutput5',null,'Digital I/O','UINT16'],
+ [10082,'extension_digital_output_3_condition','Condition digital output 3','janitzaDigitalOutput3Condition',null,'Digital I/O','INT16'],
+ [10083,'extension_digital_output_4_condition','Condition digital output 4','janitzaDigitalOutput4Condition',null,'Digital I/O','INT16'],
+ [10084,'extension_digital_output_5_condition','Condition digital output 5','janitzaDigitalOutput5Condition',null,'Digital I/O','INT16'],
+ [10085,'extension_digital_output_6_condition','Condition digital output 6','janitzaDigitalOutput6Condition',null,'Digital I/O','INT16'],
+ [10132,'extension_digital_input_1_status','Status digital input 1','janitzaDigitalInput1',null,'Digital I/O','INT16'],
+ [10133,'extension_digital_input_2_status','Status digital input 2','janitzaDigitalInput2',null,'Digital I/O','INT16'],
+ [10134,'extension_digital_input_3_status','Status digital input 3','janitzaDigitalInput3',null,'Digital I/O','INT16'],
+ [10135,'extension_digital_input_4_status','Status digital input 4','janitzaDigitalInput4',null,'Digital I/O','INT16'],
+ [10136,'extension_i4_overrange_status','Status overrange I4','janitzaI4Overrange',null,'Status','INT16'],
+ [10138,'extension_digital_inputs_3_6_status','Status digital inputs 3-6 bit field','janitzaDigitalInputsBinary',null,'Digital I/O','INT16'],
 ];
 const JANITZA_RMPN_EXTRA_REGISTERS = JANITZA_RMPN_EXTRA_FIELDS.map(([address,key,name,,unit,group,dataType]) =>
  R(address,key,name,dataType,1,unit,group,'HOLDING_REGISTER','BIG_ENDIAN'));
 const JANITZA_RMPN_REGISTERS = [...JANITZA_S2_REGISTERS,...JANITZA_RMPN_EXTRA_REGISTERS];
 const JANITZA_RMPN_VALUES = {
  ...JANITZA_S2_VALUES,
- ...Object.fromEntries(JANITZA_RMPN_EXTRA_FIELDS.map(([,key,,, , , ,sourceKey]) => [key,sourceKey])),
+ ...Object.fromEntries(JANITZA_RMPN_EXTRA_FIELDS.map((field) => [field[1],field[3]])),
 };
 const JANITZA_UMG96RMPN_PROFILE = P(
  'janitza-umg96-rm-pn','Janitza UMG 96RM-PN energy analyzer with PROFINET extension','Janitza','UMG 96RM + UMG 96RM-PN',
@@ -354,7 +364,7 @@ const LOVATO_DMG210_FIELDS = [
 ];
 const LOVATO_DMG210_REGISTERS = LOVATO_DMG210_FIELDS.map(([tableAddress,key,name,dataType,scale,unit,group]) =>
  R(tableAddress-1,key,name,dataType,scale,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
-const LOVATO_DMG210_VALUES = Object.fromEntries(LOVATO_DMG210_FIELDS.map(([,key,,,,,,sourceKey]) => [key,sourceKey]));
+const LOVATO_DMG210_VALUES = Object.fromEntries(LOVATO_DMG210_FIELDS.map((field) => [field[1],field[7]]));
 const LOVATO_DMG210_PROFILE = P(
  'lovato-dmg210','Lovato DMG210 digital multimeter','Lovato Electric','DMG210',
  'I317 I GB 02_22, DMG series Modbus communication protocol (07/02/2022), tables 2 and 3; DMG210 column',
@@ -411,7 +421,7 @@ const LOVATO_DMED330_FIELDS = [
 ];
 const LOVATO_DMED330_REGISTERS = LOVATO_DMED330_FIELDS.map(([tableAddress,key,name,dataType,scale,unit,group]) =>
  R(tableAddress-1,key,name,dataType,scale,unit,group,'INPUT_REGISTER','BIG_ENDIAN'));
-const LOVATO_DMED330_VALUES = Object.fromEntries(LOVATO_DMED330_FIELDS.map(([,key,,,,,,sourceKey]) => [key,sourceKey]));
+const LOVATO_DMED330_VALUES = Object.fromEntries(LOVATO_DMED330_FIELDS.map((field) => [field[1],field[7]]));
 const LOVATO_DMED330_PROFILE = P(
  'lovato-dmed330','Lovato DMED330 digital energy meter','Lovato Electric','DMED330',
  'I315IGB08_22, DME series Modbus communication protocol (23/08/2022), tables 2 and 4, DMED330 column',
