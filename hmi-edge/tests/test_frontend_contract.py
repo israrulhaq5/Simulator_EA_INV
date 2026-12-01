@@ -78,6 +78,22 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('No historian files were deleted.', installer)
 
 
+    def test_windows_installer_repairs_and_probes_each_existing_data_file(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        self.assertIn("function Repair-ExistingDataFileAccess([string]$Path)", installer)
+        self.assertIn("& takeown.exe /F $Path /A", installer)
+        self.assertIn("& icacls.exe $Path /reset /C", installer)
+        self.assertIn('& icacls.exe $Path /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" /C', installer)
+        self.assertIn("[System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)", installer)
+        self.assertIn("[System.IO.FileAttributes]::ReparsePoint", installer)
+        self.assertIn("[System.IO.FileAttributes]::Encrypted", installer)
+        config_repair = installer.index("Repair-ExistingDataFileAccess -Path $configPath")
+        token_repair = installer.index("Repair-ExistingDataFileAccess -Path $tokenPath")
+        config_read = installer.index('Get-Content -LiteralPath $configPath -Raw')
+        token_read = installer.index('Get-Content -LiteralPath $tokenPath -Raw')
+        self.assertLess(config_repair, config_read)
+        self.assertLess(token_repair, token_read)
+
     def test_windows_installer_quarantines_invalid_config_and_preserves_token(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         self.assertIn('ConvertFrom-Json -ErrorAction Stop', installer)
