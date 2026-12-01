@@ -129,7 +129,7 @@ test('offline configured generator is partial and is never replaced with zero', 
   input.$CONFIG.ANALYZER = 2;
   input.$Gen._commStatus = 0;
   const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power, 120);
+  assert.equal(result.payload.values.grid_power.value, 120);
   assert.equal(result.payload.values.generator_power, undefined);
   assert.equal(result.payload.values.load_power, undefined);
   assert.equal(result.payload.quality, 'partial');
