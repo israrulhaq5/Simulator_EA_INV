@@ -191,5 +191,36 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("HMI AIO.hwdev", drive_assets)
 
 
+    def test_haiwell_push_template_matches_native_pv_dg_tag_contract(self):
+        script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
+        documented = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
+        mapping = (ROOT / "docs" / "HAIWELL-TAG-MAPPING.md").read_text(encoding="utf-8")
+        self.assertEqual(script, documented)
+        for required in (
+            "var HMI_MAPPING_CONFIRMED = false;",
+            "var INVERTER_MAPPING_CONFIRMED = false;",
+            "$CONFIG.ANALYZER",
+            "$Wapda.TARIFF_STATUS",
+            "$Wapda._commStatus",
+            "$Gen._commStatus",
+            "$GRID.PT",
+            "$GEN.PT",
+            "$INV_DATA.INV1_P",
+            "$INV_DATA.INV6_P",
+            "INV_DATA.INV1_Data_Valid",
+            "Grid_IMP",
+            "Grid_EXP",
+            "Common.Ajax(options)",
+        ):
+            self.assertIn(required, script)
+        self.assertNotRegex(script, r"\$GEN1\.")
+        self.assertNotRegex(script, r"\$GEN2\.")
+        self.assertNotIn("$GRID.E_IMP", script)
+        self.assertNotIn("$GRID.E_EXP", script)
+        self.assertIn("initial provisional scales", mapping)
+        self.assertIn("TARIFF_STATUS", mapping)
+        self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
