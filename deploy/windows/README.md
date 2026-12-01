@@ -162,4 +162,4 @@ Interpretation:
 - **RepliesSent greater than 0:** the simulator transmitted replies; inspect the COM4 receive path and RS485 direction if Modbus Poll still times out.
 - **ModbusExceptions greater than 0:** the request reached the simulator, but the requested function/register range was rejected.
 
-The output includes COM3/COM4 PnP IDs and adapter VID/PID/serial numbers where available. Do not infer that COM3 and COM4 are separate adapters from their port numbers alone.
+The output includes COM3/COM4 PnP IDs and adapter VID/PID/serial numbers where available. Do not infer that COM3 and COM4 are separate adapters from their port numbers alone. The RX/CRC/Slave-ID wire counters require the diagnostics-enabled application release; if an older pinned release is installed, the script will explicitly report that those counters are unavailable. Upgrade the application only after its exact-head Mac CI is green.
