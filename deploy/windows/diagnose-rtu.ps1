@@ -98,6 +98,8 @@ switch ([string]$settings.parity) {
     'odd'  { $parityCode = 'O' }
 }
 $lineFormat = "8$parityCode$($settings.stopBits)"
+$initialTotalRequests = Get-NumberValue -Object $before.communication -Name 'totalRequests'
+$initialFailedRequests = Get-NumberValue -Object $before.communication -Name 'failedRequests'
 [pscustomobject]@{
     Profile = $Profile
     State = $before.state
@@ -109,8 +111,8 @@ $lineFormat = "8$parityCode$($settings.stopBits)"
     StopBits = $settings.stopBits
     ConfiguredSlaveIDs = (@($settings.unitIds) -join ',')
     ActiveSlaveIDs = (@($before.activeUnitIds) -join ',')
-    TotalRequests = Get-NumberValue -Object $before.communication -Name 'totalRequests'
-    FailedRequests = Get-NumberValue -Object $before.communication -Name 'failedRequests'
+    TotalRequests = $initialTotalRequests
+    FailedRequests = $initialFailedRequests
 } | Format-List
 
 if ($Profile -eq 'solis' -and [string]$settings.parity -ne 'none') {
