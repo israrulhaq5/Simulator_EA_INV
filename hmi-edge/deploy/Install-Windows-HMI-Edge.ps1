@@ -203,7 +203,8 @@ try {
         "docs/HAIWELL_AJAX_INTEGRATION.js",
         "tests/test_app.py",
         "tests/test_frontend_contract.py",
-        "deploy/Start-Windows-HMI-Edge.ps1"
+        "deploy/Start-Windows-HMI-Edge.ps1",
+        "deploy/Install-Windows-HMI-Edge.ps1"
     )
     foreach ($relative in $files) {
         $destination = Join-Path $StagingRoot $relative
