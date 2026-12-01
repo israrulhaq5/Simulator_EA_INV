@@ -24,6 +24,11 @@ Automatrix HMI Edge is a standalone monitoring dashboard and historian. It is se
 **Haiwell HMI:** 192.168.100.139  
 **HMI WebView:** http://192.168.100.189:8082/
 
+Browser access:
+- Windows host itself: http://127.0.0.1:8082/
+- Haiwell HMI at 192.168.100.139: http://192.168.100.189:8082/
+- The current WebView allowlist permits only 127.0.0.1 and 192.168.100.139. Other browser clients must be added by exact IP; do not open the full LAN subnet.
+
 | Listener | Bind | Port | Access |
 |---|---|---:|---|
 | Administration | 127.0.0.1 | 18080 | Local PC only |
