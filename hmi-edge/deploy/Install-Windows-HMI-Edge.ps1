@@ -301,7 +301,7 @@ try {
     if (Test-Path -LiteralPath $configPath) {
         try {
             $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -ErrorAction Stop
-            if ($null -eq $config -or $config -is [System.Array] -or $config -is [string]) {
+            if ($config -isnot [System.Management.Automation.PSCustomObject]) {
                 throw "Configuration root must be a JSON object."
             }
         }
@@ -328,7 +328,9 @@ try {
         # If the JSON file was damaged, reuse the separately protected token file
         # so the Haiwell script does not need to be reconfigured unnecessarily.
         if (Test-Path -LiteralPath $tokenPath) {
-            $storedToken = (Get-Content -LiteralPath $tokenPath -Raw -ErrorAction SilentlyContinue).Trim()
+            $storedToken = ""
+            try { $storedToken = [string](Get-Content -LiteralPath $tokenPath -Raw -ErrorAction Stop) } catch {}
+            $storedToken = $storedToken.Trim()
             if ($storedToken.Length -ge 32 -and $storedToken.Length -le 128) {
                 $Token = $storedToken
             }
