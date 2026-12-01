@@ -133,7 +133,15 @@ class EdgeTests(unittest.TestCase):
             cfg = dict(config.get())
             cfg.update({"mode": "hmi_push", "ingest_token": "edge-token-123456789"})
             config.save(cfg)
-            self.assertEqual(stat.S_IMODE((Path(tmp) / "config.json").stat().st_mode), 0o600)
+            config_path = Path(tmp) / "config.json"
+            if os.name == "posix":
+                self.assertEqual(stat.S_IMODE(config_path.stat().st_mode), 0o600)
+            else:
+                # Windows does not expose POSIX 0600 mode bits through st_mode.
+                # The Windows installer enforces a SYSTEM/Administrators-only
+                # NTFS ACL on the persistent historian data directory.
+                self.assertTrue(config_path.is_file())
+                self.assertEqual(config.get()["ingest_token"], "edge-token-123456789")
             store = app.HistoryStore(Path(tmp) / "history.sqlite3")
             poller = app.Poller(config, store)
             payload = {"site": "Test", "source": "Haiwell-HMI", "timestamp": int(time.time() * 1000),
