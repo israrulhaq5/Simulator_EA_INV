@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SourceCommit = "c168b705aad063d791f35d4e8078270db485a211"
+$SourceCommit = "1882783b664b3b69573b621131c11fcab6d5b55e"
 $Repository = "israrulhaq5/Simulator_EA_INV"
 $InstallRoot = Join-Path $env:ProgramFiles "Automatrix\HMI Edge"
 $DataRoot = "C:\ProgramData\Automatrix\HMI-Edge\Data"
@@ -289,183 +289,7 @@ try {
 
     if (Test-Path -LiteralPath $ActiveReleaseFile) {
         $PreviousRelease = (Get-Content -LiteralPath $ActiveReleaseFile -Raw).Trim()
-        if ($PreviousRelease -notmatch '^[0-9a-f]{40}    $configPath = Join-Path $DataRoot "config.json"
-    $tokenPath = Join-Path $DataRoot "hmi-ingest-token.txt"
-    if (Test-Path -LiteralPath $configPath) {
-        try {
-            $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -ErrorAction Stop
-            if ($config -isnot [System.Management.Automation.PSCustomObject]) {
-                throw "Configuration root must be a JSON object."
-            }
-        }
-        catch {
-            # Preserve malformed configuration for diagnosis; never destroy the only
-            # copy. HMI Push mode does not depend on the old Modbus register map.
-            $quarantinePath = "$configPath.invalid.$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
-            try {
-                Move-Item -LiteralPath $configPath -Destination $quarantinePath -ErrorAction Stop
-            }
-            catch {
-                throw "Existing HMI Edge config.json is invalid and could not be preserved. No config was overwritten."
-            }
-            Write-Step ("Invalid config preserved as " + (Split-Path -Leaf $quarantinePath) + "; creating a clean HMI Push config.")
-            $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
-        }
-    }
-    else {
-        $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
-    }
-
-    $Token = [string]$config.ingest_token
-    if ([string]::IsNullOrWhiteSpace($Token) -or $Token.Length -lt 32) {
-        # If the JSON file was damaged, reuse the separately protected token file
-        # so the Haiwell script does not need to be reconfigured unnecessarily.
-        if (Test-Path -LiteralPath $tokenPath) {
-            $storedToken = ""
-            try { $storedToken = [string](Get-Content -LiteralPath $tokenPath -Raw -ErrorAction Stop) } catch {}
-            $storedToken = $storedToken.Trim()
-            if ($storedToken.Length -ge 32 -and $storedToken.Length -le 128) {
-                $Token = $storedToken
-            }
-        }
-    }
-    if ([string]::IsNullOrWhiteSpace($Token) -or $Token.Length -lt 32) {
-        $Token = New-StrongToken
-    }
-    Set-JsonProperty -Object $config -Name "mode" -Value "hmi_push"
-    Set-JsonProperty -Object $config -Name "ingest_token" -Value $Token
-    Set-JsonProperty -Object $config -Name "hmi_stale_seconds" -Value 30
-    $configTemp = "$configPath.new"
-    $configJson = $config | ConvertTo-Json -Depth 20
-    $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
-    [System.IO.File]::WriteAllText($configTemp, $configJson, $utf8NoBom)
-    Move-Item -LiteralPath $configTemp -Destination $configPath -Force
-    Set-Content -LiteralPath $tokenPath -Value $Token -Encoding ASCII -NoNewline
-
-    Write-Step "Installing a versioned release. Existing SQLite history is preserved..."
-    $releasePath = Join-Path $ReleaseRoot $SourceCommit
-    if (Test-Path -LiteralPath $releasePath) {
-        Remove-Item -LiteralPath $releasePath -Recurse -Force
-    }
-    New-Item -ItemType Directory -Path $releasePath -Force | Out-Null
-    Copy-Item -Path (Join-Path $StagingRoot "*") -Destination $releasePath -Recurse -Force
-
-    $startScriptSource = Join-Path $releasePath "deploy\Start-Windows-HMI-Edge.ps1"
-    Copy-Item -LiteralPath $startScriptSource -Destination $StartScriptPath -Force
-    $parseTokens = $null
-    $parseErrors = $null
-    [System.Management.Automation.Language.Parser]::ParseFile($StartScriptPath, [ref]$parseTokens, [ref]$parseErrors) | Out-Null
-    if ($parseErrors.Count -gt 0) {
-        $parseMessages = ($parseErrors | ForEach-Object { $_.Message }) -join "; "
-        throw "Windows startup supervisor PowerShell syntax is invalid: $parseMessages"
-    }
-    Set-Content -LiteralPath $PythonPathFile -Value $PythonExe -Encoding UTF8
-
-    foreach ($port in @(18080, 8081, 8082)) {
-        if (Test-PortListening -Port $port) {
-            $owner = Get-ListeningOwner -Port $port
-            throw "Required Historian port $port is already in use by PID $owner. No unrelated process was stopped."
-        }
-    }
-
-    Write-Step "Configuring HMI-only firewall access..."
-    Get-NetFirewallRule -DisplayName $FirewallIngest -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    Get-NetFirewallRule -DisplayName $FirewallView -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -DisplayName $FirewallIngest -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8081 -RemoteAddress $HmiIP -Profile Any | Out-Null
-    New-NetFirewallRule -DisplayName $FirewallView -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8082 -RemoteAddress $HmiIP -Profile Any | Out-Null
-
-    Write-Step "Registering automatic startup and crash-restart task..."
-    Set-Content -LiteralPath $ActiveReleaseFile -Value $SourceCommit -Encoding ASCII
-    $powerShellExe = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
-    $actionArgs = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $StartScriptPath + '"'
-    $action = New-ScheduledTaskAction -Execute $powerShellExe -Argument $actionArgs -WorkingDirectory $InstallRoot
-    $trigger = New-ScheduledTaskTrigger -AtStartup
-    $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description "Automatrix HMI Edge historian; LAN listeners restricted to the Haiwell HMI." -Force | Out-Null
-    Start-ScheduledTask -TaskName $TaskName
-
-    Write-Step "Waiting for the three listeners and checking the read-only dashboard..."
-    $ready = $false
-    $deadline = (Get-Date).AddSeconds(45)
-    while ((Get-Date) -lt $deadline) {
-        try {
-            $health = Invoke-RestMethod -Uri "http://127.0.0.1:8082/api/health" -TimeoutSec 3
-            if ($health.ok -eq $true) { $ready = $true; break }
-        }
-        catch {}
-        Start-Sleep -Seconds 2
-    }
-    if (-not $ready) { throw "Historian WebView did not become healthy. Check the log under $LogRoot." }
-
-    $viewStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/" -Method Get
-    if ($viewStatus -ne 200) { throw "Read-only WebView page returned HTTP $viewStatus." }
-    $status = Invoke-RestMethod -Uri "http://127.0.0.1:8082/api/status" -TimeoutSec 5
-    if ($status.mode -ne "hmi_push") { throw "Historian did not start in HMI Push mode." }
-
-    $readOnlyStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Get
-    if ($readOnlyStatus -ne 404) { throw "Read-only WebView unexpectedly exposed configuration (HTTP $readOnlyStatus)." }
-    $postStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Post -Body "{}"
-    if ($postStatus -ne 405) { throw "Read-only WebView accepted a POST request (HTTP $postStatus)." }
-
-    $ingestBody = '{"timestamp":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + ',"values":{"deployment_probe":1}}'
-    $ingestStatus = Get-HttpStatus -Uri "http://127.0.0.1:8081/api/ingest" -Method Post -Body $ingestBody
-    if ($ingestStatus -ne 401) { throw "HMI ingest endpoint did not reject a request without its token (HTTP $ingestStatus)." }
-
-    $dbPath = Join-Path $DataRoot "history.sqlite3"
-    $dbCheck = "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute('PRAGMA quick_check').fetchone()[0]; c.close(); print(r); sys.exit(0 if r=='ok' else 1)"
-    & $PythonExe -c $dbCheck $dbPath
-    if ($LASTEXITCODE -ne 0) { throw "SQLite PRAGMA quick_check failed." }
-
-    foreach ($port in @(8081, 8082)) {
-        if (-not (Test-PortListening -Port $port)) { throw "Historian listener $port is not active." }
-    }
-    if (-not (Test-PortListening -Port 18080)) { throw "Local-only administration listener 18080 is not active." }
-
-    foreach ($port in @(8080, 502)) {
-        if ($simulatorBefore[$port] -and -not (Test-PortListening -Port $port)) {
-            throw "Existing Simulator listener $port was active before deployment but is no longer listening. Investigate before using the system."
-        }
-    }
-
-    $InstallCommitted = $true
-    Write-Host ""
-    Write-Host "AUTOMATRIX HMI EDGE: READY" -ForegroundColor Green
-    Write-Host ("WebView:   http://" + $ServerIP + ":8082/")
-    Write-Host ("HMI Push:  http://" + $ServerIP + ":8081/api/ingest")
-    Write-Host "Admin:     http://127.0.0.1:18080/ (this PC only)"
-    Write-Host "SQLite:    PRAGMA quick_check PASS"
-    Write-Host "Mode:      HMI Push; waiting for first real HMI payload"
-    Write-Host "Simulator: existing ports 8080 and 502 were not changed"
-    Write-Host "HMI API token (copy for the Haiwell script):" -ForegroundColor Yellow
-    Write-Host $Token -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host ("Log: " + $LogRoot + "\hmi-edge.log")
-}
-catch {
-    Write-Host ("INSTALLATION FAILED: " + $_.Exception.Message) -ForegroundColor Red
-    if (-not $InstallCommitted) {
-        if ($PreviousRelease) {
-            Set-Content -LiteralPath $ActiveReleaseFile -Value $PreviousRelease -Encoding ASCII
-            if ($TaskWasPresent) {
-                try {
-                    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-                    Start-Sleep -Seconds 2
-                    Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-                } catch {}
-            }
-        }
-        elseif (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
-            Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-            Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
-        }
-    }
-    throw
-}
-finally {
-    Remove-Item -LiteralPath $StagingRoot -Recurse -Force -ErrorAction SilentlyContinue
-}
-) { $PreviousRelease = $null }
+        if ($PreviousRelease -notmatch '^[0-9a-f]{40}$') { $PreviousRelease = $null }
     }
 
     # Stop our own service before changing data-file ownership or ACLs. SQLite
@@ -571,17 +395,6 @@ finally {
         throw "Windows startup supervisor PowerShell syntax is invalid: $parseMessages"
     }
     Set-Content -LiteralPath $PythonPathFile -Value $PythonExe -Encoding UTF8
-
-    Write-Step "Stopping only the previous Automatrix HMI Edge scheduled task, if present..."
-    $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    if ($existingTask) {
-        $TaskWasPresent = $true
-        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-        $deadline = (Get-Date).AddSeconds(20)
-        while ((Get-Date) -lt $deadline -and ((Test-PortListening -Port 18080) -or (Test-PortListening -Port 8081) -or (Test-PortListening -Port 8082))) {
-            Start-Sleep -Milliseconds 500
-        }
-    }
 
     foreach ($port in @(18080, 8081, 8082)) {
         if (Test-PortListening -Port $port) {
