@@ -544,7 +544,7 @@ try {
         throw 'Run this upgrade from an elevated PowerShell window (Run as Administrator).'
     }
 
-    foreach ($requiredPath in @($App, $Node, $Npm, $ServiceEnv, $WrapperExe, $WrapperXml, $WindowsHostScript)) {
+    foreach ($requiredPath in @($App, $Node, $ServiceEnv, $WrapperExe, $WrapperXml, $WindowsHostScript)) {
         if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf) -and $requiredPath -ne $App) {
             throw "Required existing Windows installation file not found: $requiredPath"
         }
@@ -716,7 +716,7 @@ try {
     Push-Location (Join-Path $Stage 'frontend')
     try {
         Invoke-Native -Executable $Node -Arguments @($NpmCli, 'ci', '--no-audit', '--no-fund') -Label 'Frontend npm install'
-        Invoke-Native -Executable $Npm -Arguments @('run', 'build') -Label 'Frontend production build'
+        Invoke-Native -Executable $Node -Arguments @($NpmCli, 'run', 'build') -Label 'Frontend production build'
     } finally {
         Pop-Location
     }

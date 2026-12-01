@@ -25,7 +25,7 @@ The deployment branch contains the upgrade script. It fetches the dedicated rele
 - Service entry point: `windows-host.js`
 - Application directory: `C:\ProgramData\Automatrix\Simulator\app`
 - Bundled runtime: `runtime\node.exe` — Node.js `v22.23.5`
-- Bundled npm: `runtime\npm.cmd` — npm 10+
+- Bundled npm CLI: `runtime\node_modules\npm\bin\npm-cli.js` — npm 10+
 - Persistent SQLite database: `data\zero-export.sqlite`
 - Dashboard: `http://192.168.100.189:8080/simulator`
 - Backend API: `127.0.0.1:3001` only
@@ -63,6 +63,10 @@ Run from 64-bit Windows PowerShell 5.1 or later, elevated with **Run as Administ
 - Ensure enough free disk space for the staged application build, database backup, and retained rollback directory.
 
 The script also checks the WinSW XML still launches `windows-host.js` and loads `service.env`, verifies `APP_DIR`, validates API/UI/Modbus ports 3001/8080/502, checks local interface binding addresses, and confirms the CORS list permits the dashboard origin.
+
+## Windows PowerShell 5.1 process handling
+
+The upgrade invokes the bundled npm CLI through `runtime\node.exe` rather than launching `npm.cmd` as a native PowerShell command. Standard output and standard error are drained separately through .NET process streams, and the process exit code is checked directly. This avoids Windows PowerShell 5.1 converting ordinary npm diagnostic output on standard error into a terminating `NativeCommandError`.
 
 ## Run the upgrade
 
