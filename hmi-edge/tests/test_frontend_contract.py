@@ -55,8 +55,11 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
+        acl_reset = '& icacls.exe $DataRoot /reset /T /C'
         acl_command = '& icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C'
+        self.assertIn(acl_reset, installer)
         self.assertIn(acl_command, installer)
+        self.assertLess(installer.index(acl_reset), installer.index(acl_command))
         self.assertLess(installer.index(acl_command), installer.index('[System.IO.File]::WriteAllText($configTemp'))
 
 
@@ -64,10 +67,12 @@ class FrontendContractTests(unittest.TestCase):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         stop = installer.index('Stop-ScheduledTask -TaskName $TaskName')
         ownership = installer.index('& takeown.exe /F $DataRoot /R /A /D Y')
+        acl_reset = installer.index('& icacls.exe $DataRoot /reset /T /C')
         acl = installer.index('& icacls.exe $DataRoot /inheritance:r')
-        quarantine = installer.index('Move-Item -LiteralPath $configPath -Destination $quarantinePath')
+        quarantine = installer.index('[System.IO.File]::Copy($configPath, $quarantinePath, $false)')
         self.assertLess(stop, ownership)
-        self.assertLess(ownership, acl)
+        self.assertLess(ownership, acl_reset)
+        self.assertLess(acl_reset, acl)
         self.assertLess(acl, quarantine)
         self.assertIn('The service was not stopped; no data ACL was changed.', installer)
         self.assertIn('No historian files were deleted.', installer)
@@ -77,11 +82,14 @@ class FrontendContractTests(unittest.TestCase):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         self.assertIn('ConvertFrom-Json -ErrorAction Stop', installer)
         self.assertIn('$quarantinePath = "$configPath.invalid.', installer)
-        self.assertIn('Move-Item -LiteralPath $configPath -Destination $quarantinePath -ErrorAction Stop', installer)
-        self.assertIn('Invalid config preserved as ', installer)
+        self.assertIn('[System.IO.File]::Copy($configPath, $quarantinePath, $false)', installer)
+        self.assertIn('Get-FileHash -LiteralPath $configPath -Algorithm SHA256', installer)
+        self.assertIn('Get-FileHash -LiteralPath $quarantinePath -Algorithm SHA256', installer)
+        self.assertIn('Invalid config preserved and SHA-256 verified as ', installer)
+        self.assertNotIn('Move-Item -LiteralPath $configPath -Destination $quarantinePath', installer)
         self.assertIn('if (Test-Path -LiteralPath $tokenPath)', installer)
         self.assertIn('hmi-ingest-token.txt', installer)
-        self.assertIn('No config was overwritten.', installer)
+        self.assertIn('Original config was not overwritten.', installer)
 
 
     def test_windows_http_verification_preserves_explicit_http_method(self):
