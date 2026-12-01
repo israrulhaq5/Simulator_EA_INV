@@ -182,7 +182,6 @@ class FrontendContractTests(unittest.TestCase):
             "docs/hmi-edge/DRIVE_ASSETS.md",
             "192.168.100.189:8081",
             "192.168.100.189:8082",
-            "127.0.0.1:8082",
             "127.0.0.1:18080",
         ):
             self.assertIn(required, root_readme)
@@ -197,7 +196,10 @@ class FrontendContractTests(unittest.TestCase):
         script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
         documented = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
         mapping = (ROOT / "docs" / "HAIWELL-TAG-MAPPING.md").read_text(encoding="utf-8")
+        module_readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertEqual(script, documented)
+        self.assertIn("127.0.0.1:8082", module_readme)
+        self.assertIn("192.168.100.139", module_readme)
         for required in (
             "var HMI_MAPPING_CONFIRMED = false;",
             "var INVERTER_MAPPING_CONFIRMED = false;",
