@@ -104,9 +104,16 @@ class WindowsDeploymentContractTests(unittest.TestCase):
         self.assertIn("HMI_EDGE_TOKEN_FILE", deploy)
         self.assertIn("Refusing to print the HMI Push token into GitHub Actions logs", deploy)
         self.assertIn("chmod 600", deploy)
+        self.assertIn("HMI_PUSH_TOKEN=[redacted]", deploy)
+        self.assertIn("43,128", deploy)
+        self.assertIn("BatchMode=yes", deploy)
         self.assertIn("[deploy-windows]", workflow)
         self.assertIn("runs-on: [self-hosted, macOS, ARM64]", workflow)
-        self.assertIn("HMI_PUSH_TOKEN_FILE", workflow)
+        self.assertIn("hmi-push-token.rsa-oaep", workflow)
+        self.assertIn("pkeyutl -encrypt", workflow)
+        self.assertIn("rsa_oaep_md:sha256", workflow)
+        self.assertIn("upload-artifact@v4", workflow)
+        self.assertIn("RUNNER_TEMP/hmi-edge-push-token.txt", workflow)
 
     def test_windows_acceptance_checks_simulator_and_firewall(self):
         acceptance = (ROOT / "windows" / "Test-WindowsDeployment.ps1").read_text(encoding="utf-8")

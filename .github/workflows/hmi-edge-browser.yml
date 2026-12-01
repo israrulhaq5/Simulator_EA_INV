@@ -98,7 +98,7 @@ jobs:
           test "$(uname -s)" = Darwin
           test "$(uname -m)" = arm64
           result=$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$HMI_EDGE_SSH_TARGET" 'powershell.exe -NoProfile -Command "[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"')
-          result=$(printf '%s' "$result" | tr -d '\\r' | tail -n 1)
+          result=$(printf '%s' "$result" | tr -d '\r' | tail -n 1)
           if [ "$result" != "True" ]; then
             echo "SSH reached Windows but the session is not elevated; no deployment changes were made." >&2
             exit 1
@@ -108,9 +108,38 @@ jobs:
         env:
           HMI_EDGE_SSH_TARGET: ${{ vars.HMI_EDGE_SSH_TARGET || '192.168.100.189' }}
           HMI_EDGE_SOURCE_DIR: ${{ github.workspace }}/hmi-edge
+          HMI_EDGE_TOKEN_FILE: ${{ runner.temp }}/hmi-edge-push-token.txt
         run: |
           set -euo pipefail
-          TOKEN_FILE="$HOME/.config/automatrix/hmi-edge-token-20261201.txt"
-          HMI_EDGE_TOKEN_FILE="$TOKEN_FILE" bash hmi-edge/windows/deploy_from_mac.sh
-          echo "HMI_PUSH_TOKEN_FILE=$TOKEN_FILE"
-          echo "The token is stored on this Mac with mode 0600; it is not printed or uploaded."
+          bash hmi-edge/windows/deploy_from_mac.sh
+          echo "Windows installation completed; token is held only in runner temp with mode 0600."
+
+      - name: Encrypt owner token for one-time handoff
+        env:
+          TOKEN_FILE: ${{ runner.temp }}/hmi-edge-push-token.txt
+        run: |
+          set -euo pipefail
+          test -s "$TOKEN_FILE"
+          HANDOFF_DIR="$RUNNER_TEMP/hmi-edge-token-handoff"
+          mkdir -p "$HANDOFF_DIR"
+          chmod 700 "$HANDOFF_DIR"
+          openssl pkeyutl -encrypt -pubin -inkey hmi-edge/windows/handoff-public.pem -in "$TOKEN_FILE" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -out "$HANDOFF_DIR/hmi-push-token.rsa-oaep"
+          chmod 600 "$HANDOFF_DIR/hmi-push-token.rsa-oaep"
+          openssl dgst -sha256 -r "$TOKEN_FILE" | awk '{print "HMI_PUSH_TOKEN_SHA256=" $1}'
+          rm -f "$TOKEN_FILE"
+
+      - name: Upload encrypted owner token handoff
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmi-edge-owner-token-encrypted-${{ github.sha }}
+          path: ${{ runner.temp }}/hmi-edge-token-handoff/hmi-push-token.rsa-oaep
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Remove plaintext and encrypted token handoff files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/hmi-edge-push-token.txt"
+          rm -rf "$RUNNER_TEMP/hmi-edge-token-handoff"

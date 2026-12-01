@@ -25,8 +25,8 @@ test -f "$SOURCE_ROOT/windows/Install-HmiEdge.ps1"
 mkdir -p "$TMP_ROOT/$STAGE_NAME"
 cp -R "$SOURCE_ROOT/." "$TMP_ROOT/$STAGE_NAME/"
 
-SSH_ARGS=()
-SCP_ARGS=()
+SSH_ARGS=(-o BatchMode=yes -o ConnectTimeout=10)
+SCP_ARGS=(-o BatchMode=yes -o ConnectTimeout=10)
 if [[ -n "$SSH_KEY" ]]; then
   SSH_ARGS+=(-i "$SSH_KEY")
   SCP_ARGS+=(-i "$SSH_KEY")
@@ -44,13 +44,16 @@ if [ -n "${HMI_EDGE_TOKEN_FILE:-}" ]; then
     SSH_STATUS=$?
   fi
   TOKEN=$(printf '%s\n' "$REMOTE_OUTPUT" | tr -d '\r' | sed -n 's/^HMI_PUSH_TOKEN=//p' | tail -n 1)
+  REMOTE_OUTPUT=$(printf '%s\n' "$REMOTE_OUTPUT" | sed -E 's/^HMI_PUSH_TOKEN=.*/HMI_PUSH_TOKEN=[redacted]/')
+  if [[ ! "$TOKEN" =~ ^[A-Za-z0-9_-]{43,128}$ ]]; then
+    TOKEN=""
+  fi
   if [ -n "$TOKEN" ]; then
     TOKEN_DIR=$(dirname "$HMI_EDGE_TOKEN_FILE")
     mkdir -p "$TOKEN_DIR"
     chmod 700 "$TOKEN_DIR"
     (umask 077; printf '%s\n' "$TOKEN" > "$HMI_EDGE_TOKEN_FILE")
     chmod 600 "$HMI_EDGE_TOKEN_FILE"
-    REMOTE_OUTPUT=$(printf '%s\n' "$REMOTE_OUTPUT" | sed "s/HMI_PUSH_TOKEN=$TOKEN/HMI_PUSH_TOKEN=[saved securely]/g")
   fi
   printf '%s\n' "$REMOTE_OUTPUT"
   if [ "$SSH_STATUS" -ne 0 ]; then
