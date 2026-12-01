@@ -8,7 +8,9 @@ This performs an in-place application upgrade of the existing Windows installati
 - Exact application commit: `4f1ba7c36c667aad931676672f619519bcb14947`
 - PR #33: merged into `deploy/simulator-page-20261130`.
 - Exact-merge-commit self-hosted Mac CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808)
+- Exact deployment-pin regression CI: [run 46625173857 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46625173857)
 - Verified on the exact release commit: backend lint and regression tests, PowerShell 7.7.0 AST validation, built-in SQLite runtime smoke test, React production build, Chromium and Playwright UI acceptance.
+- Final pin/documentation regression run: 212/212 backend tests passed; PowerShell AST and Chromium/Playwright passed.
 
 The immutable release branch was created from the tested merge commit. The deployment script pins both the release branch and full SHA and refuses to proceed if the fetched branch head differs.
 

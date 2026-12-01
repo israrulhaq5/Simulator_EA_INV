@@ -12,12 +12,14 @@ PR #33 completed the RTU configuration backup/recovery work and was merged. The 
 
 - PR #33 exact-head CI: [run 46621240429 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46621240429)
 - Post-merge exact-commit CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808)
-- Backend lint and regression suite: PASS
+- Final deployment-pin regression CI: [run 46625173857 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46625173857)
+- Backend lint and regression suite: PASS; final pin regression run 212/212 tests passed
 - Built-in Node.js SQLite runtime smoke test: PASS
 - Mandatory Windows PowerShell 7.7.0 AST validation: PASS
 - React frontend production build: PASS
-- Chromium/Playwright UI acceptance: PASS
+- Chromium/Playwright UI acceptance: PASS, including schema-v2 RTU backup/restore and schema-v1 compatibility
 - PR #33 merge commit: `4f1ba7c36c667aad931676672f619519bcb14947`
+- Deployment metadata/test commit: `23e96d096b55048d433eed84312a0e983ce3bc31`
 
 ## Offline Windows upgrade audit and remediation
 
@@ -42,7 +44,7 @@ The application release is now pinned at `4f1ba7c36c667aad931676672f619519bcb149
 
 ## Current deployment-tooling CI
 
-The final exact-merge-commit verification is green: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808), on `4f1ba7c36c667aad931676672f619519bcb14947`. It installed the pinned PowerShell 7.7.0 macOS ARM64 runtime with SHA-256 verification, parsed the Windows upgrade script, passed backend lint/tests, SQLite runtime smoke test, frontend production build, and Chromium/Playwright browser acceptance.
+The exact merge-commit verification is green: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808), on `4f1ba7c36c667aad931676672f619519bcb14947`. The final deployment-pin regression verification is also green: [run 46625173857 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46625173857), on `23e96d096b55048d433eed84312a0e983ce3bc31`, with 212/212 backend tests, PowerShell AST validation, frontend production build and Chromium/Playwright acceptance all passing.
 
 ## Live Windows deployment status
 

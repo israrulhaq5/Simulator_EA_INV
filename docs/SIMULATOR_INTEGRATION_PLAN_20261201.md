@@ -64,6 +64,7 @@ Deliver one coherent, testable simulator release from the current deployment can
 - RTU tests: CRC, malformed frames, exceptions, quantity limits, multi-profile shared COM routing, duplicate IDs, persistence/restart and adapter-loss isolation.
 - PR #33 exact-head self-hosted Mac CI passed on `6ca542e0a94610bc354ad1763288c5676ed2d2a3` (run `46621240429`).
 - Post-merge exact-commit self-hosted Mac CI passed on `4f1ba7c36c667aad931676672f619519bcb14947` (run `46624083808`), including PowerShell AST, backend tests, SQLite runtime, React build and Chromium/Playwright acceptance.
+- Final deployment-pin regression CI passed on `23e96d096b55048d433eed84312a0e983ce3bc31` (run `46625173857`): backend 212/212, PowerShell AST, frontend build and Chromium/Playwright all PASS.
 
 ## Known CI repair
 
@@ -91,6 +92,7 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Implement schema-v2 JSON configuration export/import for RTU serial settings, schema-v1 compatibility and destination ON/OFF preservation; add Windows serialport runtime and COM-port enumeration checks.
 - [x] Pass exact-head self-hosted Mac CI for PR #33, merge it, and pass post-merge exact-commit Mac CI.
 - [x] Create immutable Windows release branch `release/windows-simulator-20261201` at `4f1ba7c36c667aad931676672f619519bcb14947` and update the Windows upgrade script to verify this exact branch/SHA; update the operator README and deployment report.
+- [x] Refresh pin-specific regression assertions and pass exact deployment-branch CI (212/212 backend tests, PowerShell AST, React production build and Chromium/Playwright).
 - [ ] Upgrade the Windows PC to the pinned release, verify saved TCP/RTU state, service recovery, dashboard and Modbus acceptance; confirm second-client access and firewall scope.
 - [ ] Physical RS485 acceptance with a real USB-to-RS485 adapter and independent RTU master.
 
