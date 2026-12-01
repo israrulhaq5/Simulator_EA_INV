@@ -257,6 +257,10 @@ try {
     Write-Step "Preparing persistent application and historian folders..."
     New-Item -ItemType Directory -Path $InstallRoot, $ReleaseRoot, $DataRoot, $LogRoot -Force | Out-Null
 
+    Write-Step "Securing historian data directory ACL before writing secrets..."
+    & icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not set secure permissions on the historian data folder." }
+
     if (Test-Path -LiteralPath $ActiveReleaseFile) {
         $PreviousRelease = (Get-Content -LiteralPath $ActiveReleaseFile -Raw).Trim()
         if ($PreviousRelease -notmatch '^[0-9a-f]{40}$') { $PreviousRelease = $null }
@@ -304,10 +308,6 @@ try {
         throw "Windows startup supervisor PowerShell syntax is invalid: $parseMessages"
     }
     Set-Content -LiteralPath $PythonPathFile -Value $PythonExe -Encoding UTF8
-
-    Write-Step "Locking historian data permissions to SYSTEM and Administrators..."
-    & icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not set secure permissions on the historian data folder." }
 
     Write-Step "Stopping only the previous Automatrix HMI Edge scheduled task, if present..."
     $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
