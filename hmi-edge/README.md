@@ -36,7 +36,16 @@ The Haiwell project URL is `http://192.168.100.189:8082/`. The configuration nav
 
 The Windows deployment target is the dedicated PC at `192.168.100.189`. The Haiwell HMI at `192.168.100.139` opens the read-only dashboard at `http://192.168.100.189:8082/` and sends authenticated samples to `http://192.168.100.189:8081/api/ingest`.
 
-The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. It installs the Python standard-library application under Program Files, keeps SQLite/configuration under ProgramData, and starts it at boot through Task Scheduler. It uses:
+The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. From an elevated PowerShell window, run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass -Force
+$installer = Join-Path $env:TEMP 'Install-Windows-HMI-Edge.ps1'
+Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/feat/windows-hmi-edge-host-20261201/hmi-edge/deploy/Install-Windows-HMI-Edge.ps1' -OutFile $installer
+& $installer
+```
+
+It installs the Python standard-library application under Program Files, keeps SQLite/configuration under ProgramData, and starts it at boot through Task Scheduler. It creates a secure HMI token and displays it once at the end for entry into the native Haiwell script. It uses:
 - `127.0.0.1:18080` for administration only;
 - `0.0.0.0:8081` for the allowlisted, token-protected HMI ingest endpoint;
 - `0.0.0.0:8082` for the allowlisted read-only HMI WebView.
