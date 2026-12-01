@@ -46,15 +46,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("http://192.168.100.189:8081/api/ingest", public_script.decode("utf-8"))
 
     def test_windows_host_deployment_isolated_from_simulator(self):
-        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
-        supervisor = (ROOT / "deploy" / "Start-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
-        for value in ("192.168.100.189", "192.168.100.139", "18080", "8081", "8082", "8080", "502", "PRAGMA quick_check"):
+        installer = (ROOT / "windows" / "Install-HmiEdge.ps1").read_text(encoding="utf-8")
+        service_host = (ROOT / "windows" / "service-host.cs").read_text(encoding="utf-8")
+        acceptance = (ROOT / "windows" / "Test-WindowsDeployment.ps1").read_text(encoding="utf-8")
+        for value in ("192.168.100.189", "192.168.100.139", "18080", "8081", "8082", "C:\\ProgramData\\Automatrix\\HMI-Edge", "NT SERVICE\\AutomatrixHmiEdge"):
             self.assertIn(value, installer)
-        self.assertIn("C:\\ProgramData\\Automatrix\\HMI-Edge\\Data", installer)
-        self.assertIn("AUTOMATRIX_DATA_DIR", supervisor)
-        self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
-        self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
-        self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
+        self.assertIn("AUTOMATRIX_REQUIRE_CONFIG=1", installer)
+        self.assertIn("Disable-ScheduledTask", installer)
+        self.assertNotIn("Register-ScheduledTask", installer)
+        self.assertNotIn("Start-Process", installer)
+        self.assertIn("WaitForExit", service_host)
+        self.assertIn("5 * 1024 * 1024", service_host)
+        self.assertIn("8080", acceptance)
+        self.assertIn("502", acceptance)
+        self.assertIn("PRAGMA quick_check", acceptance)
 
 
 if __name__ == "__main__":

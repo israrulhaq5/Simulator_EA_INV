@@ -1,5 +1,5 @@
 # LEGACY Pi-only helper. This script updates a Pi over SSH; do not use it for the Windows .189 host.
-# Windows host deployment: use Install-Windows-HMI-Edge.ps1 instead.
+# Windows host deployment: use ../windows/Install-HmiEdge.ps1 via windows/deploy_from_mac.sh instead.
 [CmdletBinding()]
 param(
     [string]$PiHost = "192.168.100.152",

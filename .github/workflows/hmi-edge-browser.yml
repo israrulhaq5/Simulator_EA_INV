@@ -6,7 +6,7 @@ on:
       - 'hmi-edge/**'
       - '.github/workflows/hmi-edge-browser.yml'
   push:
-    branches: ['orange-pi/sqlite']
+    branches: ['orange-pi/sqlite', 'feat/windows-hmi-edge-host-20261201']
     paths:
       - 'hmi-edge/**'
       - '.github/workflows/hmi-edge-browser.yml'
@@ -31,6 +31,28 @@ jobs:
           test "$(uname -s)" = Darwin
           test "$(uname -m)" = arm64
           echo "HEAD=$(git rev-parse HEAD)"
+      - name: HMI Edge Python and disposable Windows deployment smoke
+        run: |
+          bash -n install.sh run_local.sh run_modbus_bench.sh test.sh windows/deploy_from_mac.sh
+          python3 -m py_compile app.py tests/test_app.py tests/test_frontend_contract.py tests/test_windows_deployment_contract.py windows/smoke_test.py
+          python3 -m unittest discover -s tests -v
+          python3 windows/smoke_test.py
+        working-directory: hmi-edge
+      - name: Parse Windows PowerShell deployment scripts when pwsh is available
+        run: |
+          if command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -Command '
+              $ErrorActionPreference = "Stop"
+              foreach ($file in @("hmi-edge/windows/Install-HmiEdge.ps1", "hmi-edge/windows/Test-WindowsDeployment.ps1", "hmi-edge/windows/Rollback-HmiEdge.ps1")) {
+                $tokens = $null
+                $errors = $null
+                [System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) $file), [ref]$tokens, [ref]$errors) | Out-Null
+                if ($errors.Count -gt 0) { throw ("PowerShell parse failed: " + $file + " " + ($errors -join "; ")) }
+              }
+            '
+          else
+            echo "pwsh unavailable on this Mac runner; Windows PowerShell syntax/runtime is checked by the target-PC installer."
+          fi
       - name: Prepare isolated Playwright environment
         run: |
           python3 -m venv "$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

@@ -4,6 +4,7 @@ import csv
 import contextlib
 import hashlib
 import io
+import ipaddress
 import json
 import math
 import os
@@ -24,7 +25,7 @@ WEB_DIR = APP_DIR / "web"
 DATA_DIR = Path(os.environ.get("AUTOMATRIX_DATA_DIR", str(APP_DIR / "data")))
 CONFIG_PATH = DATA_DIR / "config.json"
 DB_PATH = DATA_DIR / "history.sqlite3"
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 
 DEFAULT_REGISTERS = [
     {"name": "voltage", "label": "Voltage", "function": 4, "address": 0, "data_type": "uint16", "scale": 0.1, "offset": 0, "unit": "V", "word_order": "big"},
@@ -86,6 +87,10 @@ class ConfigManager:
         self.lock = threading.RLock()
         ensure_data_dir()
         if not self.path.exists():
+            if os.environ.get("AUTOMATRIX_REQUIRE_CONFIG", "").strip() == "1":
+                raise RuntimeError(
+                    "Required persistent configuration is missing; refusing to create a DEMO configuration."
+                )
             self.save(DEFAULT_CONFIG)
 
     def get(self):
@@ -95,9 +100,16 @@ class ConfigManager:
                     data = json.load(handle)
                 merged = json.loads(json.dumps(DEFAULT_CONFIG))
                 merged.update(data)
+                if os.environ.get("AUTOMATRIX_REQUIRE_CONFIG", "").strip() == "1":
+                    if merged.get("mode") != "hmi_push":
+                        raise ValueError("This production host requires hmi_push mode; DEMO and Modbus polling are disabled.")
+                    if len(str(merged.get("ingest_token", ""))) < 43:
+                        raise ValueError("Production HMI Push requires an API token generated from at least 32 random bytes.")
                 return merged
-            except Exception:
-                return json.loads(json.dumps(DEFAULT_CONFIG))
+            except Exception as exc:
+                raise RuntimeError(
+                    "Unable to read application configuration %s: %s" % (self.path, exc)
+                ) from exc
 
     def save(self, config):
         current = self.get()
@@ -151,6 +163,11 @@ def validate_config(data):
         raise ValueError("HMI stale timeout must be between 5 and 3600 seconds.")
     if len(ingest_token) > 128:
         raise ValueError("Ingest token must be 128 characters or fewer.")
+    if os.environ.get("AUTOMATRIX_REQUIRE_CONFIG", "").strip() == "1":
+        if mode != "hmi_push":
+            raise ValueError("This production host requires hmi_push mode; DEMO and Modbus polling are disabled.")
+        if len(ingest_token) < 43:
+            raise ValueError("Production HMI Push requires an API token generated from at least 32 random bytes.")
     if mode == "hmi_push" and len(ingest_token) < 16:
         raise ValueError("Set an HMI API token of at least 16 characters before enabling HMI Push mode.")
     regs = data.get("registers", DEFAULT_REGISTERS)
@@ -669,7 +686,7 @@ def default_bucket(duration):
 
 
 class RequestHandler(BaseHTTPRequestHandler):
-    server_version = "AutomatrixEdge/2.0.1"
+    server_version = "AutomatrixEdge/2.0.2"
     sys_version = ""
 
     def end_headers(self):
@@ -868,12 +885,12 @@ class HMIIngestHandler(RequestHandler):
     """LAN-facing, ingest-only listener. Never exposes dashboard or admin APIs."""
 
     def _client_allowed(self):
-        allowed = {
-            item.strip()
-            for item in os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "").split(",")
-            if item.strip()
-        }
-        return bool(allowed) and self.client_address[0] in allowed
+        allowed = _configured_allowed_ips("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS")
+        try:
+            peer = str(ipaddress.ip_address(self.client_address[0]))
+        except ValueError:
+            return False
+        return bool(allowed) and peer in allowed
 
     def _is_ingest_path(self):
         return urllib.parse.urlparse(self.path).path == "/api/ingest"
@@ -907,12 +924,12 @@ class HMIViewHandler(RequestHandler):
     }
 
     def _client_allowed(self):
-        allowed = {
-            item.strip()
-            for item in os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", "").split(",")
-            if item.strip()
-        }
-        return bool(allowed) and self.client_address[0] in allowed
+        allowed = _configured_allowed_ips("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS")
+        try:
+            peer = str(ipaddress.ip_address(self.client_address[0]))
+        except ValueError:
+            return False
+        return bool(allowed) and peer in allowed
 
     def _view_path_allowed(self):
         path = urllib.parse.urlparse(self.path).path
@@ -936,21 +953,90 @@ class HMIViewHandler(RequestHandler):
         return self._json(405, {"error": "Cross-origin requests are not enabled on the read-only HMI WebView."})
 
 
+def _configured_allowed_ips(environment_name, environment=None):
+    environment = os.environ if environment is None else environment
+    raw = environment.get(environment_name, "")
+    allowed = set()
+    for item in raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            allowed.add(str(ipaddress.ip_address(item)))
+        except ValueError as exc:
+            raise RuntimeError("%s must contain comma-separated IP addresses, not CIDR ranges or hostnames." % environment_name) from exc
+    return allowed
+
+
+def _listener_port(environment, name, default):
+    try:
+        value = int(environment.get(name, str(default)))
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("%s must be an integer TCP port." % name) from exc
+    if not (1 <= value <= 65535):
+        raise RuntimeError("%s must be between 1 and 65535." % name)
+    return value
+
+
+def listener_settings(environment=None):
+    """Validate listener bindings before opening sockets; admin must remain loopback-only."""
+    environment = os.environ if environment is None else environment
+    admin_bind = str(environment.get("AUTOMATRIX_BIND", "127.0.0.1")).strip()
+    try:
+        admin_ip = ipaddress.ip_address(admin_bind)
+    except ValueError as exc:
+        raise RuntimeError("AUTOMATRIX_BIND must be a loopback IP address.") from exc
+    if not admin_ip.is_loopback or admin_ip.version != 4:
+        raise RuntimeError("Historian administration must bind to IPv4 loopback only (127.0.0.1).")
+
+    admin_port = _listener_port(environment, "AUTOMATRIX_PORT", 8080)
+    ingest_bind = str(environment.get("AUTOMATRIX_HMI_INGEST_BIND", "")).strip()
+    ingest_port = _listener_port(environment, "AUTOMATRIX_HMI_INGEST_PORT", 8081)
+    view_bind = str(environment.get("AUTOMATRIX_HMI_VIEW_BIND", "")).strip()
+    view_port = _listener_port(environment, "AUTOMATRIX_HMI_VIEW_PORT", 8082)
+
+    for name, bind in (
+        ("AUTOMATRIX_HMI_INGEST_BIND", ingest_bind),
+        ("AUTOMATRIX_HMI_VIEW_BIND", view_bind),
+    ):
+        if bind:
+            try:
+                ipaddress.ip_address(bind)
+            except ValueError as exc:
+                raise RuntimeError("%s must be an IP address." % name) from exc
+
+    if ingest_bind:
+        if not _configured_allowed_ips("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", environment):
+            raise RuntimeError("HMI ingest listener requires an explicit source-IP allowlist.")
+        if ingest_port == admin_port:
+            raise RuntimeError("HMI ingest port must differ from the administration port.")
+    if view_bind:
+        if not _configured_allowed_ips("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", environment):
+            raise RuntimeError("HMI WebView requires an explicit source-IP allowlist.")
+        if view_port == admin_port or (ingest_bind and view_port == ingest_port):
+            raise RuntimeError("HMI WebView port must differ from administration and ingest ports.")
+
+    return {
+        "admin_bind": admin_bind,
+        "admin_port": admin_port,
+        "ingest_bind": ingest_bind,
+        "ingest_port": ingest_port,
+        "view_bind": view_bind,
+        "view_port": view_port,
+        "view_frame_ancestors": str(environment.get("AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS", "'none'")).strip() or "'none'",
+    }
+
+
 def main():
     global WORKER
-    host = os.environ.get("AUTOMATRIX_BIND", "127.0.0.1")
-    port = int(os.environ.get("AUTOMATRIX_PORT", "8080"))
-    ingest_bind = os.environ.get("AUTOMATRIX_HMI_INGEST_BIND", "").strip()
-    ingest_port = int(os.environ.get("AUTOMATRIX_HMI_INGEST_PORT", "8081"))
-    view_bind = os.environ.get("AUTOMATRIX_HMI_VIEW_BIND", "").strip()
-    view_port = int(os.environ.get("AUTOMATRIX_HMI_VIEW_PORT", "8082"))
-    if ingest_bind and not os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "").strip():
-        raise RuntimeError("HMI ingest listener requires AUTOMATRIX_HMI_INGEST_ALLOWED_IPS; refusing an unrestricted listener.")
-    if view_bind and not os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", "").strip():
-        raise RuntimeError("HMI read-only WebView requires AUTOMATRIX_HMI_VIEW_ALLOWED_IPS; refusing an unrestricted listener.")
-    if view_bind and (view_port == port or (ingest_bind and view_port == ingest_port)):
-        raise RuntimeError("HMI WebView port must be different from admin and ingest listener ports.")
-
+    settings = listener_settings()
+    CONFIG.get()  # Fail closed before opening listeners if production config is missing, corrupt or not HMI Push.
+    host = settings["admin_bind"]
+    port = settings["admin_port"]
+    ingest_bind = settings["ingest_bind"]
+    ingest_port = settings["ingest_port"]
+    view_bind = settings["view_bind"]
+    view_port = settings["view_port"]
     WORKER = PollWorker(POLLER, CONFIG)
     WORKER.start()
     server = None

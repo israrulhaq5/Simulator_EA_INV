@@ -1,4 +1,4 @@
-# Automatrix HMI Edge — v2.0.1 recovery candidate
+# Automatrix HMI Edge — v2.0.2 recovery candidate
 
 Recovered from the damaged v2.0.1 archive via Actions run 46568228837. Backend, configuration, HMI template and original tests are retained; missing frontend JS/CSS and damaged HTML tail are reconstructed, not byte-identical original files. The bench simulator and installer are adapted from the earlier pilot. No Simulator Node.js application or database changes.
 
@@ -8,7 +8,7 @@ Recovered from the damaged v2.0.1 archive via Actions run 46568228837. Backend, 
 
 ## Release restrictions
 
-Native Haiwell acceptance, physical register mapping, target board/OS, static IP, systemd deployment and hardware acceptance remain pending. The Linux installer is not executed during local software qualification. Separate HMI Edge SQLite database; never replace native Haiwell or Simulator databases.
+Native Haiwell acceptance, physical register mapping, target board/OS, static IP, Linux/systemd deployment and hardware acceptance remain separate gates. The Windows PC service deployment is documented below and does not imply native HMI acceptance. Separate HMI Edge SQLite database; never replace native Haiwell or Simulator databases.
 
 
 ## Haiwell LAN ingest (restricted)
@@ -29,25 +29,54 @@ Set these service environment variables only after choosing the actual HMI/WebVi
 - `AUTOMATRIX_HMI_VIEW_ALLOWED_IPS=127.0.0.1,<HMI-WebView-client-IP>,192.168.100.139`
 - `AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS=http://192.168.100.139`
 
-The Haiwell project URL is `http://192.168.100.189:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. Keep the dashboard in DEMO until actual Haiwell data is verified; the listener does not itself enable HMI Push.
+The Haiwell project URL is `http://192.168.100.189:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. For local development, DEMO remains available. The Windows production installer explicitly forces HMI Push, refuses DEMO/Modbus fallback, and reports waiting for the first Haiwell payload until real data arrives.
 
 
 ## Windows LAN host deployment
 
-The Windows deployment target is the dedicated PC at `192.168.100.189`. The Haiwell HMI at `192.168.100.139` opens the read-only dashboard at `http://192.168.100.189:8082/` and sends authenticated samples to `http://192.168.100.189:8081/api/ingest`.
+The production host is the Windows PC at `192.168.100.189`; the Haiwell HMI client is `192.168.100.139`. The actual HMI WebView URL is **http://192.168.100.189:8082/**. The HMI Push endpoint is `http://192.168.100.189:8081/api/ingest`.
 
-The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. From an elevated PowerShell window, run:
+### Deploy from the Mac over the existing SSH connection
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-$installer = Join-Path $env:TEMP 'Install-Windows-HMI-Edge.ps1'
-Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/feat/windows-hmi-edge-host-20261201/hmi-edge/deploy/Install-Windows-HMI-Edge.ps1' -OutFile $installer
-& $installer
+The Windows package is copied from this feature branch and installed over SSH; no RDP or reboot is required. Use the SSH alias already configured on the Mac, or set the Windows account explicitly. The SSH session must already have an elevated local-administrator token:
+
+```bash
+HMI_EDGE_SSH_TARGET='windows-user@192.168.100.189' \
+  HMI_EDGE_SSH_KEY="$HOME/.ssh/id_ed25519" \
+  bash hmi-edge/windows/deploy_from_mac.sh
 ```
 
-It installs the Python standard-library application under Program Files, keeps SQLite/configuration under ProgramData, and starts it at boot through Task Scheduler. It creates a secure HMI token and displays it once at the end for entry into the native Haiwell script. It uses:
-- `127.0.0.1:18080` for administration only;
-- `0.0.0.0:8081` for the allowlisted, token-protected HMI ingest endpoint;
-- `0.0.0.0:8082` for the allowlisted read-only HMI WebView.
+If SSH config already supplies the username and key, set only `HMI_EDGE_SSH_TARGET`. The script clones `feat/windows-hmi-edge-host-20261201`, copies the `hmi-edge` package to the Windows user's home directory with SCP, and runs `windows/Install-HmiEdge.ps1` over SSH. The installer refuses to run if the PC does not already own `192.168.100.189` or the SSH session is not elevated. It does not change the PC's IP address.
 
-The installer does not modify the existing Simulator or its ports `8080` and `502`. It preserves the Historian SQLite database on upgrades. Run PowerShell as Administrator and execute the installer from the release branch. The installer verifies Python tests, listener health, WebView read-only behavior and SQLite integrity before reporting success.
+### Installed layout and service
+
+- Application: `C:\ProgramData\Automatrix\HMI-Edge`
+- Persistent configuration and SQLite database: `C:\ProgramData\Automatrix\HMI-Edge\Data`
+- Rotating service logs: `C:\ProgramData\Automatrix\HMI-Edge\Data\Logs\service.log`
+- Windows service: `AutomatrixHmiEdge`, Automatic startup, dedicated `NT SERVICE\AutomatrixHmiEdge` virtual account
+- Python worker supervision: automatic restart after process exit or failed loopback health probes; Windows SCM recovery restarts a failed service host
+- Upgrade rollback: previous application code is backed up; failed upgrades restore previous code/configuration while preserving the Data directory
+
+The installer uses an existing Python 3.9+ installation and the Windows .NET Framework compiler; it adds no Python package dependencies. The service account has read/execute access to application/runtime files and modify access only to the persistent Data directory. Service logs rotate at 5 MB with bounded generations.
+
+### Listener and firewall contract
+
+| Service | Bind | Port | Access |
+|---|---|---:|---|
+| Historian administration | `127.0.0.1` | `18080` | Localhost only |
+| HMI Push ingest | `0.0.0.0` | `8081` | Token + source IP `192.168.100.139` |
+| Read-only WebView | `0.0.0.0` | `8082` | GET-only + source IP `192.168.100.139` |
+
+Windows Firewall creates exactly two inbound allow rules: TCP 8081 and TCP 8082 from `192.168.100.139` only. Port 18080 has no LAN allow rule and is loopback-bound. The existing Simulator HTTP listener on `.189:8080` and Modbus TCP listener on `.189:502` are not stopped, reconfigured, replaced, or used by HMI Edge.
+
+The service environment uses the required `AUTOMATRIX_*` values, including `AUTOMATRIX_REQUIRE_CONFIG=1`. The production application refuses to start or save configuration in DEMO/Modbus mode and requires an HMI Push token of at least 32 random bytes. The illustrative Modbus register map remains dormant and is not treated as a real meter mapping.
+
+### Token, database and acceptance
+
+The installer sets `mode=hmi_push`, preserves any existing valid HMI token, or generates a new 48-byte cryptographically random token. It stores the token only in `Data\config.json`, never in Git, the service environment file, or service logs. The token is printed once in the interactive SSH deployment output for the owner to configure in the native Haiwell script; keep that output private. A legacy duplicate token file is removed after successful migration.
+
+No synthetic DEMO samples are written to the production historian. A fresh database reports that it is waiting for the first HMI payload. The old Pi database is not copied or migrated, and the existing Windows Data directory is never replaced during upgrade.
+
+Before reporting install success, the installer runs Python compilation, the existing unit suite, a disposable authenticated-ingest/duplicate-protection smoke test, WebView GET/POST checks, listener and firewall verification, SQLite `PRAGMA quick_check`, persistence across service restart, and read-only reachability checks for the existing Simulator HTTP/Modbus listeners. The previous Task Scheduler runner, if present, is stopped and left disabled; the native Windows service owns startup.
+
+**Actual Haiwell panel acceptance is still manual:** open `http://192.168.100.189:8082/` on the HMI at `192.168.100.139`, verify the page renders, then configure the returned token in the native HMI script and confirm the first real payload. This coding/deployment lane does not modify `HMI AIO.hwdev` or native Haiwell scripts and does not claim HMI acceptance.
