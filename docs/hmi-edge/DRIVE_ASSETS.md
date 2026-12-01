@@ -1,0 +1,37 @@
+# HMI ONLY UNIVERSAL — Google Drive Asset Inventory
+
+**Drive root:** [HMI ONLY UNIVERSAL](https://drive.google.com/drive/folders/1r-CvPqwyAu1KYj6YlwCEVwRRkK98sZ2n)  
+**Purpose:** Native Haiwell HMI files and supporting deliverables. This Drive folder is not the HMI Edge source repository.
+
+## Current layout
+
+- [HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf)
+  - Original HMI AIO.hwdev retained in place.
+  - Runtime and TempRuntime preserved, including .hwrun, temporary project copy, runtime databases, fonts, sound, user data and attachments.
+  - Deliverables/01_WebDisplay_URLDisplay contains URLDisplay source, original source, patch, HTML export/test fixture, automated tests, test results, README and project baseline.
+  - Deliverables/02_Legacy_PI_ReadOnly_WebView is historical Pi .152 WebView deployment material. It is not the current Windows .189 HMI Edge deployment procedure.
+  - sessions and logs retained; logs were inspected, not deleted.
+- [Taimoor Fan Gujrat - HMI Project](https://drive.google.com/drive/folders/1erVJPlea7QE4z-mBJT95OnQ-jlF94_oq)
+  - Inner folder renamed to Project Files.
+  - Original Taimoor Fan Gurat V4.hwdev, inverter variable CSV and source README retained.
+- PV-DG FRESH PROGRAM is currently empty and has been retained as a project placeholder.
+- [99_Archive - Scratch Files](https://drive.google.com/drive/folders/1wFCP5j82TvnlqGrpCO2brcq9PZsBS11U) contains:
+  - Root-level 161-byte generic test.html, which duplicates the same test fixture retained in the HMI runtime attachment folder.
+  - A 58-byte README.txt that contained only a ChatGPT conversation URL.
+- [Fonts/99_Archive - Verified Duplicate Font Package](https://drive.google.com/drive/folders/1M-N9swSxDW-wvSR7LNRg3P6t2CS4vkdn) contains the older duplicate font ZIP archive. It was not deleted.
+
+## Cleanup performed — metadata moves/renames only
+
+1. Moved the loose root test.html into 99_Archive - Scratch Files; the runtime attachment copy and newer WebDisplay test fixture remain in place.
+2. Moved the chat-link-only README.txt from the Taimoor project folder into the same archive; actual project files were not changed.
+3. Compared both font ZIPs by extracting them and hashing each contained TTF. arial.ttf, monbaiti.ttf and times.ttf are byte-identical; the older ZIP archive was moved to the verified-duplicate archive. The extracted runtime font folders and current archive remain untouched.
+4. Renamed the typoed HMI PROJECT FIIXING outer folder to Taimoor Fan Gujrat - HMI Project and its nested duplicate-name folder to Project Files.
+5. Renamed 02_PI_ReadOnly_WebView to 02_Legacy_PI_ReadOnly_WebView so the old .152 Pi procedure cannot be mistaken for the current Windows .189 deployment.
+
+## Preservation rules
+
+- Do not overwrite, delete or edit the original HMI AIO.hwdev.
+- Do not delete or replace Runtime, TempRuntime, runtime .db/.history files, fonts, sessions or logs as part of general cleanup.
+- Do not treat the URLDisplay deliverable as the Python HMI Edge application.
+- HMI Edge source is in [GitHub — Simulator_EA_INV / hmi-edge](https://github.com/israrulhaq5/Simulator_EA_INV/tree/orange-pi/sqlite/hmi-edge).
+- Native Haiwell Script Tasks and the separate native historian remain in [PV-DG-Haiwell-HMI-only](https://github.com/israrulhaq5/PV-DG-Haiwell-HMI-only).
