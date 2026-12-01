@@ -280,5 +280,29 @@ class EdgeTests(unittest.TestCase):
             self.assertTrue(math.isfinite(values[key]["value"]))
 
 
+    def test_hmi_ingest_listener_requires_allowlisted_source_and_limits_routes(self):
+        old = os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS")
+        try:
+            os.environ["AUTOMATRIX_HMI_INGEST_ALLOWED_IPS"] = "192.168.100.139"
+            handler = object.__new__(app.HMIIngestHandler)
+            handler.client_address = ("192.168.100.139", 12345)
+            self.assertTrue(handler._client_allowed())
+            handler.client_address = ("192.168.100.140", 12345)
+            self.assertFalse(handler._client_allowed())
+            os.environ["AUTOMATRIX_HMI_INGEST_ALLOWED_IPS"] = ""
+            self.assertFalse(handler._client_allowed())
+            handler.path = "/api/ingest"
+            self.assertTrue(handler._is_ingest_path())
+            handler.path = "/api/status"
+            self.assertFalse(handler._is_ingest_path())
+            handler.path = "/api/config"
+            self.assertFalse(handler._is_ingest_path())
+        finally:
+            if old is None:
+                os.environ.pop("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", None)
+            else:
+                os.environ["AUTOMATRIX_HMI_INGEST_ALLOWED_IPS"] = old
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

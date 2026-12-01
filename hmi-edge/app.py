@@ -857,25 +857,75 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._json(500, {"ok": False, "error": "Internal server error: " + str(exc)[:200]})
 
 
+
+class HMIIngestHandler(RequestHandler):
+    """LAN-facing, ingest-only listener. Never exposes dashboard or admin APIs."""
+
+    def _client_allowed(self):
+        allowed = {
+            item.strip()
+            for item in os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "").split(",")
+            if item.strip()
+        }
+        return bool(allowed) and self.client_address[0] in allowed
+
+    def _is_ingest_path(self):
+        return urllib.parse.urlparse(self.path).path == "/api/ingest"
+
+    def do_GET(self):
+        return self._json(404, {"error": "Only the HMI ingest endpoint is exposed on this listener."})
+
+    def do_POST(self):
+        if not self._client_allowed():
+            return self._json(403, {"ok": False, "error": "HMI source IP is not allowed."})
+        if not self._is_ingest_path():
+            return self._json(404, {"ok": False, "error": "Only /api/ingest is exposed on this listener."})
+        return super().do_POST()
+
+    def do_OPTIONS(self):
+        if not self._client_allowed():
+            return self._json(403, {"error": "HMI source IP is not allowed."})
+        if not self._is_ingest_path():
+            return self._json(404, {"error": "CORS is not enabled for this endpoint."})
+        return super().do_OPTIONS()
+
+
+
 def main():
     global WORKER
-    # Safe development default. The Linux systemd installer explicitly sets
-    # 0.0.0.0 so a configured HMI can reach the service over the trusted LAN.
     host = os.environ.get("AUTOMATRIX_BIND", "127.0.0.1")
     port = int(os.environ.get("AUTOMATRIX_PORT", "8080"))
+    ingest_bind = os.environ.get("AUTOMATRIX_HMI_INGEST_BIND", "").strip()
+    ingest_port = int(os.environ.get("AUTOMATRIX_HMI_INGEST_PORT", "8081"))
+    if ingest_bind and not os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "").strip():
+        raise RuntimeError("HMI ingest listener requires AUTOMATRIX_HMI_INGEST_ALLOWED_IPS; refusing an unrestricted listener.")
+
     WORKER = PollWorker(POLLER, CONFIG)
     WORKER.start()
-    server = ThreadingHTTPServer((host, port), RequestHandler)
-    server.daemon_threads = True
-    print("Automatrix HMI Edge v%s running on http://%s:%s" % (APP_VERSION, host, port))
-    print("Mode: %s | Data: %s" % (CONFIG.get()["mode"], DATA_DIR))
+    server = None
+    ingest_server = None
     try:
+        server = ThreadingHTTPServer((host, port), RequestHandler)
+        server.daemon_threads = True
+        if ingest_bind:
+            ingest_server = ThreadingHTTPServer((ingest_bind, ingest_port), HMIIngestHandler)
+            ingest_server.daemon_threads = True
+            ingest_thread = threading.Thread(target=ingest_server.serve_forever, name="hmi-ingest", daemon=True)
+            ingest_thread.start()
+            print("HMI ingest-only listener on http://%s:%s; allowed peers: %s" % (
+                ingest_bind, ingest_port, os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "")))
+        print("Automatrix HMI Edge v%s running on http://%s:%s" % (APP_VERSION, host, port))
+        print("Mode: %s | Data: %s" % (CONFIG.get()["mode"], DATA_DIR))
         server.serve_forever()
     except KeyboardInterrupt:
         print("Stopping...")
     finally:
+        if ingest_server is not None:
+            ingest_server.shutdown()
+            ingest_server.server_close()
+        if server is not None:
+            server.server_close()
         WORKER.stop()
-        server.server_close()
 
 
 if __name__ == "__main__":

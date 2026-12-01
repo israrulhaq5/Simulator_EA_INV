@@ -104,3 +104,14 @@ After the push, inspect the Actions run named **HMI Edge source recovery (self-h
 - Exact source commit CI: [46597615688](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46597615688), queued at inspection. Do not infer CI PASS from local tests.
 - Added a dedicated self-hosted Mac Chromium/Playwright workflow, isolated loopback port and temporary database, pinned browser test dependency, and screenshot/log artifacts. Browser acceptance remains pending actual results. No hardware or native HMI deployment.
 - The old manual recovery trigger is no longer needed; repaired source is present. Preserve native-first release order.
+
+
+## 2026-12-01 — Pi bench acceptance and HMI ingress preparation
+
+- Owner-provided Orange Pi Zero output confirms ARMv7 / Armbian Ubuntu 26.04, 484 MiB RAM, 4.4 GiB free storage.
+- Pi bench install is successful: isolated `automatrix-hmi-edge-bench` service active and enabled, loopback port 8080, demo mode, SQLite integrity `ok`, and 18/18 tests passed on ARMv7. Observed service RSS about 9.7 MB. Browser screenshots confirm Overview, Trends, Analytics, Historian and Configuration render through SSH tunnel.
+- This is a demo-only pilot. No physical HMI data has been ingested yet. Keep native HMI and Pi UI separate.
+- Added an optional HMI ingest-only LAN listener design (port 8081) with mandatory source IP allowlist and token. Dashboard/admin remains loopback-only. This listener is not yet deployed to Pi.
+- Existing HMI tags are documented in `hmi-edge/docs/HAIWELL-TAG-MAPPING.md`. The transport script reads `GRID`, `GEN1`, `GEN2`, `INV1`, and `INV2`, but remains disabled until live values/units are verified.
+- Known current HMI address: `192.168.100.139`; Pi currently uses DHCP `192.168.100.152`. Configure a DHCP reservation for the Pi before relying on the endpoint address.
+- Remaining: exact-head Mac CI and browser acceptance; deploy restricted listener; set HMI Push mode/token; verify source values and communication flags; enable 5-second HMI task; verify SQLite, trend/history, stale/partial quality, restart/reboot; final LAN/thermal/power acceptance.

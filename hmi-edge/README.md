@@ -9,3 +9,12 @@ Recovered from the damaged v2.0.1 archive via Actions run 46568228837. Backend, 
 ## Release restrictions
 
 Native Haiwell acceptance, physical register mapping, target board/OS, static IP, systemd deployment and hardware acceptance remain pending. The Linux installer is not executed during local software qualification. Separate HMI Edge SQLite database; never replace native Haiwell or Simulator databases.
+
+
+## Haiwell LAN ingest (restricted)
+The dashboard/admin listener stays on loopback (127.0.0.1:8080). A second optional listener can expose only `POST /api/ingest` and its CORS preflight; it never serves dashboard, history, status, or configuration routes. Enable it only with an explicit source-IP allowlist:
+- `AUTOMATRIX_HMI_INGEST_BIND=0.0.0.0`
+- `AUTOMATRIX_HMI_INGEST_PORT=8081`
+- `AUTOMATRIX_HMI_INGEST_ALLOWED_IPS=192.168.100.139` (current Haiwell HMI address; update only if its address changes)
+
+The listener refuses startup when the allowlist is missing. The API still requires HMI Push mode and a 16+ character token. Keep the admin UI on the SSH tunnel; do not expose port 8080 to the LAN. The HMI script is intentionally disabled until tag values/engineering units are checked against the live HMI and the token is configured. It reads existing `GRID`, `GEN1`, `GEN2`, `INV1`, and `INV2` tags; no meter writes are performed.
