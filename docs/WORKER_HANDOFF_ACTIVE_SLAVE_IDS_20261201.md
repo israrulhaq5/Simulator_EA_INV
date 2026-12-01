@@ -121,7 +121,7 @@ The RTU implementation from PR #30 and the active-Slave-ID/UI acceptance from PR
 
 ### Acceptance sequence after the diagnostics-enabled release is installed
 
-1. Confirm Windows reports different PnP identities for COM3 and COM4.
+1. Compare COM3/COM4 USB serial numbers first; different unique serial numbers strongly indicate separate adapters. If serial numbers are unavailable or identical, PnP/location IDs alone may be inconclusive for a multi-port adapter, so record the physical adapter separation as unverified.
 2. Confirm the saved Solis settings are COM3, 9600 8N1, Slave IDs 3/6/9, and RTU state RUNNING.
 3. Keep Modbus Poll transmitting FC04, address 2999, quantity 3 on COM4 for 15 seconds; run the diagnostic.
 4. Repeat with FC03, address 3051, quantity 1.
