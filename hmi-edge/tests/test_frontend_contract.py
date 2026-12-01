@@ -203,6 +203,8 @@ class FrontendContractTests(unittest.TestCase):
         for required in (
             "var HMI_MAPPING_CONFIRMED = false;",
             "var INVERTER_MAPPING_CONFIRMED = false;",
+            "var ENERGY_MAPPING_CONFIRMED = false;",
+            "ENERGY_MAPPING_CONFIRMED === true",
             "$CONFIG.ANALYZER",
             "$Wapda.TARIFF_STATUS",
             "$Wapda._commStatus",
