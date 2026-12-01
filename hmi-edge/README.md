@@ -18,3 +18,15 @@ The dashboard/admin listener stays on loopback (127.0.0.1:8080). A second option
 - `AUTOMATRIX_HMI_INGEST_ALLOWED_IPS=192.168.100.139` (current Haiwell HMI address; update only if its address changes)
 
 The listener refuses startup when the allowlist is missing. The API still requires HMI Push mode and a 16+ character token. Keep the admin UI on the SSH tunnel; do not expose port 8080 to the LAN. The HMI script is intentionally disabled until tag values/engineering units are checked against the live HMI and the token is configured. It reads existing `GRID`, `GEN1`, `GEN2`, `INV1`, and `INV2` tags; no meter writes are performed.
+
+
+## Haiwell WebView dashboard (read-only, port 8082)
+A separate optional listener serves the dashboard inside the Haiwell HTML/WebView object without exposing configuration or control writes. The main admin listener remains loopback-only on port 8080. The WebView listener allows only GET access to the dashboard assets, health/status/latest/history/analytics and CSV export. POST and OPTIONS are rejected, and the source peer IP is mandatory.
+
+Set these service environment variables only after choosing the actual HMI/WebView client IP:
+- `AUTOMATRIX_HMI_VIEW_BIND=0.0.0.0`
+- `AUTOMATRIX_HMI_VIEW_PORT=8082`
+- `AUTOMATRIX_HMI_VIEW_ALLOWED_IPS=127.0.0.1,<HMI-WebView-client-IP>,192.168.100.139`
+- `AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS=http://192.168.100.139`
+
+The Haiwell project URL is `http://192.168.100.152:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. Keep the dashboard in DEMO until actual Haiwell data is verified; the listener does not itself enable HMI Push.

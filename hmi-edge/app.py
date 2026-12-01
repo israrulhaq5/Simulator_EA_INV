@@ -676,10 +676,16 @@ class RequestHandler(BaseHTTPRequestHandler):
         # Apply browser hardening to every response. Cross-origin access is
         # enabled only for the token-protected HMI ingest endpoint.
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        is_hmi_view = bool(getattr(self, "allow_hmi_view_frame", False))
+        if not is_hmi_view:
+            self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+        frame_ancestors = (
+            os.environ.get("AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS", "'none'").strip() or "'none'"
+            if is_hmi_view else "'none'"
+        )
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors " + frame_ancestors)
         if getattr(self, "_cors_enabled", False):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
@@ -891,19 +897,65 @@ class HMIIngestHandler(RequestHandler):
 
 
 
+class HMIViewHandler(RequestHandler):
+    """LAN-facing read-only dashboard for the Haiwell HTML/WebView object."""
+    allow_hmi_view_frame = True
+    STATIC_PATHS = {"/", "/index.html", "/app.js", "/style.css"}
+    API_PATHS = {
+        "/api/health", "/api/status", "/api/latest", "/api/history",
+        "/api/analytics", "/api/export.csv"
+    }
+
+    def _client_allowed(self):
+        allowed = {
+            item.strip()
+            for item in os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", "").split(",")
+            if item.strip()
+        }
+        return bool(allowed) and self.client_address[0] in allowed
+
+    def _view_path_allowed(self):
+        path = urllib.parse.urlparse(self.path).path
+        return path in self.STATIC_PATHS or path in self.API_PATHS
+
+    def do_GET(self):
+        if not self._client_allowed():
+            return self._json(403, {"error": "HMI WebView source IP is not allowed."})
+        if not self._view_path_allowed():
+            return self._json(404, {"error": "This route is not exposed on the read-only HMI WebView."})
+        return super().do_GET()
+
+    def do_POST(self):
+        if not self._client_allowed():
+            return self._json(403, {"error": "HMI WebView source IP is not allowed."})
+        return self._json(405, {"error": "The HMI WebView listener is read-only."})
+
+    def do_OPTIONS(self):
+        if not self._client_allowed():
+            return self._json(403, {"error": "HMI WebView source IP is not allowed."})
+        return self._json(405, {"error": "Cross-origin requests are not enabled on the read-only HMI WebView."})
+
+
 def main():
     global WORKER
     host = os.environ.get("AUTOMATRIX_BIND", "127.0.0.1")
     port = int(os.environ.get("AUTOMATRIX_PORT", "8080"))
     ingest_bind = os.environ.get("AUTOMATRIX_HMI_INGEST_BIND", "").strip()
     ingest_port = int(os.environ.get("AUTOMATRIX_HMI_INGEST_PORT", "8081"))
+    view_bind = os.environ.get("AUTOMATRIX_HMI_VIEW_BIND", "").strip()
+    view_port = int(os.environ.get("AUTOMATRIX_HMI_VIEW_PORT", "8082"))
     if ingest_bind and not os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "").strip():
         raise RuntimeError("HMI ingest listener requires AUTOMATRIX_HMI_INGEST_ALLOWED_IPS; refusing an unrestricted listener.")
+    if view_bind and not os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", "").strip():
+        raise RuntimeError("HMI read-only WebView requires AUTOMATRIX_HMI_VIEW_ALLOWED_IPS; refusing an unrestricted listener.")
+    if view_bind and (view_port == port or (ingest_bind and view_port == ingest_port)):
+        raise RuntimeError("HMI WebView port must be different from admin and ingest listener ports.")
 
     WORKER = PollWorker(POLLER, CONFIG)
     WORKER.start()
     server = None
     ingest_server = None
+    view_server = None
     try:
         server = ThreadingHTTPServer((host, port), RequestHandler)
         server.daemon_threads = True
@@ -914,12 +966,22 @@ def main():
             ingest_thread.start()
             print("HMI ingest-only listener on http://%s:%s; allowed peers: %s" % (
                 ingest_bind, ingest_port, os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS", "")))
+        if view_bind:
+            view_server = ThreadingHTTPServer((view_bind, view_port), HMIViewHandler)
+            view_server.daemon_threads = True
+            view_thread = threading.Thread(target=view_server.serve_forever, name="hmi-view", daemon=True)
+            view_thread.start()
+            print("HMI read-only WebView on http://%s:%s; allowed peers: %s" % (
+                view_bind, view_port, os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", "")))
         print("Automatrix HMI Edge v%s running on http://%s:%s" % (APP_VERSION, host, port))
         print("Mode: %s | Data: %s" % (CONFIG.get()["mode"], DATA_DIR))
         server.serve_forever()
     except KeyboardInterrupt:
         print("Stopping...")
     finally:
+        if view_server is not None:
+            view_server.shutdown()
+            view_server.server_close()
         if ingest_server is not None:
             ingest_server.shutdown()
             ingest_server.server_close()

@@ -117,3 +117,13 @@ After the push, inspect the Actions run named **HMI Edge source recovery (self-h
 - Remaining: exact-head Mac CI and browser acceptance; deploy restricted listener; set HMI Push mode/token; verify source values and communication flags; enable 5-second HMI task; verify SQLite, trend/history, stale/partial quality, restart/reboot; final LAN/thermal/power acceptance.
 
 - UI review: corrected demo voltage to 400 V-class three-phase line-to-line values and changed gauge scale to 360–460 V, matching GRID.V12/V23/V31 semantics. Added regression assertions for this range.
+
+
+## 2026-12-01 — Haiwell WebView refusal fix (source prepared)
+- [x] Add a dedicated read-only dashboard listener for the HMI WebView on port 8082.
+- [x] Restrict WebView requests to an explicit peer-IP allowlist.
+- [x] Expose only dashboard assets and GET health/status/latest/history/analytics/CSV routes; reject writes and CORS preflight.
+- [x] Allow the HMI project origin in CSP for embedded WebView use; keep the admin listener's frame denial unchanged.
+- [x] Hide Configuration and manual Poll controls on port 8082.
+- [ ] Deploy the updated app.py and systemd drop-in to the Orange Pi; preserve /var/lib/automatrix-hmi-edge-bench/history.sqlite3.
+- [ ] Confirm HTTP 200 from the HMI WebView client and refresh the Haiwell page.

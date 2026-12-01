@@ -282,6 +282,41 @@ class EdgeTests(unittest.TestCase):
         self.assertLessEqual(values["voltage"]["value"], 460.0)
 
 
+    def test_hmi_view_listener_is_allowlisted_read_only_and_frameable(self):
+        old_ips = os.environ.get("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS")
+        old_frames = os.environ.get("AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS")
+        try:
+            os.environ["AUTOMATRIX_HMI_VIEW_ALLOWED_IPS"] = "192.168.100.139,127.0.0.1"
+            os.environ["AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS"] = "http://192.168.100.139"
+            handler = object.__new__(app.HMIViewHandler)
+            handler.client_address = ("192.168.100.139", 12345)
+            self.assertTrue(handler._client_allowed())
+            handler.client_address = ("192.168.100.140", 12345)
+            self.assertFalse(handler._client_allowed())
+            handler.path = "/"
+            self.assertTrue(handler._view_path_allowed())
+            handler.path = "/app.js"
+            self.assertTrue(handler._view_path_allowed())
+            handler.path = "/api/analytics?metric=voltage&range=1h"
+            self.assertTrue(handler._view_path_allowed())
+            handler.path = "/api/export.csv"
+            self.assertTrue(handler._view_path_allowed())
+            for denied in ("/api/config", "/api/poll", "/api/ingest", "/api/unknown"):
+                handler.path = denied
+                self.assertFalse(handler._view_path_allowed())
+            self.assertTrue(handler.allow_hmi_view_frame)
+            self.assertIn("do_POST", app.HMIViewHandler.__dict__)
+            self.assertIn("do_OPTIONS", app.HMIViewHandler.__dict__)
+        finally:
+            if old_ips is None:
+                os.environ.pop("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", None)
+            else:
+                os.environ["AUTOMATRIX_HMI_VIEW_ALLOWED_IPS"] = old_ips
+            if old_frames is None:
+                os.environ.pop("AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS", None)
+            else:
+                os.environ["AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS"] = old_frames
+
     def test_hmi_ingest_listener_requires_allowlisted_source_and_limits_routes(self):
         old = os.environ.get("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS")
         try:

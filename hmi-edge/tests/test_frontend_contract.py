@@ -29,6 +29,12 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('${AUTOMATRIX_BIND:-127.0.0.1}', bench)
         self.assertIn('Environment=AUTOMATRIX_BIND=0.0.0.0', installer)
 
+    def test_hmi_webview_uses_read_only_navigation_on_port_8082(self):
+        script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("const readOnlyView = location.port === '8082';", script)
+        self.assertIn('data-nav="configuration"', script)
+        self.assertIn("readOnlyView?['overview','trends','analytics','history']", script)
+
     def test_haiwell_integration_download_matches_documented_source(self):
         public_script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_bytes()
         documented_script = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_bytes()
