@@ -60,6 +60,19 @@ class FrontendContractTests(unittest.TestCase):
         self.assertLess(installer.index(acl_command), installer.index('[System.IO.File]::WriteAllText($configTemp'))
 
 
+    def test_windows_installer_stops_service_and_repairs_data_ownership_before_acl(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        stop = installer.index('Stop-ScheduledTask -TaskName $TaskName')
+        ownership = installer.index('& takeown.exe /F $DataRoot /R /A /D Y')
+        acl = installer.index('& icacls.exe $DataRoot /inheritance:r')
+        quarantine = installer.index('Move-Item -LiteralPath $configPath -Destination $quarantinePath')
+        self.assertLess(stop, ownership)
+        self.assertLess(ownership, acl)
+        self.assertLess(acl, quarantine)
+        self.assertIn('The service was not stopped; no data ACL was changed.', installer)
+        self.assertIn('No historian files were deleted.', installer)
+
+
     def test_windows_installer_quarantines_invalid_config_and_preserves_token(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         self.assertIn('ConvertFrom-Json -ErrorAction Stop', installer)
