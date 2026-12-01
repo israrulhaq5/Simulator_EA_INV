@@ -29,4 +29,16 @@ Set these service environment variables only after choosing the actual HMI/WebVi
 - `AUTOMATRIX_HMI_VIEW_ALLOWED_IPS=127.0.0.1,<HMI-WebView-client-IP>,192.168.100.139`
 - `AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS=http://192.168.100.139`
 
-The Haiwell project URL is `http://192.168.100.152:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. Keep the dashboard in DEMO until actual Haiwell data is verified; the listener does not itself enable HMI Push.
+The Haiwell project URL is `http://192.168.100.189:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. Keep the dashboard in DEMO until actual Haiwell data is verified; the listener does not itself enable HMI Push.
+
+
+## Windows LAN host deployment
+
+The Windows deployment target is the dedicated PC at `192.168.100.189`. The Haiwell HMI at `192.168.100.139` opens the read-only dashboard at `http://192.168.100.189:8082/` and sends authenticated samples to `http://192.168.100.189:8081/api/ingest`.
+
+The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. It installs the Python standard-library application under Program Files, keeps SQLite/configuration under ProgramData, and starts it at boot through Task Scheduler. It uses:
+- `127.0.0.1:18080` for administration only;
+- `0.0.0.0:8081` for the allowlisted, token-protected HMI ingest endpoint;
+- `0.0.0.0:8082` for the allowlisted read-only HMI WebView.
+
+The installer does not modify the existing Simulator or its ports `8080` and `502`. It preserves the Historian SQLite database on upgrades. Run PowerShell as Administrator and execute the installer from the release branch. The installer verifies Python tests, listener health, WebView read-only behavior and SQLite integrity before reporting success.
