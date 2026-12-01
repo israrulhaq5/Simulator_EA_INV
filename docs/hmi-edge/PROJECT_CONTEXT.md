@@ -53,6 +53,8 @@ Production mode is hmi_push. Demo and Modbus TCP modes remain useful for isolate
 
 **HMI URL:** http://192.168.100.189:8082/
 
+Browser access is currently limited to the Windows host loopback (http://127.0.0.1:8082/) and the Haiwell HMI peer at 192.168.100.139. The HMI WebView listener's explicit allowlist is `127.0.0.1,192.168.100.139`; another laptop/desktop must be added by exact IP before it can browse the dashboard. Do not widen this to the entire LAN.
+
 ### Windows paths and startup
 
 - Application: C:\Program Files\Automatrix\HMI Edge
