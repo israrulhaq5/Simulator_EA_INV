@@ -167,5 +167,29 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("Python.Python.3.13", probe)
 
 
+    def test_repository_readme_maintains_hmi_edge_source_context_plan_and_todo(self):
+        root_readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+        context = (ROOT.parent / "docs" / "hmi-edge" / "PROJECT_CONTEXT.md").read_text(encoding="utf-8")
+        plan = (ROOT.parent / "docs" / "hmi-edge" / "PLAN.md").read_text(encoding="utf-8")
+        todo = (ROOT.parent / "docs" / "hmi-edge" / "TODO.md").read_text(encoding="utf-8")
+        drive_assets = (ROOT.parent / "docs" / "hmi-edge" / "DRIVE_ASSETS.md").read_text(encoding="utf-8")
+        for required in (
+            "israrulhaq5/Simulator_EA_INV",
+            "docs/hmi-edge/PROJECT_CONTEXT.md",
+            "docs/hmi-edge/PLAN.md",
+            "docs/hmi-edge/TODO.md",
+            "docs/hmi-edge/DRIVE_ASSETS.md",
+            "192.168.100.189:8081",
+            "192.168.100.189:8082",
+            "127.0.0.1:18080",
+        ):
+            self.assertIn(required, root_readme)
+        self.assertIn("Windows Firewall", context)
+        self.assertIn("least-privilege", plan)
+        self.assertIn("first real HMI payload", todo)
+        self.assertIn("HMI ONLY UNIVERSAL", drive_assets)
+        self.assertIn("HMI AIO.hwdev", drive_assets)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
