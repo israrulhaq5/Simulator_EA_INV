@@ -41,7 +41,7 @@ The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. From an elevated
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
 $installer = Join-Path $env:TEMP 'Install-Windows-HMI-Edge.ps1'
-Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/feat/windows-hmi-edge-host-20261201/hmi-edge/deploy/Install-Windows-HMI-Edge.ps1' -OutFile $installer
+Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/orange-pi/sqlite/hmi-edge/deploy/Install-Windows-HMI-Edge.ps1' -OutFile $installer
 & $installer
 ```
 
