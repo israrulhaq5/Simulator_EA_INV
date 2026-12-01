@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SourceCommit = "230a2801a5e3db273e4ce3ee2b7d3919fff8e4a0"
+$SourceCommit = "1882783b664b3b69573b621131c11fcab6d5b55e"
 $Repository = "israrulhaq5/Simulator_EA_INV"
 $InstallRoot = Join-Path $env:ProgramFiles "Automatrix\HMI Edge"
 $DataRoot = "C:\ProgramData\Automatrix\HMI-Edge\Data"
@@ -299,14 +299,43 @@ try {
     $configPath = Join-Path $DataRoot "config.json"
     $tokenPath = Join-Path $DataRoot "hmi-ingest-token.txt"
     if (Test-Path -LiteralPath $configPath) {
-        try { $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json }
-        catch { throw "Existing HMI Edge config.json is invalid. It was not overwritten." }
+        try {
+            $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -ErrorAction Stop
+            if ($config -isnot [System.Management.Automation.PSCustomObject]) {
+                throw "Configuration root must be a JSON object."
+            }
+        }
+        catch {
+            # Preserve malformed configuration for diagnosis; never destroy the only
+            # copy. HMI Push mode does not depend on the old Modbus register map.
+            $quarantinePath = "$configPath.invalid.$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
+            try {
+                Move-Item -LiteralPath $configPath -Destination $quarantinePath -ErrorAction Stop
+            }
+            catch {
+                throw "Existing HMI Edge config.json is invalid and could not be preserved. No config was overwritten."
+            }
+            Write-Step ("Invalid config preserved as " + (Split-Path -Leaf $quarantinePath) + "; creating a clean HMI Push config.")
+            $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
+        }
     }
     else {
-        $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json
+        $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
     }
 
     $Token = [string]$config.ingest_token
+    if ([string]::IsNullOrWhiteSpace($Token) -or $Token.Length -lt 32) {
+        # If the JSON file was damaged, reuse the separately protected token file
+        # so the Haiwell script does not need to be reconfigured unnecessarily.
+        if (Test-Path -LiteralPath $tokenPath) {
+            $storedToken = ""
+            try { $storedToken = [string](Get-Content -LiteralPath $tokenPath -Raw -ErrorAction Stop) } catch {}
+            $storedToken = $storedToken.Trim()
+            if ($storedToken.Length -ge 32 -and $storedToken.Length -le 128) {
+                $Token = $storedToken
+            }
+        }
+    }
     if ([string]::IsNullOrWhiteSpace($Token) -or $Token.Length -lt 32) {
         $Token = New-StrongToken
     }

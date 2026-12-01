@@ -60,6 +60,17 @@ class FrontendContractTests(unittest.TestCase):
         self.assertLess(installer.index(acl_command), installer.index('[System.IO.File]::WriteAllText($configTemp'))
 
 
+    def test_windows_installer_quarantines_invalid_config_and_preserves_token(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        self.assertIn('ConvertFrom-Json -ErrorAction Stop', installer)
+        self.assertIn('$quarantinePath = "$configPath.invalid.', installer)
+        self.assertIn('Move-Item -LiteralPath $configPath -Destination $quarantinePath -ErrorAction Stop', installer)
+        self.assertIn('Invalid config preserved as ', installer)
+        self.assertIn('if (Test-Path -LiteralPath $tokenPath)', installer)
+        self.assertIn('hmi-ingest-token.txt', installer)
+        self.assertIn('No config was overwritten.', installer)
+
+
     def test_windows_http_verification_preserves_explicit_http_method(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         start = installer.index("function Get-HttpStatus {")
