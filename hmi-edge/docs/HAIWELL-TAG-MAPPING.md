@@ -45,9 +45,9 @@ The internal `GRID` and `GEN` CSV exports define:
 - Reactive power: `Q1`, `Q2`, `Q3`, `QT` (kvar)
 - Power factor: `PF1`, `PF2`, `PF3`, `PFT`
 - Frequency: `HZ` (Hz)
-- Energy counters: `Grid_IMP`, `Grid_EXP` (kWh)
+- Energy counters: `Grid_IMP`, `Grid_EXP` are assigned by the separate `Energy64Bit` task, not by `Selection`.
 
-These are native internal engineering-value tags after the `Selection` task's EM500 conversion. Edge does not scale them again.
+Voltage/current/power/PF/frequency are native internal engineering values after the `Selection` task's EM500 conversion. Edge does not scale them again. The energy counters have a separate unresolved defect: `Energy64Bit` currently writes both export counters as zero, and in one-analyzer tariff mode it does not route the Wapda energy counter into `GEN`. The 64-bit scale/word order also requires validation.
 
 ## Six-inverter handling
 
@@ -61,6 +61,12 @@ The current `Inv_Mov` source labels its per-inverter scale arrays **initial prov
 - If an enabled inverter is offline or invalid, the sample is marked `partial` and the combined solar/load totals are omitted rather than treating the missing inverter as zero.
 - If no inverter is enabled, `solar_power=0` is an explicit configuration result, not a substitute for an offline device.
 
+### Energy-counter gate
+
+- `ENERGY_MAPPING_CONFIRMED=false` remains the default.
+- Edge withholds `energy_import`, `energy_export`, `gen_energy_import` and `gen_energy_export` until the native `Energy64Bit` routing, export counters, 64-bit word order and engineering scale are corrected and verified in both analyzer modes.
+- Do not set the gate true while `Grid_EXP` is hard-coded to zero or while the one-analyzer GEN energy route is unverified.
+
 ## Edge metric mapping
 
 | Edge metric | Haiwell source | Unit / rule |
@@ -69,8 +75,8 @@ The current `Inv_Mov` source labels its per-inverter scale arrays **initial prov
 | `generator_power` | `GEN.PT` | kW |
 | `voltage` / `current` | Average of selected `V12/V23/V31` and `A1/A2/A3` | V / A |
 | `power_factor` / `frequency` | Selected meter `PFT` / `HZ` | PF / Hz |
-| `energy_import` / `energy_export` | `GRID.Grid_IMP` / `GRID.Grid_EXP` | kWh |
-| `gen_energy_import` / `gen_energy_export` | `GEN.Grid_IMP` / `GEN.Grid_EXP` | kWh meter counters |
+| `energy_import` / `energy_export` | `GRID.Grid_IMP` / `GRID.Grid_EXP` | kWh; gated by `ENERGY_MAPPING_CONFIRMED` |
+| `gen_energy_import` / `gen_energy_export` | `GEN.Grid_IMP` / `GEN.Grid_EXP` | kWh; gated by `ENERGY_MAPPING_CONFIRMED` |
 | `inverterN_power` | `INV_DATA.INVN_P` | kW; gated by valid conversion |
 | `inverterN_daily_energy` | `INV_DATA.INVN_DY` | kWh; gated by valid conversion |
 | `inverterN_total_energy` | `INV_DATA.INVN_TY` | kWh; gated by valid conversion |
@@ -92,6 +98,7 @@ Phase-specific and source-specific voltage/current/power/reactive-power/PF/frequ
 - The transport is read-only. It sends no Modbus writes, inverter control commands, or HMI variable writes.
 - `HMI_MAPPING_CONFIRMED=false` remains the global safe default until live meter values and units are verified.
 - `INVERTER_MAPPING_CONFIRMED=false` remains the separate inverter gate until each inverter's actual brand/model and scale factors are confirmed.
+- `ENERGY_MAPPING_CONFIRMED=false` remains the separate meter-energy gate until native Energy64Bit routing, export counters, word order and scale are verified.
 - `Wapda._commStatus`, `Gen._commStatus`, and `INVx._commStatus` gate source availability. Offline or invalid configured sources are never silently replaced with zero.
 - The HMI token is a private secret. Configure it only in the native HMI environment and never commit it to this repository.
 - The script retains the `Common.Ajax(options)` transport and the existing 5-second schedule; confirm callback behavior on the installed Haiwell firmware before production enablement.
