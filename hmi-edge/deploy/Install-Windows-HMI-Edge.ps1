@@ -221,17 +221,22 @@ function Get-HttpStatus {
     param(
         [string]$Uri,
         [string]$Method = "Get",
-        [string]$Body = $null
+        [string]$Body = "",
+        [switch]$SendBody
     )
 
     $request = [System.Net.HttpWebRequest]::Create($Uri)
     $request.Method = $Method.ToUpperInvariant()
     $request.Timeout = 5000
     $request.ReadWriteTimeout = 5000
+    # The Python HTTP/1.0 listeners close each response. Do not reuse a
+    # connection or negotiate Expect: 100-continue for small probe requests.
+    $request.KeepAlive = $false
+    $request.ServicePoint.Expect100Continue = $false
     # Do not let an intermediary redirect silently change a POST into a GET.
     $request.AllowAutoRedirect = $false
 
-    if ($null -ne $Body) {
+    if ($SendBody) {
         if (@("POST", "PUT", "PATCH") -notcontains $request.Method) {
             throw "An HTTP request body is not valid for method $($request.Method)."
         }
@@ -385,10 +390,22 @@ try {
 
     $configPath = Join-Path $DataRoot "config.json"
     $tokenPath = Join-Path $DataRoot "hmi-ingest-token.txt"
+    $dbPath = Join-Path $DataRoot "history.sqlite3"
+    $historyFiles = @(
+        $dbPath,
+        (Join-Path $DataRoot "history.sqlite3-wal"),
+        (Join-Path $DataRoot "history.sqlite3-shm"),
+        (Join-Path $DataRoot "history.sqlite3-journal")
+    )
 
-    # Folder-level ACL repair is not sufficient when an earlier run left an
-    # individual file with a protected or empty DACL. Repair and prove read
-    # access on each existing file before parsing or preserving its contents.
+    # Folder-level /T ACL repair can leave existing database files with a
+    # protected or empty DACL. Repair each persistent SQLite file directly
+    # while the HMI Edge task is stopped, before any config or database access.
+    foreach ($historyFile in $historyFiles) {
+        Repair-ExistingDataFileAccess -Path $historyFile
+    }
+
+    # Config and token also need direct ACL repair before they are read.
     Repair-ExistingDataFileAccess -Path $configPath
     Repair-ExistingDataFileAccess -Path $tokenPath
 
@@ -522,14 +539,13 @@ try {
 
     $readOnlyStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Get
     if ($readOnlyStatus -ne 404) { throw "Read-only WebView unexpectedly exposed configuration (HTTP $readOnlyStatus)." }
-    $postStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Post -Body "{}"
+    $postStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Post
     if ($postStatus -ne 405) { throw "Read-only WebView accepted a POST request (HTTP $postStatus)." }
 
     $ingestBody = '{"timestamp":' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + ',"values":{"deployment_probe":1}}'
-    $ingestStatus = Get-HttpStatus -Uri "http://127.0.0.1:8081/api/ingest" -Method Post -Body $ingestBody
+    $ingestStatus = Get-HttpStatus -Uri "http://127.0.0.1:8081/api/ingest" -Method Post -Body $ingestBody -SendBody
     if ($ingestStatus -ne 401) { throw "HMI ingest endpoint did not reject a request without its token (HTTP $ingestStatus)." }
 
-    $dbPath = Join-Path $DataRoot "history.sqlite3"
     $dbCheck = "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); r=c.execute('PRAGMA quick_check').fetchone()[0]; c.close(); print(r); sys.exit(0 if r=='ok' else 1)"
     & $PythonExe -c $dbCheck $dbPath
     if ($LASTEXITCODE -ne 0) { throw "SQLite PRAGMA quick_check failed." }

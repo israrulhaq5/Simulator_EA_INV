@@ -94,6 +94,26 @@ class FrontendContractTests(unittest.TestCase):
         self.assertLess(config_repair, config_read)
         self.assertLess(token_repair, token_read)
 
+    def test_windows_installer_repairs_sqlite_database_and_sidecar_acls(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        stop = installer.index('Stop-ScheduledTask -TaskName $TaskName')
+        history_list = installer.index('$historyFiles = @(')
+        history_repair = installer.index('Repair-ExistingDataFileAccess -Path $historyFile')
+        config_repair = installer.index('Repair-ExistingDataFileAccess -Path $configPath')
+        task_start = installer.index('Start-ScheduledTask -TaskName $TaskName')
+        for name in (
+            'history.sqlite3',
+            'history.sqlite3-wal',
+            'history.sqlite3-shm',
+            'history.sqlite3-journal',
+        ):
+            self.assertIn(name, installer)
+        self.assertLess(stop, history_list)
+        self.assertLess(history_list, history_repair)
+        self.assertLess(history_repair, config_repair)
+        self.assertLess(config_repair, task_start)
+        self.assertIn('Repair-ExistingDataFileAccess -Path $tokenPath', installer)
+
     def test_windows_installer_quarantines_invalid_config_and_preserves_token(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         self.assertIn('ConvertFrom-Json -ErrorAction Stop', installer)
@@ -120,6 +140,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('if (@("POST", "PUT", "PATCH") -notcontains $request.Method)', probe)
         self.assertNotIn("Invoke-WebRequest", probe)
 
+
+    def test_windows_http_probes_are_body_explicit_and_http10_compatible(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        start = installer.index("function Get-HttpStatus {")
+        end = installer.index("\n}\n\ntry {", start)
+        probe = installer[start:end]
+        self.assertIn("[switch]$SendBody", probe)
+        self.assertIn("if ($SendBody)", probe)
+        self.assertNotIn("if ($null -ne $Body)", probe)
+        self.assertIn("$request.KeepAlive = $false", probe)
+        self.assertIn("$request.ServicePoint.Expect100Continue = $false", probe)
+        self.assertIn('$postStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Post', installer)
+        self.assertNotIn('$postStatus = Get-HttpStatus -Uri "http://127.0.0.1:8082/api/config" -Method Post -Body', installer)
+        self.assertIn('$ingestStatus = Get-HttpStatus -Uri "http://127.0.0.1:8081/api/ingest" -Method Post -Body $ingestBody -SendBody', installer)
 
     def test_windows_python_probe_falls_through_when_launcher_has_no_runtime(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
