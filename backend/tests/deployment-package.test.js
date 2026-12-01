@@ -115,6 +115,9 @@ test('Windows upgrade safely captures native stdout and stderr under Windows Pow
   assert.ok(source.includes("$NpmCli = Join-Path $Runtime 'node_modules\\npm\\bin\\npm-cli.js'"));
   assert.ok(source.includes("Invoke-Native -Executable $Node -Arguments @($NpmCli, 'ci'"));
   assert.ok(!source.includes('& $Executable @Arguments'));
+  assert.ok(source.includes("Invoke-Native -Executable $Node -Arguments @($NpmCli, 'run', 'build') -Label 'Frontend production build'"));
+  assert.ok(!source.includes("Invoke-Native -Executable $Npm"));
+  assert.ok(!source.includes('$Npm, $ServiceEnv'));
   assert.ok(!source.includes("$Npm = Join-Path $Runtime 'npm.cmd'"));
 });
 
