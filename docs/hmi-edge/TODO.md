@@ -68,3 +68,12 @@ An older Library file named `automatrix-hmi-edge-pilot.zip` was inspected and is
 ### Release sequencing
 
 Both lanes may develop and test in parallel. Native Haiwell compile, acceptance and deployment are the first release priority. Pi Edge remains an independent Web UI/historian product and must not share the native HMI database, tasks or source files.
+
+
+### 2026-12-01 — older pilot baseline inspection (not a v2.0.1 substitute)
+
+- Inspected Library file `automatrix-hmi-edge-pilot.zip`; its README and runtime identify it as the older 1.0.0 pilot, not the newer v2.0.1 source package.
+- Ran its isolated Python unittest suite in a temporary container copy: **5/5 PASS** (configuration validation, register decoding, little-word order, Modbus TCP read and SQLite history).
+- Started the old demo service on loopback port 18080 with an isolated temporary database; `GET /api/health` returned HTTP 200.
+- This validates only the old pilot baseline. It does not qualify v2.0.1, its 18-test suite, its analytics/security changes, or the current Pi Web UI. The old ZIP was not copied into the repository and was not used to replace v2.0.1.
+- Browser/Playwright acceptance of the current v2.0.1 UI remains unperformed because the v2.0.1 source tree is not yet recovered.
