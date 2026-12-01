@@ -60,6 +60,19 @@ class FrontendContractTests(unittest.TestCase):
         self.assertLess(installer.index(acl_command), installer.index('[System.IO.File]::WriteAllText($configTemp'))
 
 
+    def test_windows_http_verification_preserves_explicit_http_method(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        start = installer.index("function Get-HttpStatus {")
+        end = installer.index("\n}\n\ntry {", start)
+        probe = installer[start:end]
+        self.assertIn("[System.Net.HttpWebRequest]::Create($Uri)", probe)
+        self.assertIn("$request.Method = $Method.ToUpperInvariant()", probe)
+        self.assertIn("$request.AllowAutoRedirect = $false", probe)
+        self.assertIn("$request.GetRequestStream()", probe)
+        self.assertIn('if (@("POST", "PUT", "PATCH") -notcontains $request.Method)', probe)
+        self.assertNotIn("Invoke-WebRequest", probe)
+
+
     def test_windows_python_probe_falls_through_when_launcher_has_no_runtime(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         start = installer.index("function Resolve-Python {")
