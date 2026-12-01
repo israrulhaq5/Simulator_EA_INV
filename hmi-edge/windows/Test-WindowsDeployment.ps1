@@ -29,18 +29,48 @@ function Wait-ForHealth {
 
 function Assert-HttpStatus {
     param([string]$Uri, [int]$Expected, [string]$Method = 'GET', [string]$Body = $null)
-    try {
-        $parameters = @{ UseBasicParsing = $true; Uri = $Uri; Method = $Method; TimeoutSec = 8 }
-        if ($null -ne $Body) {
-            $parameters.Body = $Body
-            $parameters.ContentType = 'application/json'
+
+    $request = [System.Net.HttpWebRequest]::Create($Uri)
+    $request.Method = $Method.ToUpperInvariant()
+    $request.Timeout = 8000
+    $request.ReadWriteTimeout = 8000
+    # Preserve the exact HTTP method; never follow redirects that could rewrite POST.
+    $request.AllowAutoRedirect = $false
+
+    if ($null -ne $Body) {
+        if (@('POST', 'PUT', 'PATCH') -notcontains $request.Method) {
+            throw "An HTTP request body is not valid for method $($request.Method)."
         }
-        $response = Invoke-WebRequest @parameters
-        $actual = [int]$response.StatusCode
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+        $request.ContentType = 'application/json; charset=utf-8'
+        $request.ContentLength = $bytes.Length
+        $requestStream = $request.GetRequestStream()
+        try {
+            $requestStream.Write($bytes, 0, $bytes.Length)
+        }
+        finally {
+            $requestStream.Dispose()
+        }
     }
-    catch {
-        if ($_.Exception.Response) {
-            $actual = [int]$_.Exception.Response.StatusCode
+
+    try {
+        $response = [System.Net.HttpWebResponse]$request.GetResponse()
+        try {
+            $actual = [int]$response.StatusCode
+        }
+        finally {
+            $response.Close()
+        }
+    }
+    catch [System.Net.WebException] {
+        $response = $_.Exception.Response
+        if ($response -is [System.Net.HttpWebResponse]) {
+            try {
+                $actual = [int]$response.StatusCode
+            }
+            finally {
+                $response.Close()
+            }
         }
         else {
             throw
@@ -48,7 +78,6 @@ function Assert-HttpStatus {
     }
     Assert-True ($actual -eq $Expected) ('{0} {1}: expected HTTP {2}, received {3}.' -f $Method, $Uri, $Expected, $actual)
 }
-
 function Get-Listeners {
     param([int]$Port)
     return @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
@@ -84,7 +113,7 @@ Assert-HttpStatus 'http://127.0.0.1:8082/api/health' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/status' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/latest' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/history' 200
-Assert-HttpStatus 'http://127.0.0.1:8082/api/analytics?metric=voltage' 200
+Assert-HttpStatus 'http://127.0.0.1:8082/api/analytics' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/export.csv' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/index.html' 200

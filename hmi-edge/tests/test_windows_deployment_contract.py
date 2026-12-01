@@ -115,6 +115,10 @@ class WindowsDeploymentContractTests(unittest.TestCase):
         self.assertIn("502", acceptance)
         self.assertIn("PRAGMA quick_check", acceptance)
         self.assertIn("Restart-Service", acceptance)
+        self.assertIn("[System.Net.HttpWebRequest]::Create($Uri)", acceptance)
+        self.assertIn("$request.Method = $Method.ToUpperInvariant()", acceptance)
+        self.assertIn("$request.AllowAutoRedirect = $false", acceptance)
+        self.assertIn("$request.GetRequestStream()", acceptance)
 
 
 if __name__ == "__main__":
