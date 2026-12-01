@@ -1,21 +1,23 @@
 # Windows deployment preparation report
 
-**Report date:** 2026-11-30  
+**Report date:** 2026-12-01  
 **Repository:** `israrulhaq5/Simulator_EA_INV`  
 **Deployment branch:** `deploy/simulator-page-20261130`  
-**Pinned application release branch:** `release/windows-simulator-20261130`  
-**Pinned application commit:** `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`
+**Pinned application release branch:** `release/windows-simulator-20261201`  
+**Pinned application commit:** `4f1ba7c36c667aad931676672f619519bcb14947`
 
 ## Verified application source and CI
 
-The deployment branch contains the Windows upgrade package and later simulator changes beyond the earlier Windows deployment SHA `553d0704c9da5120fd4cd3a3fa6c0f7b65d69971`. The application release was pinned to an immutable expected commit so a moving deployment branch cannot silently change the installed application.
+PR #33 completed the RTU configuration backup/recovery work and was merged. The immutable Windows release branch `release/windows-simulator-20261201` now points to the exact tested merge commit `4f1ba7c36c667aad931676672f619519bcb14947`. The deployment script on `deploy/simulator-page-20261130` pins both this branch and the full SHA, so a moved ref cannot silently change the installed application.
 
-- Application exact-head Mac CI: [46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
-- Backend lint: PASS
-- Backend regression tests: 194 passed, 0 failed
-- Built-in Node.js SQLite smoke test: PASS
-- Portable deployment-script checks: PASS
+- PR #33 exact-head CI: [run 46621240429 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46621240429)
+- Post-merge exact-commit CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808)
+- Backend lint and regression suite: PASS
+- Built-in Node.js SQLite runtime smoke test: PASS
+- Mandatory Windows PowerShell 7.7.0 AST validation: PASS
 - React frontend production build: PASS
+- Chromium/Playwright UI acceptance: PASS
+- PR #33 merge commit: `4f1ba7c36c667aad931676672f619519bcb14947`
 
 ## Offline Windows upgrade audit and remediation
 
@@ -36,17 +38,17 @@ Additional safeguards now include:
 - A `deployment-result.json` written to the timestamped backup directory after successful local Windows acceptance.
 - Caller PowerShell environment variables restored when the upgrade script exits.
 
-The application release branch remains pinned at `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`; only the deployment script, CI, tests, and documentation have been updated on the deployment branch. The final exact-head deployment-tooling CI above is green.
+The application release is now pinned at `4f1ba7c36c667aad931676672f619519bcb14947` on `release/windows-simulator-20261201`. The deployment script has been updated to fetch this exact branch and reject any SHA mismatch before touching the Windows service or database. The exact merge-commit CI above is green.
 
 ## Current deployment-tooling CI
 
-The final deployment-tooling exact-head verification is green: [run 46489786711 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46489786711), on code commit 8b7e9f5632286ef6435fd8318e5ccc0d9e55d017. The workflow installed the pinned PowerShell 7.7.0 macOS ARM64 tarball with SHA-256 verification, parsed the Windows upgrade script successfully, passed backend lint, passed 198/198 backend tests, passed the built-in SQLite smoke test, and built the React frontend successfully.
+The final exact-merge-commit verification is green: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808), on `4f1ba7c36c667aad931676672f619519bcb14947`. It installed the pinned PowerShell 7.7.0 macOS ARM64 runtime with SHA-256 verification, parsed the Windows upgrade script, passed backend lint/tests, SQLite runtime smoke test, frontend production build, and Chromium/Playwright browser acceptance.
 
 ## Live Windows deployment status
 
-**Not deployed — target host unavailable.**
+**Latest candidate not yet deployed.**
 
-The Windows PC is `192.168.100.189`; the Mac was previously on `192.168.0.103`. SSH TCP 22, dashboard TCP 8080, and Modbus TCP 502 timed out from that network. No Windows files, services, firewall rules, or databases have been changed during this continuation.
+The owner-provided screenshot on 2026-12-01 confirms the existing Windows installation's dashboard at `http://192.168.100.189:8080/simulator`, Simulator API online, 32 profiles, 15 configured, 1 running, 31 stopped, 0 errors and SQLite connected. This confirms the existing installation only. The installed `RELEASE_COMMIT` has not yet been read back, and the new pinned release has not yet been installed. No Windows files, services, firewall rules or databases have been changed by this release-pinning work.
 
 The existing installation facts used by the upgrade script were previously recorded as:
 
@@ -62,7 +64,7 @@ The existing installation facts used by the upgrade script were previously recor
 
 ## Remaining target-side acceptance
 
-When the Windows PC is back on the plant LAN:
+The existing Windows dashboard was shown online in the latest owner screenshot. Before running the upgrade, confirm the PC is still connected to the intended plant LAN and that the `AutomatrixSimulator` service is healthy. Then:
 
 1. Run the pinned in-place upgrade from elevated PowerShell.
 2. Confirm the result file reports the exact application SHA and local acceptance PASS.
@@ -70,6 +72,7 @@ When the Windows PC is back on the plant LAN:
 4. Verify Windows Firewall restricts inbound TCP 8080 and 502 to `192.168.100.0/24`; ensure API 3001 remains loopback-only.
 5. From a second LAN client, open the dashboard and verify its API-backed pages work.
 6. If live Modbus simulation is required, enable at least two profiles with distinct Slave IDs and verify reads on shared TCP 502.
-7. Record the installed SHA, result JSON, firewall scope, second-client test, Modbus results, backup, and rollback paths.
+7. Connect the normal USB-to-RS485 adapter; confirm the COM port is enumerated, configure matching baud/parity/stop bits, and use an independent RTU master to test at least two Slave IDs, allowed reads/writes, simultaneous TCP+RTU, and unplug/replug recovery.
+8. Record the installed SHA, result JSON, detected COM ports, firewall scope, second-client test, Modbus results, backup, and rollback paths.
 
 **Completion boundary:** the offline source and deployment tooling can be completed and CI-verified without the Windows PC. Actual installation, service recovery, LAN access, firewall scope, and live Modbus acceptance cannot be honestly marked complete until the Windows host is reachable.

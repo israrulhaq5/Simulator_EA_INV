@@ -4,11 +4,13 @@ This performs an in-place application upgrade of the existing Windows installati
 
 ## Pinned application release
 
-- Release branch: `release/windows-simulator-20261130`
-- Exact application commit: `d1fdc0e6bfebe32017b0a108815b9f15f42e051c`
-- Application exact-head self-hosted Mac CI: [run 46443544973 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46443544973)
-- Windows deployment tooling exact-head self-hosted Mac CI: [run 46489786711 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46489786711); PowerShell 7.7.0 AST parse passed, 198 backend tests passed, 0 failed, and the React production build passed.
-- Application CI: backend lint, 194 regression tests, Node SQLite runtime smoke test, portable deployment checks, and React production build passed.
+- Release branch: `release/windows-simulator-20261201`
+- Exact application commit: `4f1ba7c36c667aad931676672f619519bcb14947`
+- PR #33: merged into `deploy/simulator-page-20261130`.
+- Exact-merge-commit self-hosted Mac CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808)
+- Verified on the exact release commit: backend lint and regression tests, PowerShell 7.7.0 AST validation, built-in SQLite runtime smoke test, React production build, Chromium and Playwright UI acceptance.
+
+The immutable release branch was created from the tested merge commit. The deployment script pins both the release branch and full SHA and refuses to proceed if the fetched branch head differs.
 
 The deployment branch contains the upgrade script. It fetches the dedicated release branch and refuses to continue unless the fetched SHA exactly matches the full pinned commit. Moving the deployment branch cannot silently change the application version installed.
 

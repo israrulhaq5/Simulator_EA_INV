@@ -9,11 +9,12 @@ Deliver one coherent, testable simulator release from the current deployment can
 ## Canonical refs and reconciliation
 
 - Repository: `israrulhaq5/Simulator_EA_INV`
-- Deployment branch: `deploy/simulator-page-20261130`; consolidated merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`
+- Deployment branch: `deploy/simulator-page-20261130`; latest integration merge commit `4f1ba7c36c667aad931676672f619519bcb14947`
+- Immutable Windows release branch: `release/windows-simulator-20261201` at `4f1ba7c36c667aad931676672f619519bcb14947`
 - RTU source: PR #30, head `053ee3e5d415c139626fa7378bc742b044e90f3a`
 - Active-ID source: PR #31, handoff commit `14f052034ca68b45a52f1af0e02ccb1e0e4669e7`, PR head `a383d612a5b4797842bc377c697cf1a7707341bd`
 - Older RTU PR #29 had the same 17 RTU paths as #30 and was closed as superseded after PR #32 merged. The two branches had identical blobs for the RTU routes, farm, protocol, settings repository, RTU controls, RTU tests and supporting package files; PR #30 had the later simulator device, tests and SimulatorView changes.
-- PR #21's simulator-page audit head `be07a5f40a611929ab48ce895cffef75b1c44486` is an ancestor of the current deployment base; its UI/search/loading work is already in the base.
+- PR #21's simulator-page audit head `be07a5f40a611929ab48ce895cffef75b1c44486` was closed as superseded after confirming it had no unique commits ahead of the deployment branch; its UI/search/loading work is already integrated.
 - No force-push. Reconcile by adding a merge commit whose parents preserve both PR #30 and PR #31 histories.
 
 ## Workstreams
@@ -61,8 +62,8 @@ Deliver one coherent, testable simulator release from the current deployment can
 - Chromium/Playwright against production Vite output.
 - Browser acceptance: initial running/stopped states, Start/Stop, secondary-ID search, separate active-vs-configured RTU ID states, no console/page errors, no overflow at 390/768/1440 px and responsive screenshots.
 - RTU tests: CRC, malformed frames, exceptions, quantity limits, multi-profile shared COM routing, duplicate IDs, persistence/restart and adapter-loss isolation.
-- Exact-head self-hosted Mac CI passed on final pre-merge code `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9` (Actions run `46567312081`).
-- Screenshot artifact `15448583301` is linked to exact tested SHA `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9`.
+- PR #33 exact-head self-hosted Mac CI passed on `6ca542e0a94610bc354ad1763288c5676ed2d2a3` (run `46621240429`).
+- Post-merge exact-commit self-hosted Mac CI passed on `4f1ba7c36c667aad931676672f619519bcb14947` (run `46624083808`), including PowerShell AST, backend tests, SQLite runtime, React build and Chromium/Playwright acceptance.
 
 ## Known CI repair
 
@@ -88,13 +89,14 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Downloaded and inspected final desktop/tablet/mobile screenshots; active-ID panels and card layout are readable, no horizontal overflow, and no browser/page errors.
 - [x] Merge verified integration and card-layout polish into `deploy/simulator-page-20261130` via PR #32; merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`.
 - [x] Implement schema-v2 JSON configuration export/import for RTU serial settings, schema-v1 compatibility and destination ON/OFF preservation; add Windows serialport runtime and COM-port enumeration checks.
-- [ ] Pass exact-head self-hosted Mac CI for final PR #33 head before merging and pinning the Windows release.
-- [ ] Upgrade the reachable Windows PC to the pinned release, verify saved TCP/RTU state, service recovery, dashboard and Modbus acceptance; confirm second-client access and firewall scope.
+- [x] Pass exact-head self-hosted Mac CI for PR #33, merge it, and pass post-merge exact-commit Mac CI.
+- [x] Create immutable Windows release branch `release/windows-simulator-20261201` at `4f1ba7c36c667aad931676672f619519bcb14947` and update the Windows upgrade script to verify this exact branch/SHA; update the operator README and deployment report.
+- [ ] Upgrade the Windows PC to the pinned release, verify saved TCP/RTU state, service recovery, dashboard and Modbus acceptance; confirm second-client access and firewall scope.
 - [ ] Physical RS485 acceptance with a real USB-to-RS485 adapter and independent RTU master.
 
 
 ## Remaining release gates
 
 - Physical USB/RS485 acceptance requires the real adapter and an independent RTU master; test TCP-only, RTU-only, simultaneous TCP+RTU, shared-bus multi-ID routing, serial framing, reads/writes and unplug/replug recovery.
-- Latest Windows candidate deployment is pending. The screenshot confirms the existing installation is reachable, but the installed release SHA and latest-candidate upgrade acceptance still need readback.
+- Latest Windows candidate deployment is pending. The owner screenshot confirms the existing installation is online, but its installed release SHA and the new candidate's upgrade acceptance still need readback.
 - The container-local Chromium attempt was blocked by the environment's managed browser URL policy and unavailable download DNS. No policy bypass was attempted; exact-head Chromium/Playwright runs on the self-hosted Mac runner are the accepted browser evidence.
