@@ -256,7 +256,7 @@ try {
     Set-JsonProperty -Object $config -Name "hmi_stale_seconds" -Value 30
     $configTemp = "$configPath.new"
     $configJson = $config | ConvertTo-Json -Depth 20
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding -ArgumentList $false
     [System.IO.File]::WriteAllText($configTemp, $configJson, $utf8NoBom)
     Move-Item -LiteralPath $configTemp -Destination $configPath -Force
     Set-Content -LiteralPath $tokenPath -Value $Token -Encoding ASCII -NoNewline
