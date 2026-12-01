@@ -84,7 +84,7 @@ Assert-HttpStatus 'http://127.0.0.1:8082/api/health' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/status' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/latest' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/history' 200
-Assert-HttpStatus 'http://127.0.0.1:8082/api/analytics' 200
+Assert-HttpStatus 'http://127.0.0.1:8082/api/analytics?metric=voltage' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/api/export.csv' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/' 200
 Assert-HttpStatus 'http://127.0.0.1:8082/index.html' 200

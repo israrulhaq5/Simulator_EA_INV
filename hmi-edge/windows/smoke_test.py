@@ -76,7 +76,7 @@ def main():
             status, _ = request(ingest_url + "/api/health")
             assert status == 404, "ingest listener must not expose read APIs"
 
-            for path in ("/", "/app.js", "/style.css", "/api/health", "/api/status", "/api/latest", "/api/history", "/api/analytics", "/api/export.csv"):
+            for path in ("/", "/app.js", "/style.css", "/api/health", "/api/status", "/api/latest", "/api/history", "/api/analytics?metric=voltage", "/api/export.csv"):
                 status, _ = request(view_url + path)
                 assert status == 200, "WebView GET failed for " + path
             status, _ = request(view_url + "/api/config", "POST", {"mode": "demo"})
