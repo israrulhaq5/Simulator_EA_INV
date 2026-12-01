@@ -10,6 +10,7 @@ const gatewayRoutes = require('./gateway.routes');
 const pollingRoutes = require('./polling.routes');
 const registerProfileRoutes = require('./register-profile.routes');
 const simulatorRoutes = require('./simulator.routes');
+const simulatorRtuRoutes = require('./simulator-rtu.routes');
 const systemRoutes = require('./system.routes');
 const zeroExportRoutes = require('./zero-export.routes');
 
@@ -43,6 +44,9 @@ router.get('/', (_req, res) => {
         gatewayTraffic: '/api/v1/gateway/traffic',
         simulator: '/api/v1/simulator',
         simulatorValues: '/api/v1/simulator/values',
+        simulatorRtu: '/api/v1/simulator/rtu',
+        simulatorRtuPorts: '/api/v1/simulator/rtu/ports',
+        simulatorRtuDevice: '/api/v1/simulator/rtu/devices/:key',
         zeroExport: '/api/v1/zero-export',
         pollingStatus: '/api/v1/polling/status',
         system: '/api/v1/system',
@@ -58,6 +62,7 @@ router.use('/devices', monitoringRoutes);
 router.use('/gateway', gatewayRoutes);
 router.use('/polling', pollingRoutes);
 router.use('/register-profiles', registerProfileRoutes);
+router.use('/simulator/rtu', simulatorRtuRoutes);
 router.use('/simulator', simulatorRoutes);
 router.use('/system', systemRoutes);
 router.use('/zero-export', zeroExportRoutes);

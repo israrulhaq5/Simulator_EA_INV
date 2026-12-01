@@ -1,0 +1,90 @@
+# Simulator_EA_INV — consolidated integration and completion plan
+
+Date: 2026-12-01
+
+## Objective
+
+Deliver one coherent, testable simulator release from the current deployment candidate branch. Preserve the RTU worker's implementation and the active-Slave-ID/UI worker's implementation. Do not mix this work with the Energy Management System or other repositories.
+
+## Canonical refs and reconciliation
+
+- Repository: `israrulhaq5/Simulator_EA_INV`
+- Deployment base: `deploy/simulator-page-20261130` at audit base `af7d86d782e31d18ee79db578fd3a0dfad972748`
+- RTU source: PR #30, head `053ee3e5d415c139626fa7378bc742b044e90f3a`
+- Active-ID source: PR #31, handoff commit `14f052034ca68b45a52f1af0e02ccb1e0e4669e7`, PR head `a383d612a5b4797842bc377c697cf1a7707341bd`
+- Older RTU PR #29 has the same 17 RTU paths as #30. The two branches have identical blobs for the RTU routes, farm, protocol, settings repository, RTU controls, RTU tests and supporting package files; the current #30 integration has later changes in the simulator device, simulator tests and SimulatorView. Treat #30 as canonical and #29 as superseded, not a second implementation.
+- PR #21's simulator-page audit head `be07a5f40a611929ab48ce895cffef75b1c44486` is an ancestor of the current deployment base; its UI/search/loading work is already in the base.
+- No force-push. Reconcile by adding a merge commit whose parents preserve both PR #30 and PR #31 histories.
+
+## Workstreams
+
+### A. Shared Modbus TCP device farm
+
+- One shared TCP endpoint, default port 502.
+- All 32 profiles are available on the shared endpoint.
+- Every profile may have one or more explicitly selected Slave IDs in 1–247.
+- IDs are unique across profiles on the same endpoint; conflicts are surfaced and Start is rejected rather than silently changing an operator's IDs.
+- No wildcard / Any Slave ID responder. Legacy wildcard settings migrate to explicit IDs.
+- Each profile can start/stop independently while sharing the listener; linked EMS polling keeps the primary selected ID.
+- Preserve real TCP regression coverage for multiple devices and multiple IDs.
+
+### B. Independent RS485 / Modbus RTU transport
+
+- Every profile has independent serial configuration and ON/OFF intent.
+- Each profile may select a COM/USB serial path, baud rate, parity, stop bits and one or more Slave IDs.
+- Multiple profiles can share one adapter when line settings match and their IDs do not overlap; different adapters are independent buses.
+- TCP and RTU Start/Stop are independent. RTU failure or unplugging must not stop TCP.
+- Persist RTU settings and desired state in SQLite; recover only profiles saved ON.
+- Default RTU FC03/FC04 maximum is 125 words; configurable from 1 to 125.
+- RTU supports the tested framing, CRC, read/write function codes and exception responses. Broadcast writes remain disabled.
+- The optional `serialport` dependency must be present on supported hosts; real adapter acceptance is a separate hardware gate.
+
+### C. Active Slave ID runtime contract
+
+- `unitIds` remains the configured/selected ID list and stays visible while stopped.
+- `activeUnitIds` reports TCP IDs only when the TCP responder is configured, enabled and actually RUNNING; Start must not expose IDs early and Stop clears them immediately.
+- RTU status reports its own active IDs separately; the RTU panel must not label configured IDs as active while stopped.
+- Cards show active IDs as compact wrapping badges, mark the primary EMS ID with `P`, show a `+N` overflow badge and retain the complete list in accessible/test attributes.
+
+### D. Simulator UI and usability
+
+- Preserve the existing simulator-page audit: searchable device cards, type/status/configuration filters, grid/list views, keyboard-accessible multi-select, labels, validation, loading, empty, error and busy states.
+- Keep the card hierarchy clear: identity/runtime state, active IDs and endpoint, communication health, then actions.
+- Keep TCP and RTU configuration/actions independent and visible on each device card.
+- Keep the max read quantity default at 125; explicit lower values remain supported for device-specific protocol tests.
+- Avoid horizontal overflow and keep dialogs usable on phone, tablet and desktop.
+
+### E. QA and release evidence
+
+- Backend lint and full regression suite.
+- Frontend production build.
+- Chromium/Playwright against production Vite output.
+- Browser acceptance: initial running/stopped states, Start/Stop, secondary-ID search, separate active-vs-configured RTU ID states, no console/page errors, no overflow at 390/768/1440 px and responsive screenshots.
+- RTU tests: CRC, malformed frames, exceptions, quantity limits, multi-profile shared COM routing, duplicate IDs, persistence/restart and adapter-loss isolation.
+- Run exact-head Mac CI on the combined integration commit; a pass on either source PR alone is not combined acceptance.
+- Keep screenshots and CI artifacts linked to the exact tested SHA.
+
+## Known CI repair
+
+PR #30's prior run `46499676302` reported 206/208 tests. The only two failures were stale Solis and Sungrow tests expecting an implicit 50-word default. The approved default is 125. Keep those 50-word boundary tests by setting `maxReadQuantity: 50` explicitly, and assert the 125-word default across all 32 profiles.
+
+## Release and hardware gates
+
+- Software integration and CI are separate from physical acceptance.
+- Windows PC `192.168.100.189` was unavailable on the LAN in the latest owner update. Do not claim Windows deployment or live TCP acceptance until it is reachable.
+- Physical RS485 acceptance requires a real USB-to-RS485 adapter and a second independent RTU master. Test TCP-only, RTU-only, both simultaneously, multi-ID routing, baud/parity/stop-bit matching, read/write behavior, and unplug/replug recovery.
+- No physical equipment, production database or live plant configuration is changed by the software-only integration.
+- Deployment remains gated on a reachable target, backup/rollback readiness and target-side acceptance.
+
+## Completion checklist
+
+- [x] Reconcile the canonical RTU implementation against the duplicate PR.
+- [x] Preserve the active TCP Slave ID implementation and Playwright suite.
+- [x] Preserve the shared TCP and per-device RTU configuration models.
+- [x] Separate active TCP IDs from selected TCP IDs.
+- [x] Expose active RTU IDs separately from saved RTU IDs.
+- [x] Align tests with the 125-word default while retaining explicit 50-word profile tests.
+- [x] Exact-head combined Mac CI: backend 209/209, frontend build and Chromium/Playwright on `e04538c55d4fe1747eaecac255194cf938ac708d`.
+- [x] Downloaded and inspected desktop/tablet/mobile screenshots; responsive overflow and browser-error checks passed. Visual audit identified card metric/footer compression; follow-up UI polish committed separately.
+- [ ] Merge the verified integration and card-layout polish into `deploy/simulator-page-20261130` after fresh exact-head CI.
+- [ ] Target PC/adapter physical acceptance and deployment after hardware/network availability.

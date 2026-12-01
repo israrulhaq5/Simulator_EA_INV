@@ -146,7 +146,7 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
     HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125,
     'the UI receives the vendor profile read limit',
   );
-  assert.equal(instance.batchLimit(), HUAWEI_SUN2000_PROFILE.maxReadQuantity || 125);
+  assert.equal(instance.batchLimit(), 125);
   await instance.start();
 
   const vector = instance.createVector();
@@ -186,6 +186,9 @@ test('Huawei simulator serves holding registers and accepts derating writes', as
   const meterPowerDecoded = decodeRegister(HUAWEI_BY_KEY.get('meter_grid_active_power'), meterPower);
   assert.ok(Number.isFinite(meterPowerDecoded.value), 'meter grid power served');
 
+  await instance.stop();
+  instance.configure({ options: { maxReadQuantity: 15 } });
+  await instance.start();
   assert.throws(
     () => vector.getMultipleHoldingRegisters(32066, 16, 2),
     (error) => error.modbusErrorCode === 0x03,
@@ -397,7 +400,7 @@ test('Solis simulator serves FC04 inputs and accepts active power limit writes',
     profile: SOLIS_PROFILE,
     deviceType: 'Solis inverter',
     configuration: { port: 15022, unitId: 3, updateIntervalMs: 60000 },
-    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100 },
+    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100, maxReadQuantity: 50 },
   });
   await instance.start();
 
@@ -658,7 +661,7 @@ test('Sungrow simulator serves FC04 telemetry and FC03 identity', async () => {
     profile: SUNGROW_PROFILE,
     deviceType: 'Sungrow inverter',
     configuration: { port: 15023, unitId: 4, updateIntervalMs: 60000 },
-    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100 },
+    options: { ratingKw: 100, availabilityPct: 80, loadKw: 100, maxReadQuantity: 50 },
   });
   await instance.start();
 

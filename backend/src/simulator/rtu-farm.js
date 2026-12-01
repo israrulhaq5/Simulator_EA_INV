@@ -1,0 +1,244 @@
+'use strict';
+
+const { simulatorDevices } = require('./index');
+const { SimulatorDevice } = require('./simulator-device');
+const RtuSettingsRepository = require('../repositories/simulator-rtu-settings.repository');
+const { respond, requestLength } = require('./rtu-protocol');
+
+const BAUD_RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
+function normalizeSettings(input) {
+  const path = String(input.path || '').trim();
+  if (!/^(COM[1-9][0-9]*|\/dev\/(ttyUSB[0-9]+|ttyACM[0-9]+|cu\.[A-Za-z0-9_.-]+|tty\.[A-Za-z0-9_.-]+))$/i.test(path)) {
+    throw new Error('Select a supported USB serial port (COMx, ttyUSBx, ttyACMx or cu.*).');
+  }
+  const baudRate = Number(input.baudRate);
+  const parity = input.parity;
+  const stopBits = Number(input.stopBits);
+  const unitIds = input.unitIds;
+  const maxReadQuantity = Number(input.maxReadQuantity ?? 125);
+  if (!Number.isInteger(maxReadQuantity) || maxReadQuantity < 1 || maxReadQuantity > 125) throw new Error('Max read quantity must be an integer from 1 to 125.');
+  if (!BAUD_RATES.includes(baudRate) || !['none', 'even', 'odd'].includes(parity) || ![1, 2].includes(stopBits)) {
+    throw new Error('Invalid serial line settings.');
+  }
+  if (!Array.isArray(unitIds) || !unitIds.length || unitIds.length > 247
+    || unitIds.some(id => !Number.isInteger(id) || id < 1 || id > 247)
+    || new Set(unitIds).size !== unitIds.length) throw new Error('RTU Slave IDs must be unique integers from 1 to 247.');
+  return { path: /^com/i.test(path) ? path.toUpperCase() : path, baudRate, parity, stopBits, maxReadQuantity, unitIds: [...unitIds].sort((a,b) => a-b) };
+}
+function serialClass() {
+  try { return require('serialport').SerialPort; }
+  catch { throw new Error('USB serial support is unavailable. Install the supported serialport native driver for this host.'); }
+}
+function sameLine(a,b) {
+  return a.baudRate === b.baudRate && a.parity === b.parity && a.stopBits === b.stopBits;
+}
+class RtuFarm {
+  constructor({ profiles = simulatorDevices, repository = new RtuSettingsRepository(), getSerial = serialClass } = {}) {
+    this.profiles = profiles;
+    this.repository = repository;
+    this.getSerial = getSerial;
+    this.settings = new Map();
+    this.buses = new Map();
+    this.active = new Map();
+    this.errors = new Map();
+    this.queue = Promise.resolve();
+  }
+  serialize(operation) {
+    const next = this.queue.then(operation);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+  requireKey(key) {
+    if (!Object.hasOwn(this.profiles, key)) throw new Error('Unknown simulator profile.');
+  }
+  async listPorts() {
+    const ports = await this.getSerial().list();
+    return ports.map(({ path, manufacturer, friendlyName }) => ({ path, manufacturer, friendlyName }));
+  }
+  status(key) {
+    this.requireKey(key);
+    const settings = this.settings.get(key);
+    const active = this.active.get(key);
+    return {
+      configured: Boolean(settings), enabled: settings?.enabled === true,
+      state: active ? 'RUNNING' : this.errors.has(key) ? 'ERROR' : 'STOPPED',
+      activeUnitIds: active?.device.getStatus().activeUnitIds || [],
+      settings: settings ? { ...settings } : null,
+      error: this.errors.get(key) || null,
+      communication: active?.device.getStatus().communication || null,
+    };
+  }
+  getStatus() {
+    return Object.fromEntries(Object.keys(this.profiles).map(key => [key, this.status(key)]));
+  }
+  values(key) {
+    this.requireKey(key);
+    return this.active.get(key)?.device.getValues() || [];
+  }
+  validateBus(key, settings) {
+    for (const [otherKey, other] of this.settings) {
+      if (otherKey === key || other.path !== settings.path) continue;
+      if (!sameLine(other, settings)) throw new Error('All profiles on one RS485 bus must share baud rate, parity and stop bits.');
+      if (settings.unitIds.some(id => other.unitIds.includes(id))) throw new Error('Duplicate RTU Slave ID on ' + settings.path + ' (' + otherKey + ').');
+    }
+  }
+  configure(key, input) {
+    return this.serialize(async () => {
+      this.requireKey(key);
+      if (this.active.has(key)) throw new Error('Stop RTU before changing its serial configuration.');
+      const settings = { ...normalizeSettings(input), enabled: false };
+      this.validateBus(key, settings);
+      await this.repository.save(key, settings);
+      this.settings.set(key, settings);
+      this.errors.delete(key);
+      return this.status(key);
+    });
+  }
+  async openBus(settings) {
+    const existing = this.buses.get(settings.path);
+    if (existing) {
+      if (!sameLine(existing.settings, settings)) throw new Error('Serial port already uses different line settings.');
+      return existing;
+    }
+    const SerialPort = this.getSerial();
+    const port = new SerialPort({ path: settings.path, baudRate: settings.baudRate,
+      parity: settings.parity, stopBits: settings.stopBits, dataBits: 8, autoOpen: false });
+    const bus = { port, settings, members: new Map(), pending: Buffer.alloc(0), timer: null };
+    const receive = bytes => {
+      bus.pending = Buffer.concat([bus.pending, bytes]);
+      if (bus.timer) clearTimeout(bus.timer);
+      const dispatch = request => {
+        const response = respond(request, unit => {
+          for (const member of bus.members.values()) if (member.configuration.unitIds.includes(unit)) return member;
+          return null;
+        });
+        if (response && port.isOpen) port.write(response, error => { if (error) fail(error); });
+      };
+      while (bus.pending.length >= 2) {
+        const length = requestLength(bus.pending);
+        if (!length || bus.pending.length < length) break;
+        if (length > 256) { bus.pending = Buffer.alloc(0); break; }
+        dispatch(bus.pending.subarray(0, length));
+        bus.pending = bus.pending.subarray(length);
+      }
+      if (bus.pending.length > 256) bus.pending = Buffer.alloc(0);
+      if (bus.pending.length) {
+        const bits = 1 + 8 + (settings.parity === 'none' ? 0 : 1) + settings.stopBits;
+        const silence = Math.max(20, Math.ceil(3500 * bits / settings.baudRate));
+        bus.timer = setTimeout(() => {
+          const remainder = bus.pending;
+          bus.pending = Buffer.alloc(0);
+          dispatch(remainder);
+        }, silence);
+      }
+    };
+    const fail = error => {
+      void this.serialize(async () => {
+        if (this.buses.get(settings.path) !== bus) return;
+        for (const [key, device] of bus.members) {
+          await device.stop();
+          this.active.delete(key);
+          this.errors.set(key, error?.message || 'Serial port disconnected.');
+        }
+        await this.closeBus(bus);
+      }).catch(() => {});
+    };
+    port.on('error', fail);
+    port.on('close', () => fail(new Error('Serial port disconnected.')));
+    port.on('data', receive);
+    await new Promise((resolve, reject) => port.open(error => error ? reject(error) : resolve()));
+    this.buses.set(settings.path, bus);
+    return bus;
+  }
+  async closeBus(bus) {
+    this.buses.delete(bus.settings.path);
+    clearTimeout(bus.timer);
+    bus.members.clear();
+    if (bus.port.isOpen) await new Promise((resolve, reject) => bus.port.close(error => error ? reject(error) : resolve()));
+  }
+  async activate(key, settings) {
+    this.validateBus(key, settings);
+    if (this.active.has(key)) return;
+    const bus = await this.openBus(settings);
+    try {
+      const source = this.profiles[key];
+      const device = new SimulatorDevice({
+        key, deviceType: source.deviceType, profile: source.profile,
+        defaultConfiguration: { ...source.configuration, unitId: settings.unitIds[0], unitIds: settings.unitIds,
+          options: { ...source.configuration.options, maxReadQuantity: settings.maxReadQuantity } },
+      });
+      // Each bus is an independent simulated site; do not couple it to TCP.
+      device.coupledInverterKw = () => device.defaultCoupledInverterKw(k => bus.members.get(k));
+      device.setDesiredState({ configured: true, enabled: true });
+      device.attachSharedServer(bus.port);
+      bus.members.set(key, device);
+      this.active.set(key, { bus, device });
+      this.errors.delete(key);
+    } catch (error) {
+      if (!bus.members.size) await this.closeBus(bus);
+      throw error;
+    }
+  }
+  async deactivate(key) {
+    const active = this.active.get(key);
+    if (!active) return;
+    this.active.delete(key);
+    active.bus.members.delete(key);
+    await active.device.stop();
+    if (!active.bus.members.size) await this.closeBus(active.bus);
+  }
+  start(key) {
+    return this.serialize(async () => {
+      this.requireKey(key);
+      const settings = this.settings.get(key);
+      if (!settings) throw new Error('Save RTU configuration before starting.');
+      try {
+        await this.activate(key, settings);
+        const enabled = { ...settings, enabled: true };
+        await this.repository.save(key, enabled);
+        this.settings.set(key, enabled);
+        return this.status(key);
+      } catch (error) {
+        await this.deactivate(key);
+        this.errors.set(key, error.message);
+        throw error;
+      }
+    });
+  }
+  stop(key) {
+    return this.serialize(async () => {
+      this.requireKey(key);
+      const settings = this.settings.get(key);
+      if (settings) {
+        const disabled = { ...settings, enabled: false };
+        await this.repository.save(key, disabled);
+        this.settings.set(key, disabled);
+      }
+      await this.deactivate(key);
+      this.errors.delete(key);
+      return this.status(key);
+    });
+  }
+  restore() {
+    return this.serialize(async () => {
+      for (const key of Object.keys(this.profiles)) {
+        try {
+          const saved = await this.repository.get(key);
+          if (saved) this.settings.set(key, { ...normalizeSettings(saved), enabled: saved.enabled === true });
+        } catch (error) { this.errors.set(key, error.message); }
+      }
+      for (const [key, settings] of this.settings) {
+        if (!settings.enabled) continue;
+        try { await this.activate(key, settings); }
+        catch (error) { this.errors.set(key, error.message); }
+      }
+    });
+  }
+  shutdown() {
+    return this.serialize(async () => {
+      for (const key of [...this.active.keys()]) await this.deactivate(key);
+    });
+  }
+}
+const rtuFarm = new RtuFarm();
+module.exports = { RtuFarm, rtuFarm, normalizeSettings, BAUD_RATES };

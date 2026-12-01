@@ -12,6 +12,7 @@ const { gatewayService } = require('./services/gateway.service');
 const { zeroExportService } = require('./services/zero-export.service');
 const { ensureBuiltinProfiles } = require('./seed/builtin-profiles');
 const { startEnabledDevices, stopAll, applyPersistedSettings } = require('./simulator');
+const { rtuFarm } = require('./simulator/rtu-farm');
 const SimulatorSettingsRepository = require('./repositories/simulator-settings.repository');
 const DeviceRepository = require('./repositories/device.repository');
 
@@ -39,6 +40,7 @@ async function shutdown(reason, exitCode = 0) {
     try {
       await pollingScheduler.stop();
       await zeroExportService.stop();
+      await rtuFarm.shutdown();
       await stopAll();
       await modbusGatewayRuntime.stop();
       await modbusConnectionManager.shutdown();
@@ -100,6 +102,10 @@ async function bootstrap() {
       error: error.stack || error.message,
     });
   }
+
+  await rtuFarm.restore().catch(error => {
+    logger.error('Unable to restore serial simulator settings', { error: error.message });
+  });
 
   await gatewayService.initialize().catch((error) => {
     logger.error('Unable to initialize the Modbus forwarding gateway', {

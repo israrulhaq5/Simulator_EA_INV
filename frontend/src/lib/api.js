@@ -71,6 +71,12 @@ export const api = {
   getSystemUsage: () => request('/system'),
 
   getSimulator: () => request('/simulator'),
+  getSimulatorRtu: () => request('/simulator/rtu'),
+  listSimulatorSerialPorts: () => request('/simulator/rtu/ports'),
+  configureSimulatorRtu: (key, payload) => request(`/simulator/rtu/devices/${key}`, { method: 'PUT', body: payload }),
+  startSimulatorRtu: (key) => request(`/simulator/rtu/devices/${key}/start`, { method: 'POST' }),
+  stopSimulatorRtu: (key) => request(`/simulator/rtu/devices/${key}/stop`, { method: 'POST' }),
+  getSimulatorRtuValues: (key) => request(`/simulator/rtu/devices/${key}/values`),
   updateSimulatorDevice: (deviceKey, payload) =>
     request(`/simulator/devices/${deviceKey}`, { method: 'PUT', body: payload }),
   startSimulatorDevice: (deviceKey) =>

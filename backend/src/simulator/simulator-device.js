@@ -599,10 +599,10 @@ class SimulatorDevice {
    *  The simulator option maxReadQuantity raises/lowers it (up to 125). */
   batchLimit() {
     const option = this.configuration.options?.maxReadQuantity;
-    if (typeof option === 'number' && option >= 1 && option <= 125) {
+    if (Number.isInteger(option) && option >= 1 && option <= 125) {
       return option;
     }
-    return this.profile?.maxReadQuantity || 125;
+    return 125;
   }
 
   readMany(registerType, address, length, unitId) {
@@ -797,9 +797,9 @@ class SimulatorDevice {
 
   /** Sum of all running inverter simulators (Huawei + Solis), so the meter's
    *  grid reading reflects every inverter on the site. */
-  defaultCoupledInverterKw() {
+  defaultCoupledInverterKw(getDevice = require('../simulator').getDevice) {
     try {
-      const { getDevice } = require('../simulator');
+
       const keys = ['huawei', 'solis', 'sungrow', 'knox', 'sofar', 'growatt', 'deye', 'foxess', 'goodwe', 'esinv', 'goodwe-grid', 'growattrtu'];
       let total = 0;
       for (const key of keys) {
@@ -1366,6 +1366,11 @@ class SimulatorDevice {
       port: this.configuration.port,
       unitId: this.configuration.unitId,
       unitIds: [...(this.configuration.unitIds || [this.configuration.unitId])],
+      activeUnitIds: this.state === SIMULATOR_STATES.RUNNING
+        && this.configured === true
+        && this.enabled === true
+        ? [...(this.configuration.unitIds || [this.configuration.unitId])]
+        : [],
       respondOnAnyUnitId: false,
       updateIntervalMs: this.configuration.updateIntervalMs,
       options: { ...this.configuration.options },

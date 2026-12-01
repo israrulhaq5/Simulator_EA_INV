@@ -20,6 +20,7 @@ import { ErrorBanner, EmptyState, KeyValue } from "@/components/common/Feedback"
 import { Field, Select, SwitchRow } from "@/components/common/FormControls";
 import { SearchableSelect } from "@/components/common/SearchableSelect";
 import { api } from "@/lib/api";
+import { RtuControls } from "./RtuControls";
 import { formatValue } from "@/lib/formatters";
 
 // One shared Modbus TCP endpoint; profiles may own multiple explicit Slave IDs.
@@ -46,9 +47,7 @@ function buildReadPlanPreview(device) {
   const maxReadQuantity = Math.max(
     1,
     Math.min(125, Number(
-      device?.options?.maxReadQuantity
-        ?? device?.capabilities?.profile?.maxReadQuantity
-        ?? 125,
+      device?.options?.maxReadQuantity ?? 125,
     ) || 125),
   );
   const previousByType = new Map();
@@ -155,7 +154,7 @@ function formFromStatus(device, previous = {}) {
       device.options?.maxReadQuantity
         ?? (String(previous.maxReadQuantity ?? "").trim()
           ? previous.maxReadQuantity
-          : device.capabilities?.profile?.maxReadQuantity ?? 125),
+          : 125),
     ),
     limit: previous.limit ?? "100",
   };
@@ -276,6 +275,23 @@ function describeCapabilities(capabilities) {
 
 export function SimulatorView({ devices, profiles, notify, onForwardProfile, onRefresh }) {
   const [status, setStatus] = useState(null);
+  const [rtuStatus, setRtuStatus] = useState({});
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    const refresh = async () => {
+      try {
+        if (!document.hidden) {
+          const result = await api.getSimulatorRtu();
+          if (!cancelled) setRtuStatus(result.data || {});
+        }
+      } catch { /* TCP remains usable when serial status is unavailable. */ }
+      finally { if (!cancelled) timer = setTimeout(refresh, 3000); }
+    };
+    void refresh();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, []);
+  const updateRtu = (key, data) => setRtuStatus(current => ({ ...current, [key]: data }));
   const [forms, setForms] = useState({});
   const [values, setValues] = useState({});
   const valuesRef = useRef(values);
@@ -669,7 +685,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
 
     const maxReadQuantity = form.maxReadQuantity.trim();
     const effectiveMaxReadQuantity = maxReadQuantity === ""
-      ? Number(device.capabilities?.profile?.maxReadQuantity ?? 125)
+      ? Number(125)
       : Number(maxReadQuantity);
     payload.options = { ...payload.options, maxReadQuantity: effectiveMaxReadQuantity };
 
@@ -858,7 +874,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             throw new Error(`${key}: Max read quantity must be 1–125.`);
           }
           if (options.maxReadQuantity !== undefined) options.maxReadQuantity = Number(options.maxReadQuantity);
-          else options.maxReadQuantity = Number(current.capabilities?.profile?.maxReadQuantity ?? 125);
+          else options.maxReadQuantity = Number(125);
           return {
             key,
             payload: {
@@ -1188,7 +1204,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             <span className="text-xs text-slate-400">Shared Modbus TCP · Port {status?.devices?.em500?.port ?? MODBUS_TCP_PORT}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Smart Energy Simulator</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Operate inverter, meter and controller profiles from one Modbus TCP endpoint. Only configured devices explicitly enabled by the operator are started.</p>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">Operate inverter, meter and controller profiles over Modbus TCP or independent RS485 / RTU connections. Only explicitly enabled, configured profiles are started.</p>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <div className="text-xs text-slate-500 sm:mr-2 sm:text-right"><p className="font-medium text-slate-700">Last updated</p><p>{lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString() : "Waiting for first sync"}</p></div>
@@ -1310,6 +1326,15 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           const hasError = deviceStatus.state === "ERROR" || Boolean(deviceStatus.lastError?.message);
           const configured = deviceStatus.configured === true;
           const desiredEnabled = deviceStatus.enabled === true;
+          const configuredUnitIds = Array.isArray(deviceStatus.unitIds) && deviceStatus.unitIds.length > 0
+            ? deviceStatus.unitIds.map(Number)
+            : [Number(deviceStatus.unitId)].filter(Number.isInteger);
+          const activeUnitIds = Array.isArray(deviceStatus.activeUnitIds)
+            ? deviceStatus.activeUnitIds.map(Number)
+            : running && configured && desiredEnabled
+              ? configuredUnitIds
+              : [];
+          const visibleActiveUnitIds = activeUnitIds.slice(0, 5);
           const busy = Boolean(working[key] || working.fleet);
           const communication = deviceStatus.communication || {};
           const form = forms[key] || formFromStatus(deviceStatus);
@@ -1342,7 +1367,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 : "Device";
           return (
             <Dialog key={key} open={configuringDeviceKey === key} onOpenChange={(open) => setConfiguringDeviceKey(open ? key : null)}>
-              <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
+              <Card data-testid={`simulator-card-${key}`} className="group overflow-hidden rounded-2xl border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-within:ring-2 focus-within:ring-blue-500/20">
 
               <CardHeader className="min-w-0 space-y-0 gap-4 p-4 sm:p-4">
                 <div className="flex min-w-0 items-start gap-3">
@@ -1369,8 +1394,45 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${desiredEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}><Power className="mr-1 h-3 w-3" />Desired {desiredEnabled ? "ON" : "OFF"}</Badge>
                   {conflictWith && <Badge className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] text-rose-700 shadow-none"><CircleAlert className="mr-1 h-3 w-3" />Slave ID conflict</Badge>}
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Network className="h-3 w-3" />Slave IDs</p><p className="mt-1 truncate text-sm font-bold text-slate-800" title={(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}>{(deviceStatus.unitIds || [deviceStatus.unitId]).join(", ")}</p></div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div
+                    data-testid={`active-slave-ids-${key}`}
+                    data-active-slave-ids={activeUnitIds.join(",")}
+                    aria-label={`Active Slave IDs for ${deviceLabel(deviceStatus)}`}
+                    className={`min-w-0 rounded-xl px-2.5 py-2 ring-1 ring-inset ${activeUnitIds.length > 0 ? "bg-emerald-50/80 ring-emerald-100" : "bg-slate-50 ring-slate-100"}`}
+                  >
+                    <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      <Network className="h-3 w-3" />Active Slave IDs
+                      <span className="ml-auto rounded-full bg-white px-1.5 py-0.5 font-mono text-[9px] text-slate-600">{activeUnitIds.length}</span>
+                    </p>
+                    {activeUnitIds.length > 0 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1" title={activeUnitIds.join(", ")}>
+                        {visibleActiveUnitIds.map((unitId) => (
+                          <Badge
+                            key={unitId}
+                            className="rounded-md border border-emerald-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 shadow-none"
+                            title={unitId === Number(deviceStatus.unitId) ? "Primary EMS polling Slave ID" : `Active Slave ID ${unitId}`}
+                          >
+                            {unitId}{unitId === Number(deviceStatus.unitId) ? " · P" : ""}
+                          </Badge>
+                        ))}
+                        {activeUnitIds.length > visibleActiveUnitIds.length && (
+                          <Badge
+                            variant="outline"
+                            className="rounded-md border-emerald-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-emerald-800"
+                            title={activeUnitIds.slice(visibleActiveUnitIds.length).join(", ")}
+                          >
+                            +{activeUnitIds.length - visibleActiveUnitIds.length}
+                          </Badge>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-1.5 text-xs font-semibold text-slate-500">None active</p>
+                    )}
+                    <p className="mt-1 truncate text-[10px] text-slate-500" title={configuredUnitIds.join(", ")}>
+                      Selected: {configuredUnitIds.length > 0 ? configuredUnitIds.join(", ") : "—"}
+                    </p>
+                  </div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Wifi className="h-3 w-3" />Bind address</p><p className="mt-1 truncate text-xs font-bold text-slate-800" title={deviceStatus.host}>{deviceStatus.host || "—"}</p></div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><RadioTower className="h-3 w-3" />TCP port</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.port ?? MODBUS_TCP_PORT}</p></div>
                   <div className="min-w-0 rounded-xl bg-slate-50 px-2.5 py-2 ring-1 ring-inset ring-slate-100"><p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><Database className="h-3 w-3" />Registers</p><p className="mt-1 text-sm font-bold text-slate-800">{deviceStatus.servedRegisterCount ?? 0}<span className="font-medium text-slate-400"> / {deviceStatus.registerCount ?? 0}</span></p></div>
@@ -1390,9 +1452,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     <span className="min-w-0 break-words">{deviceStatus.lastError?.message || communication.lastError?.message}</span>
                   </div>
                 )}
-                <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
-                  <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
-                  <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:max-w-full sm:flex-wrap sm:justify-end">
+                <div className="space-y-3 border-t border-slate-100 pt-3">
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-4 text-slate-600">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
+                  <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setDiagnosticsKey(key)}><Stethoscope className="h-4 w-4" />Diagnostics</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setConfiguringDeviceKey(key)}><Settings2 className="h-4 w-4" />Configure</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setValuesKey(key); document.getElementById("simulator-live-values")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Activity className="h-4 w-4" />Live values</Button>
@@ -1400,6 +1462,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     {desiredEnabled && !running && <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => stop(key)} disabled={busy}>{working[key] === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}Disable</Button>}
                   </div>
                 </div>
+                <RtuControls deviceKey={key} device={deviceStatus} state={rtuStatus[key]} onChange={updateRtu} />
               </CardHeader>
               </Card>
               <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-4xl overflow-y-auto rounded-2xl border-slate-200 p-0 sm:max-h-[88vh]">
@@ -1502,7 +1565,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   )}
                   <Field
                     label="Max read quantity"
-                    hint={`Effective limit: ${form.maxReadQuantity || deviceStatus.capabilities?.profile?.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the profile default.`}
+                    hint={`Effective limit: ${form.maxReadQuantity || 125} words per read; maximum 125. Clear the field to restore the default of 125.`}
                   >
                     <Input
                       type="number"
