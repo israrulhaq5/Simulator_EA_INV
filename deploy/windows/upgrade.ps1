@@ -416,6 +416,21 @@ function Test-Dashboard {
     }
 }
 
+function Get-SimulatorRtuPorts {
+    $response = Invoke-RestMethod -Uri "$ApiUrl/api/v1/simulator/rtu/ports" -Method Get -TimeoutSec 20
+    if ($response.success -ne $true -or $null -eq $response.data) {
+        throw 'RTU serial-port discovery API did not return its port list.'
+    }
+
+    $ports = @($response.data)
+    foreach ($port in $ports) {
+        if ([string]::IsNullOrWhiteSpace([string]$port.path)) {
+            throw 'RTU serial-port discovery returned a port without a device path.'
+        }
+    }
+    return @($ports | ForEach-Object { [string]$_.path })
+}
+
 function Assert-EndpointBindings {
     $apiListeners = @(Get-NetTCPConnection -State Listen -LocalPort $ApiPort -ErrorAction SilentlyContinue)
     if ($apiListeners.Count -eq 0) {
@@ -673,6 +688,7 @@ try {
     $AfterInstallDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterInstallDevices -Phase 'Application upgrade'
     Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Application upgrade'
+    $AfterInstallSerialPorts = Get-SimulatorRtuPorts
     Test-Dashboard
 
     Write-Host 'Restarting the Windows service to verify SQLite state recovery...' -ForegroundColor Cyan
@@ -684,6 +700,7 @@ try {
     $AfterRestartDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterRestartDevices -Phase 'Service restart recovery'
     Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Service restart recovery'
+    $AfterRestartSerialPorts = Get-SimulatorRtuPorts
     Test-Dashboard
 
     $env:SIMULATOR_API = $ApiUrl
@@ -723,6 +740,8 @@ try {
         savedConfigurationRecovery = 'PASS'
         rtuConfigurationRecovery = $rtuRecoveryResult
         serialPortRuntime = 'PASS'
+        serialPortEnumeration = 'PASS'
+        detectedSerialPorts = @($AfterRestartSerialPorts)
         serviceRestartRecovery = 'PASS'
         dashboardHttp = 200
         sqliteIntegrity = 'PASS'
@@ -750,7 +769,12 @@ try {
     Write-Host '32 profiles and saved host/port/Slave ID/configured/enabled settings: PASS'
     Write-Host 'Service restart recovery: PASS'
     Write-Host 'RTU serial settings and destination ON/OFF intent recovery: PASS'
-    Write-Host 'Windows USB serial runtime: PASS'
+    Write-Host 'Windows USB serial runtime and COM-port enumeration: PASS'
+    if ($AfterRestartSerialPorts.Count -gt 0) {
+        Write-Host "Detected serial ports: $($AfterRestartSerialPorts -join ', ')"
+    } else {
+        Write-Host 'Detected serial ports: none (adapter not attached or Windows driver not ready)'
+    }
     Write-Host "Enabled profiles: $activeProfiles"
     Write-Host 'External LAN client and firewall scope still require separate verification.'
     Write-Host 'No PC reboot, service reinstallation, service.env rewrite, or database deletion was performed.'
