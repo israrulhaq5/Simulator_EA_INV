@@ -10,6 +10,7 @@ var API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";
 var SITE_NAME = "Main Site";
 var HMI_MAPPING_CONFIRMED = false;
 var INVERTER_MAPPING_CONFIRMED = false;
+var ENERGY_MAPPING_CONFIRMED = false;
 
 function edgeLog(message) {
     try { Common.logger.log("%s %s", "[AUTOMATRIX EDGE]", String(message)); } catch (e) {}
@@ -80,12 +81,21 @@ function addMeterMetrics(values, prefix, group, isGrid, addSummary) {
 
     if (isGrid) {
         addMetric(values, "grid_power", "Grid active power", group.PT, "kW");
-        addMetric(values, "energy_import", "Grid import energy", group.Grid_IMP, "kWh");
-        addMetric(values, "energy_export", "Grid export energy", group.Grid_EXP, "kWh");
     } else {
         addMetric(values, "generator_power", "Generator active power", group.PT, "kW");
-        addMetric(values, "gen_energy_import", "Generator meter import energy counter", group.Grid_IMP, "kWh");
-        addMetric(values, "gen_energy_export", "Generator meter export energy counter", group.Grid_EXP, "kWh");
+    }
+
+    // Native Energy64Bit currently hardcodes export to zero and does not
+    // route one-analyzer Wapda energy into GEN. Keep energy counters blocked
+    // until the native counter routing, scale and word order are verified.
+    if (ENERGY_MAPPING_CONFIRMED === true) {
+        if (isGrid) {
+            addMetric(values, "energy_import", "Grid import energy", group.Grid_IMP, "kWh");
+            addMetric(values, "energy_export", "Grid export energy", group.Grid_EXP, "kWh");
+        } else {
+            addMetric(values, "gen_energy_import", "Generator meter import energy counter", group.Grid_IMP, "kWh");
+            addMetric(values, "gen_energy_export", "Generator meter export energy counter", group.Grid_EXP, "kWh");
+        }
     }
 
     if (addSummary) {
