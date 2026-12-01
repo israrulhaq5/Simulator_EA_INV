@@ -87,7 +87,8 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Final exact-head Mac CI: backend 209/209, frontend production build and Chromium/Playwright on `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9` (run `46567312081`).
 - [x] Downloaded and inspected final desktop/tablet/mobile screenshots; active-ID panels and card layout are readable, no horizontal overflow, and no browser/page errors.
 - [x] Merge verified integration and card-layout polish into `deploy/simulator-page-20261130` via PR #32; merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`.
-- [ ] Complete schema-v2 JSON configuration export/import for RTU serial settings, with schema-v1 compatibility and destination ON/OFF preservation; run exact-head CI.
+- [x] Implement schema-v2 JSON configuration export/import for RTU serial settings, schema-v1 compatibility and destination ON/OFF preservation; add Windows serialport runtime and COM-port enumeration checks.
+- [ ] Pass exact-head self-hosted Mac CI for final PR #33 head before merging and pinning the Windows release.
 - [ ] Upgrade the reachable Windows PC to the pinned release, verify saved TCP/RTU state, service recovery, dashboard and Modbus acceptance; confirm second-client access and firewall scope.
 - [ ] Physical RS485 acceptance with a real USB-to-RS485 adapter and independent RTU master.
 
