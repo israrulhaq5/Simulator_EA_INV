@@ -64,7 +64,7 @@ Windows paths:
 - PRAGMA quick_check returned ok; database/configuration/token preservation and restart persistence were checked.
 - Existing Simulator ports 8080 and 502 remained available and were not changed.
 - Test samples IDs 1 and 2 and their ten measurement rows were removed using guarded identity/count checks. No synthetic Demo readings are intended to remain in the production historian.
-- PR #44 is merged to orange-pi/sqlite. Exact-head self-hosted Mac checks passed: [HMI Edge browser acceptance](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798) and [Simulator Backend CI](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
+- PR #44 is merged to orange-pi/sqlite. The PR #44 merge-baseline self-hosted Mac checks passed: [HMI Edge browser acceptance](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798) and [Simulator Backend CI](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
 **Not yet field-accepted:** the actual Haiwell HMI must open the URL above and send its first real payload. The native script template remains guarded with HMI_MAPPING_CONFIRMED = false; configure the private token in the native HMI environment only after verifying source tags and units. Never commit or log the token.
 

@@ -81,7 +81,7 @@ Host-side checks reported:
 
 ### CI
 
-PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. The exact current branch head passed the self-hosted Mac HMI Edge browser workflow and Simulator Backend CI:
+PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 passed the self-hosted Mac HMI Edge browser workflow and Simulator Backend CI:
 - [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
 - [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
@@ -126,3 +126,8 @@ The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MA
 - Development plan: [PLAN.md](PLAN.md)
 - Current checklist: [TODO.md](TODO.md)
 - Drive asset inventory: [DRIVE_ASSETS.md](DRIVE_ASSETS.md)
+
+
+## Documentation contract-test follow-up — 2026-12-01
+
+A regression test was added to keep the root README, project context, plan, TODO and Drive inventory linked and aligned. The first run exposed only a wording mismatch in the new assertion; the assertion was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. The exact-head HMI Edge workflow for that test-fix commit is queued on the self-hosted Mac: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). The current branch has only subsequent documentation updates after that test-fix commit; do not mark the new documentation contract as CI-accepted until the run passes.

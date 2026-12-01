@@ -5,7 +5,7 @@ Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
 
 ## Software and CI
 
-- [x] Python compilation and HMI Edge unit/API tests pass on the current branch head.
+- [x] Python compilation and HMI Edge unit/API tests passed on the PR #44 merge baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 - [x] Disposable HMI Push authentication, duplicate protection and SQLite integrity smoke tests pass.
 - [x] Chromium browser acceptance passes for dashboard navigation, charts, trends and analytics.
 - [x] Exact-head self-hosted Mac workflow: [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
@@ -40,3 +40,8 @@ Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
 - [ ] Verify live readings in dashboard, trends, analytics and CSV export.
 
 A host-side installer PASS or browser CI PASS is not proof of physical Haiwell panel acceptance. Do not claim field acceptance until the HMI opens the WebView and the first real payload is visible in SQLite.
+
+
+## Documentation regression follow-up
+
+The root README/context/plan/TODO linkage test was added after the merge baseline. Its initial assertion wording was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. Exact-head self-hosted Mac verification is queued: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). Do not mark that follow-up test as passed until the run concludes successfully.

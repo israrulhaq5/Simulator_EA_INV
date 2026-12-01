@@ -86,3 +86,6 @@ The live Windows installation was verified on 2026-12-01. The actual Haiwell HMI
 - Do not migrate the previous Pi database without inspecting its contents and receiving owner approval.
 - Do not write synthetic/demo readings to the production historian.
 - Never commit or log the HMI API token.
+
+
+A new repository README/context/plan/TODO contract test was added after that baseline. Its first run failed only on assertion wording; the fix is queued for self-hosted Mac verification in [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765).
