@@ -1,53 +1,88 @@
-# Automatrix HMI Edge — v2.0.1 recovery candidate
+# Automatrix HMI Edge — Python + SQLite Historian
 
-Recovered from the damaged v2.0.1 archive via Actions run 46568228837. Backend, configuration, HMI template and original tests are retained; missing frontend JS/CSS and damaged HTML tail are reconstructed, not byte-identical original files. The bench simulator and installer are adapted from the earlier pilot. No Simulator Node.js application or database changes.
+**Application version:** 2.0.1  
+**Repository:** [israrulhaq5/Simulator_EA_INV](https://github.com/israrulhaq5/Simulator_EA_INV)  
+**Branch:** orange-pi/sqlite  
+**Source path:** hmi-edge/
 
-## Local development
+Automatrix HMI Edge is a standalone monitoring dashboard and historian. It is separate from the Node.js Energy Simulator and the native Haiwell project. Production data arrives from the Haiwell HMI through the authenticated HMI Push API; optional Modbus TCP is for isolated bench testing only.
 
-`bash test.sh` then `bash run_local.sh` (Python 3, local port 8080). Demo mode uses synthetic readings. No device writes are implemented. Default Modbus registers are an illustrative bench map only. HMI Push requires a token of at least 16 characters and actual verified HMI tag mapping before enabling the supplied script. Do not expose the service to an untrusted network: administrative endpoints are intended for a trusted network, not public internet access.
+## Capabilities
 
-## Release restrictions
+- Demo, Haiwell HMI Push and optional read-only Modbus TCP bench modes.
+- SQLite WAL historian, measurement indexing, retention and duplicate protection.
+- Live KPIs, electrical gauges and power-balance views.
+- Trend ranges: 1h, 6h, 24h, 7d, 30d and 90d.
+- Line, area and column charts; bucketed average/min/max/last/count.
+- Statistical summaries, previous-period comparison, data-quality insights and observations.
+- Health/status/history/analytics APIs and CSV export.
+- Separate admin, ingest-only and read-only WebView listeners.
 
-Native Haiwell acceptance, physical register mapping, target board/OS, static IP, systemd deployment and hardware acceptance remain pending. The Linux installer is not executed during local software qualification. Separate HMI Edge SQLite database; never replace native Haiwell or Simulator databases.
+## Current Windows LAN deployment
 
+**Windows host:** 192.168.100.189  
+**Haiwell HMI:** 192.168.100.139  
+**HMI WebView:** http://192.168.100.189:8082/
 
-## Haiwell LAN ingest (restricted)
-The dashboard/admin listener stays on loopback (127.0.0.1:8080). A second optional listener can expose only `POST /api/ingest` and its CORS preflight; it never serves dashboard, history, status, or configuration routes. Enable it only with an explicit source-IP allowlist:
-- `AUTOMATRIX_HMI_INGEST_BIND=0.0.0.0`
-- `AUTOMATRIX_HMI_INGEST_PORT=8081`
-- `AUTOMATRIX_HMI_INGEST_ALLOWED_IPS=192.168.100.139` (current Haiwell HMI address; update only if its address changes)
+| Listener | Bind | Port | Access |
+|---|---|---:|---|
+| Administration | 127.0.0.1 | 18080 | Local PC only |
+| HMI Push | 0.0.0.0 | 8081 | API token + source-IP allowlist |
+| Read-only WebView | 0.0.0.0 | 8082 | GET-only + source-IP allowlist |
 
-The listener refuses startup when the allowlist is missing. The API still requires HMI Push mode and a 16+ character token. Keep the admin UI on the SSH tunnel; do not expose port 8080 to the LAN. The HMI script is intentionally disabled until tag values/engineering units are checked against the live HMI and the token is configured. It reads existing `GRID`, `GEN1`, `GEN2`, `INV1`, and `INV2` tags; no meter writes are performed.
+The existing Simulator on .189:8080 and Modbus TCP on .189:502 are independent and must not be changed.
 
+### Installed paths
 
-## Haiwell WebView dashboard (read-only, port 8082)
-A separate optional listener serves the dashboard inside the Haiwell HTML/WebView object without exposing configuration or control writes. The main admin listener remains loopback-only on port 8080. The WebView listener allows only GET access to the dashboard assets, health/status/latest/history/analytics and CSV export. POST and OPTIONS are rejected, and the source peer IP is mandatory.
+- Application: C:\Program Files\Automatrix\HMI Edge
+- Persistent Data: C:\ProgramData\Automatrix\HMI-Edge\Data
+- Logs: C:\ProgramData\Automatrix\HMI-Edge\Logs
 
-Set these service environment variables only after choosing the actual HMI/WebView client IP:
-- `AUTOMATRIX_HMI_VIEW_BIND=0.0.0.0`
-- `AUTOMATRIX_HMI_VIEW_PORT=8082`
-- `AUTOMATRIX_HMI_VIEW_ALLOWED_IPS=127.0.0.1,<HMI-WebView-client-IP>,192.168.100.139`
-- `AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS=http://192.168.100.139`
+The deployed startup model is a Windows Scheduled Task named Automatrix HMI Edge, triggered at startup and running as SYSTEM. This is not a native Windows service. A least-privilege runtime identity remains a hardening item.
 
-The Haiwell project URL is `http://192.168.100.189:8082/`. The configuration navigation and manual poll control are hidden on this read-only listener. Keep the dashboard in DEMO until actual Haiwell data is verified; the listener does not itself enable HMI Push.
+The installer creates inbound Firewall allow rules for TCP 8081 and 8082 from 192.168.100.139. The target Windows Firewall profile is currently reported disabled, so effective firewall enforcement remains pending. Do not assume the IP allowlist is protected by the host firewall until the profile and effective rules are verified.
 
+The deployed application is in HMI Push mode and waits for the first real HMI payload. The production token is stored only in protected Windows Data files. Never put the token in Git, documentation, screenshots or service logs.
 
-## Windows LAN host deployment
+## Haiwell integration
 
-The Windows deployment target is the dedicated PC at `192.168.100.189`. The Haiwell HMI at `192.168.100.139` opens the read-only dashboard at `http://192.168.100.189:8082/` and sends authenticated samples to `http://192.168.100.189:8081/api/ingest`.
+Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)  
+Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
 
-The Windows installer is `deploy/Install-Windows-HMI-Edge.ps1`. From an elevated PowerShell window, run:
+The template uses the Haiwell Common.Ajax(options) signature and reads existing groups GRID, GEN1, GEN2, INV1 and INV2. It performs no meter writes, inverter control or HMI variable writes.
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-$installer = Join-Path $env:TEMP 'Install-Windows-HMI-Edge.ps1'
-Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/orange-pi/sqlite/hmi-edge/deploy/Install-Windows-HMI-Edge.ps1' -OutFile $installer
-& $installer
-```
+HMI_MAPPING_CONFIRMED remains false and the token is a placeholder in the repository template. Verify live values and units, configure the private token in the native HMI environment, and obtain owner approval before enabling the mapping. Do not enable an illustrative Modbus map for real equipment.
 
-It installs the Python standard-library application under Program Files, keeps SQLite/configuration under ProgramData, and starts it at boot through Task Scheduler. It creates a secure HMI token and displays it once at the end for entry into the native Haiwell script. It uses:
-- `127.0.0.1:18080` for administration only;
-- `0.0.0.0:8081` for the allowlisted, token-protected HMI ingest endpoint;
-- `0.0.0.0:8082` for the allowlisted read-only HMI WebView.
+## Local development and tests
 
-The installer does not modify the existing Simulator or its ports `8080` and `502`. It preserves the Historian SQLite database on upgrades. During a Windows upgrade it stops its own scheduled task before ACL repair, then verifies direct access to `config.json`, the ingest token, `history.sqlite3`, and any existing SQLite `-wal`, `-shm`, or rollback-journal sidecars. The HTTP acceptance probes explicitly send a body only for the ingest authentication test and disable connection reuse / `Expect: 100-continue` to match the local HTTP/1.0 listeners. Run PowerShell as Administrator and execute the installer from the release branch. The installer verifies Python tests, listener health, WebView read-only behavior and SQLite integrity before reporting success.
+Requirements: Python 3.9+; the application uses the Python standard library.
+
+    cd hmi-edge
+    bash test.sh
+    bash run_local.sh
+
+Local demo defaults to loopback port 8080. The Modbus bench uses its own local simulator/port. Do not run the local default listener on the Windows Simulator host where port 8080 is already occupied; use an isolated machine or set the local admin port explicitly.
+
+Latest exact-head self-hosted Mac runs passed:
+- [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
+- [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
+
+## Windows installation and upgrade
+
+Installer: [deploy/Install-Windows-HMI-Edge.ps1](deploy/Install-Windows-HMI-Edge.ps1)  
+Startup supervisor: [deploy/Start-Windows-HMI-Edge.ps1](deploy/Start-Windows-HMI-Edge.ps1)
+
+Run the installer from an elevated PowerShell session on the target PC, or use the approved Mac-to-Windows SSH workflow. The installer pins a tested source release, runs Python compilation and tests before installation, preserves the Data directory, repairs persistent file ACLs safely, configures the three listeners and scoped Firewall rules, registers the startup/restart task, and checks WebView read-only behavior, ingest authentication, SQLite integrity and existing Simulator listener reachability.
+
+The live Windows installation was verified on 2026-12-01. The actual Haiwell HMI WebView and first real HMI payload are still field-acceptance gates. See the project context, development plan, live TODO and acceptance record.
+
+## Safety and separation
+
+- Monitoring and historian only; no Modbus writes, inverter commands or native HMI writes.
+- Keep administration on loopback.
+- Restrict ingest and WebView to the actual HMI IP.
+- Do not change the Simulator on TCP 8080 or Modbus TCP 502.
+- Do not modify HMI AIO.hwdev or native Haiwell scripts in this module.
+- Do not migrate the previous Pi database without inspecting its contents and receiving owner approval.
+- Do not write synthetic/demo readings to the production historian.
+- Never commit or log the HMI API token.
