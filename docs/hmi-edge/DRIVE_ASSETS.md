@@ -13,7 +13,7 @@
   - sessions and logs retained; logs were inspected, not deleted.
 - [Taimoor Fan Gujrat - HMI Project](https://drive.google.com/drive/folders/1erVJPlea7QE4z-mBJT95OnQ-jlF94_oq)
   - Inner folder renamed to Project Files.
-  - Original Taimoor Fan Gurat V4.hwdev, inverter variable CSV and source README retained.
+  - Original Taimoor Fan Gurat V4.hwdev and inverter variable CSV retained; the chat-link-only README.txt was moved to the scratch archive.
 - PV-DG FRESH PROGRAM is currently empty and has been retained as a project placeholder.
 - [99_Archive - Scratch Files](https://drive.google.com/drive/folders/1wFCP5j82TvnlqGrpCO2brcq9PZsBS11U) contains:
   - Root-level 161-byte generic test.html, which duplicates the same test fixture retained in the HMI runtime attachment folder.
