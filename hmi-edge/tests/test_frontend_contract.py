@@ -144,7 +144,7 @@ class FrontendContractTests(unittest.TestCase):
     def test_windows_http_probes_are_body_explicit_and_http10_compatible(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
         start = installer.index("function Get-HttpStatus {")
-        end = installer.index("\\n}\\n\\ntry {", start)
+        end = installer.index("\n}\n\ntry {", start)
         probe = installer[start:end]
         self.assertIn("[switch]$SendBody", probe)
         self.assertIn("if ($SendBody)", probe)
