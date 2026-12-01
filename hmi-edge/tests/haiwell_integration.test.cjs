@@ -93,11 +93,11 @@ test('safe defaults keep production push disabled', () => {
 test('one-analyzer tariff 0 publishes only routed GRID values', () => {
   const input = fixture();
   const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power, 120);
+  assert.equal(result.payload.values.grid_power.value, 120);
   assert.equal(result.payload.values.generator_power, undefined);
   assert.equal(result.payload.values.energy_import, undefined);
   assert.equal(result.payload.values.energy_export, undefined);
-  assert.equal(result.payload.values.load_power, 120);
+  assert.equal(result.payload.values.load_power.value, 120);
   assert.equal(result.payload.quality, 'good');
 });
 
@@ -105,12 +105,12 @@ test('one-analyzer tariff 1 publishes only routed GEN values', () => {
   const input = fixture();
   input.$Wapda.TARIFF_STATUS = 1;
   const result = run(input, false, false);
-  assert.equal(result.payload.values.generator_power, 80);
+  assert.equal(result.payload.values.generator_power.value, 80);
   assert.equal(result.payload.values.grid_power, undefined);
   assert.equal(result.payload.values.gen_energy_import, undefined);
   assert.equal(result.payload.values.gen_energy_export, undefined);
   assert.equal(result.payload.values.energy_import, undefined);
-  assert.equal(result.payload.values.load_power, 80);
+  assert.equal(result.payload.values.load_power.value, 80);
   assert.equal(result.payload.quality, 'good');
 });
 
@@ -118,9 +118,9 @@ test('two-analyzer mode sums GRID and GEN only when both are valid', () => {
   const input = fixture();
   input.$CONFIG.ANALYZER = 2;
   const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power, 120);
-  assert.equal(result.payload.values.generator_power, 80);
-  assert.equal(result.payload.values.load_power, 200);
+  assert.equal(result.payload.values.grid_power.value, 120);
+  assert.equal(result.payload.values.generator_power.value, 80);
+  assert.equal(result.payload.values.load_power.value, 200);
   assert.equal(result.payload.quality, 'good');
 });
 
@@ -140,9 +140,9 @@ test('six enabled, valid inverters are included and aggregated', () => {
   input.$CONFIG.ANALYZER = 2;
   setEnabledInverters(input, [1, 2, 3, 4, 5, 6]);
   const result = run(input, true, false);
-  assert.equal(result.payload.values.inverter6_power, 60);
-  assert.equal(result.payload.values.solar_power, 210);
-  assert.equal(result.payload.values.load_power, 410);
+  assert.equal(result.payload.values.inverter6_power.value, 60);
+  assert.equal(result.payload.values.solar_power.value, 210);
+  assert.equal(result.payload.values.load_power.value, 410);
   assert.equal(result.payload.quality, 'good');
   assert.ok(Object.keys(result.payload.values).length < 100);
 });
@@ -187,7 +187,7 @@ test('meter engineering values pass through without a second scale', () => {
   const input = fixture();
   input.$GRID.PT = 123.456;
   const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power, 123.456);
+  assert.equal(result.payload.values.grid_power.value, 123.456);
 });
 
 test('source contract uses native groups and contains no stale GEN1/GEN2 group references', () => {
