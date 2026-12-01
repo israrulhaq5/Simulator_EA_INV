@@ -57,5 +57,17 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
 
 
+    def test_windows_python_probe_falls_through_when_launcher_has_no_runtime(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        start = installer.index("function Resolve-Python {")
+        end = installer.index("function Set-JsonProperty", start)
+        probe = installer[start:end]
+        self.assertIn("$previousErrorActionPreference = $ErrorActionPreference", probe)
+        self.assertIn("$ErrorActionPreference = 'Continue'", probe)
+        self.assertIn("$ErrorActionPreference = $previousErrorActionPreference", probe)
+        self.assertIn('Get-Command "winget.exe"', probe)
+        self.assertIn("Python.Python.3.13", probe)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
