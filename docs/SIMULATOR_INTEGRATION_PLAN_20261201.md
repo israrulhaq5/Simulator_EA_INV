@@ -9,10 +9,10 @@ Deliver one coherent, testable simulator release from the current deployment can
 ## Canonical refs and reconciliation
 
 - Repository: `israrulhaq5/Simulator_EA_INV`
-- Deployment base: `deploy/simulator-page-20261130` at audit base `af7d86d782e31d18ee79db578fd3a0dfad972748`
+- Deployment branch: `deploy/simulator-page-20261130`; consolidated merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`
 - RTU source: PR #30, head `053ee3e5d415c139626fa7378bc742b044e90f3a`
 - Active-ID source: PR #31, handoff commit `14f052034ca68b45a52f1af0e02ccb1e0e4669e7`, PR head `a383d612a5b4797842bc377c697cf1a7707341bd`
-- Older RTU PR #29 has the same 17 RTU paths as #30. The two branches have identical blobs for the RTU routes, farm, protocol, settings repository, RTU controls, RTU tests and supporting package files; the current #30 integration has later changes in the simulator device, simulator tests and SimulatorView. Treat #30 as canonical and #29 as superseded, not a second implementation.
+- Older RTU PR #29 had the same 17 RTU paths as #30 and was closed as superseded after PR #32 merged. The two branches had identical blobs for the RTU routes, farm, protocol, settings repository, RTU controls, RTU tests and supporting package files; PR #30 had the later simulator device, tests and SimulatorView changes.
 - PR #21's simulator-page audit head `be07a5f40a611929ab48ce895cffef75b1c44486` is an ancestor of the current deployment base; its UI/search/loading work is already in the base.
 - No force-push. Reconcile by adding a merge commit whose parents preserve both PR #30 and PR #31 histories.
 
@@ -61,8 +61,8 @@ Deliver one coherent, testable simulator release from the current deployment can
 - Chromium/Playwright against production Vite output.
 - Browser acceptance: initial running/stopped states, Start/Stop, secondary-ID search, separate active-vs-configured RTU ID states, no console/page errors, no overflow at 390/768/1440 px and responsive screenshots.
 - RTU tests: CRC, malformed frames, exceptions, quantity limits, multi-profile shared COM routing, duplicate IDs, persistence/restart and adapter-loss isolation.
-- Run exact-head Mac CI on the combined integration commit; a pass on either source PR alone is not combined acceptance.
-- Keep screenshots and CI artifacts linked to the exact tested SHA.
+- Exact-head self-hosted Mac CI passed on final pre-merge code `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9` (Actions run `46567312081`).
+- Screenshot artifact `15448583301` is linked to exact tested SHA `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9`.
 
 ## Known CI repair
 
@@ -84,7 +84,14 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Separate active TCP IDs from selected TCP IDs.
 - [x] Expose active RTU IDs separately from saved RTU IDs.
 - [x] Align tests with the 125-word default while retaining explicit 50-word profile tests.
-- [x] Exact-head combined Mac CI: backend 209/209, frontend build and Chromium/Playwright on `e04538c55d4fe1747eaecac255194cf938ac708d`.
-- [x] Downloaded and inspected desktop/tablet/mobile screenshots; responsive overflow and browser-error checks passed. Visual audit identified card metric/footer compression; follow-up UI polish committed separately.
-- [ ] Merge the verified integration and card-layout polish into `deploy/simulator-page-20261130` after fresh exact-head CI.
+- [x] Final exact-head Mac CI: backend 209/209, frontend production build and Chromium/Playwright on `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9` (run `46567312081`).
+- [x] Downloaded and inspected final desktop/tablet/mobile screenshots; active-ID panels and card layout are readable, no horizontal overflow, and no browser/page errors.
+- [x] Merge verified integration and card-layout polish into `deploy/simulator-page-20261130` via PR #32; merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`.
 - [ ] Target PC/adapter physical acceptance and deployment after hardware/network availability.
+
+
+## Remaining non-blocking limitations
+
+- The UI's JSON configuration export/restore currently covers TCP settings only. RTU serial settings and desired state are retained in full SQLite backups, but are not yet included in the JSON configuration format.
+- Physical USB/RS485 adapter acceptance and target-PC deployment remain pending until the target PC is reachable and a real adapter plus independent RTU master are available.
+- The container-local Chromium attempt was blocked by the environment's managed browser URL policy and unavailable download DNS. No policy bypass was attempted; exact-head Chromium/Playwright was instead run successfully on the self-hosted Mac runner.
