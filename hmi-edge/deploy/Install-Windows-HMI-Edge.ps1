@@ -286,6 +286,13 @@ try {
 
     $startScriptSource = Join-Path $releasePath "deploy\Start-Windows-HMI-Edge.ps1"
     Copy-Item -LiteralPath $startScriptSource -Destination $StartScriptPath -Force
+    $parseTokens = $null
+    $parseErrors = $null
+    [System.Management.Automation.Language.Parser]::ParseFile($StartScriptPath, [ref]$parseTokens, [ref]$parseErrors) | Out-Null
+    if ($parseErrors.Count -gt 0) {
+        $parseMessages = ($parseErrors | ForEach-Object { $_.Message }) -join "; "
+        throw "Windows startup supervisor PowerShell syntax is invalid: $parseMessages"
+    }
     Set-Content -LiteralPath $PythonPathFile -Value $PythonExe -Encoding UTF8
 
     Write-Step "Locking historian data permissions to SYSTEM and Administrators..."
