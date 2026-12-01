@@ -74,6 +74,18 @@ function Resolve-Python {
         }
     }
 
+    $knownPaths = @(
+        (Join-Path $env:ProgramFiles "Python313\python.exe"),
+        (Join-Path $env:ProgramFiles "Python312\python.exe"),
+        (Join-Path $env:ProgramFiles "Python311\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe")
+    )
+    foreach ($candidate in $knownPaths) {
+        if (Test-Path -LiteralPath $candidate) { return $candidate }
+    }
+
     $winget = Get-Command "winget.exe" -ErrorAction SilentlyContinue
     if ($winget) {
         Write-Step "Python 3 was not found. Installing Python 3.13 with Windows Package Manager..."
@@ -243,7 +255,9 @@ try {
     Set-JsonProperty -Object $config -Name "ingest_token" -Value $Token
     Set-JsonProperty -Object $config -Name "hmi_stale_seconds" -Value 30
     $configTemp = "$configPath.new"
-    $config | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $configTemp -Encoding UTF8
+    $configJson = $config | ConvertTo-Json -Depth 20
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($configTemp, $configJson, $utf8NoBom)
     Move-Item -LiteralPath $configTemp -Destination $configPath -Force
     Set-Content -LiteralPath $tokenPath -Value $Token -Encoding ASCII -NoNewline
 
@@ -361,7 +375,11 @@ catch {
         if ($PreviousRelease) {
             Set-Content -LiteralPath $ActiveReleaseFile -Value $PreviousRelease -Encoding ASCII
             if ($TaskWasPresent) {
-                try { Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } catch {}
+                try {
+                    Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 2
+                    Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+                } catch {}
             }
         }
         elseif (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
