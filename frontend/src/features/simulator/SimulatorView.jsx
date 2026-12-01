@@ -1394,7 +1394,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                   <Badge className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold shadow-none ${desiredEnabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}><Power className="mr-1 h-3 w-3" />Desired {desiredEnabled ? "ON" : "OFF"}</Badge>
                   {conflictWith && <Badge className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] text-rose-700 shadow-none"><CircleAlert className="mr-1 h-3 w-3" />Slave ID conflict</Badge>}
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2">
                   <div
                     data-testid={`active-slave-ids-${key}`}
                     data-active-slave-ids={activeUnitIds.join(",")}
@@ -1452,9 +1452,9 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                     <span className="min-w-0 break-words">{deviceStatus.lastError?.message || communication.lastError?.message}</span>
                   </div>
                 )}
-                <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
-                  <p className="min-w-0 flex-1 text-[11px] leading-5 text-slate-500">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
-                  <div className="grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:max-w-full sm:flex-wrap sm:justify-end">
+                <div className="space-y-3 border-t border-slate-100 pt-3">
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-4 text-slate-600">{configured ? desiredEnabled ? "Saved and enabled · eligible for automatic restart recovery." : "Saved configuration · device remains OFF until you start it." : "Configure this profile and save it before starting."}</p>
+                  <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setDiagnosticsKey(key)}><Stethoscope className="h-4 w-4" />Diagnostics</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => setConfiguringDeviceKey(key)}><Settings2 className="h-4 w-4" />Configure</Button>
                     <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => { setValuesKey(key); document.getElementById("simulator-live-values")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}><Activity className="h-4 w-4" />Live values</Button>

@@ -84,7 +84,7 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Separate active TCP IDs from selected TCP IDs.
 - [x] Expose active RTU IDs separately from saved RTU IDs.
 - [x] Align tests with the 125-word default while retaining explicit 50-word profile tests.
-- [ ] Exact-head combined Mac CI: backend, frontend build and Chromium/Playwright.
-- [ ] Review CI artifacts and screenshots for the combined head.
-- [ ] Merge the verified integration into `deploy/simulator-page-20261130`.
+- [x] Exact-head combined Mac CI: backend 209/209, frontend build and Chromium/Playwright on `e04538c55d4fe1747eaecac255194cf938ac708d`.
+- [x] Downloaded and inspected desktop/tablet/mobile screenshots; responsive overflow and browser-error checks passed. Visual audit identified card metric/footer compression; follow-up UI polish committed separately.
+- [ ] Merge the verified integration and card-layout polish into `deploy/simulator-page-20261130` after fresh exact-head CI.
 - [ ] Target PC/adapter physical acceptance and deployment after hardware/network availability.
