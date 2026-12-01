@@ -13,16 +13,73 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 - Fresh-install Linux installer, service configuration, acceptance checks and portable deployment documentation.
 
 
-## Hardware-independent HMI Edge companion
+## Automatrix HMI Edge — separate Python + SQLite historian
 
-A standalone Python/SQLite monitoring and historian package is being developed alongside the simulator. It supports Demo data, Haiwell HMI Push using the supplied `Common.Ajax(options)` pattern, optional read-only Modbus TCP, live gauges, power-flow charts, trend exploration, statistical analysis and CSV export. It does not share or modify the simulator's Node.js runtime or database.
+**Status: Windows host deployment installed; actual Haiwell panel acceptance pending.**
 
-- Project context: [docs/hmi-edge/PROJECT_CONTEXT.md](docs/hmi-edge/PROJECT_CONTEXT.md)
-- Development plan: [docs/hmi-edge/PLAN.md](docs/hmi-edge/PLAN.md)
-- Live TODO: [docs/hmi-edge/TODO.md](docs/hmi-edge/TODO.md)
-- Source landing instructions: [hmi-edge/README.md](hmi-edge/README.md)
+Automatrix HMI Edge is a standalone monitoring, analytics and historian companion. Its code is maintained in this repository, not inside the native Haiwell project.
 
-Development and regression testing are hardware-independent. Orange Pi selection, OS installation, static IP configuration and native HMI tag acceptance remain separate commissioning gates.
+- **GitHub source:** [israrulhaq5/Simulator_EA_INV](https://github.com/israrulhaq5/Simulator_EA_INV)
+- **Branch:** orange-pi/sqlite
+- **Code:** [hmi-edge/](hmi-edge/)
+- **Project context:** [docs/hmi-edge/PROJECT_CONTEXT.md](docs/hmi-edge/PROJECT_CONTEXT.md)
+- **Development plan:** [docs/hmi-edge/PLAN.md](docs/hmi-edge/PLAN.md)
+- **Live TODO:** [docs/hmi-edge/TODO.md](docs/hmi-edge/TODO.md)
+- **Drive asset inventory:** [docs/hmi-edge/DRIVE_ASSETS.md](docs/hmi-edge/DRIVE_ASSETS.md)
+- **Module guide:** [hmi-edge/README.md](hmi-edge/README.md)
+
+### Purpose and separation
+
+The Haiwell HMI already reads external Modbus registers. In production, it sends a timestamped snapshot through its native Common.Ajax(options) function. HMI Edge authenticates the payload, stores it in its own SQLite historian, and serves a read-only WebView.
+
+This package is deliberately separate from:
+- The Node.js/React Energy Simulator and its database.
+- The native HMI AIO.hwdev project and its runtime databases.
+- Native Haiwell Script Tasks and native Historian work in [PV-DG-Haiwell-HMI-only](https://github.com/israrulhaq5/PV-DG-Haiwell-HMI-only).
+
+Do not merge these data stores or overwrite native HMI files from this repository. The illustrative Modbus register map is for bench testing only; production acquisition is HMI Push.
+
+### Current LAN topology
+
+| Component | Address | Purpose |
+|---|---|---|
+| Existing Simulator web app | 192.168.100.189:8080 | Existing application; do not touch |
+| Existing Modbus TCP simulator | 192.168.100.189:502 | Existing listener; do not touch |
+| Historian administration | 127.0.0.1:18080 | Local PC only |
+| HMI Push ingest | 192.168.100.189:8081 | Token-protected POST |
+| Read-only Historian WebView | 192.168.100.189:8082 | GET-only HMI dashboard |
+| Haiwell HMI | 192.168.100.139 | Push source and WebView client |
+
+**HMI WebView URL:** http://192.168.100.189:8082/
+
+Windows paths:
+- Application releases: C:\Program Files\Automatrix\HMI Edge
+- Persistent configuration and SQLite: C:\ProgramData\Automatrix\HMI-Edge\Data
+- Logs: C:\ProgramData\Automatrix\HMI-Edge\Logs
+
+### Verified deployment status — 2026-12-01
+
+- Windows PC 192.168.100.189 has HMI Edge installed; its startup task and Python worker are active.
+- The three Historian listeners, /api/health, WebView assets, HMI Push authentication rejection and SQLite integrity were checked.
+- PRAGMA quick_check returned ok; database/configuration/token preservation and restart persistence were checked.
+- Existing Simulator ports 8080 and 502 remained available and were not changed.
+- Test samples IDs 1 and 2 and their ten measurement rows were removed using guarded identity/count checks. No synthetic Demo readings are intended to remain in the production historian.
+- PR #44 is merged to orange-pi/sqlite. Exact-head self-hosted Mac checks passed: [HMI Edge browser acceptance](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798) and [Simulator Backend CI](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
+
+**Not yet field-accepted:** the actual Haiwell HMI must open the URL above and send its first real payload. The native script template remains guarded with HMI_MAPPING_CONFIRMED = false; configure the private token in the native HMI environment only after verifying source tags and units. Never commit or log the token.
+
+**Security follow-up:** the installer creates HMI-IP-scoped inbound rules for ports 8081/8082, but the Windows Firewall profile on the target was reported disabled. Those rules are not effective until Firewall is enabled and the effective rule scope is verified. The current startup model is a SYSTEM Scheduled Task named Automatrix HMI Edge, not a native Windows service; review a least-privilege runtime identity as a hardening task.
+
+### Operating boundaries
+
+- Never stop, reconfigure or replace Simulator listeners 8080 / 502.
+- Do not change the Windows PC IP or reboot without explicit approval.
+- Do not migrate the old Pi historian database or insert synthetic production samples.
+- Do not modify HMI AIO.hwdev or native Haiwell scripts in this coding lane.
+- Keep admin on loopback; restrict ingest and WebView to the HMI IP.
+- No production register map is enabled without verified source documentation and owner approval.
+
+For implementation history, acceptance evidence, the current plan and next actions, use the linked project context, plan and TODO files above.
 
 ## Device farm
 
