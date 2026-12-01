@@ -58,37 +58,50 @@ function Test-PortListening([int]$Port) {
 function Resolve-Python {
     $launcher = Get-Command "py.exe" -ErrorAction SilentlyContinue
     if ($launcher) {
-        $resolved = & $launcher.Source -3 -c "import sys; print(sys.executable)" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $resolved) {
-            $candidate = ([string]$resolved).Trim()
-            if (Test-Path -LiteralPath $candidate) { return $candidate }
+        foreach ($selector in @("-3.14", "-3.13", "-3.12", "-3.11", "-3")) {
+            $resolved = & $launcher.Source $selector -c "import sys; print(sys.executable); print(sys.version_info[0] * 100 + sys.version_info[1])" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $resolved) {
+                $lines = @($resolved)
+                if ($lines.Count -ge 2 -and [int]$lines[-1] -ge 309) {
+                    $candidate = ([string]$lines[0]).Trim()
+                    if (Test-Path -LiteralPath $candidate) { return $candidate }
+                }
+            }
         }
     }
 
     $python = Get-Command "python.exe" -ErrorAction SilentlyContinue
     if ($python) {
-        $resolved = & $python.Source -c "import sys; print(sys.executable)" 2>$null
+        $resolved = & $python.Source -c "import sys; print(sys.executable); print(sys.version_info[0] * 100 + sys.version_info[1])" 2>$null
         if ($LASTEXITCODE -eq 0 -and $resolved) {
-            $candidate = ([string]$resolved).Trim()
-            if (Test-Path -LiteralPath $candidate) { return $candidate }
+            $lines = @($resolved)
+            if ($lines.Count -ge 2 -and [int]$lines[-1] -ge 309) {
+                $candidate = ([string]$lines[0]).Trim()
+                if (Test-Path -LiteralPath $candidate) { return $candidate }
+            }
         }
     }
 
     $knownPaths = @(
+        (Join-Path $env:ProgramFiles "Python314\python.exe"),
         (Join-Path $env:ProgramFiles "Python313\python.exe"),
         (Join-Path $env:ProgramFiles "Python312\python.exe"),
         (Join-Path $env:ProgramFiles "Python311\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python314\python.exe"),
         (Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe"),
         (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"),
         (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe")
     )
     foreach ($candidate in $knownPaths) {
-        if (Test-Path -LiteralPath $candidate) { return $candidate }
+        if (Test-Path -LiteralPath $candidate) {
+            $version = & $candidate -c "import sys; print(sys.version_info[0] * 100 + sys.version_info[1])" 2>$null
+            if ($LASTEXITCODE -eq 0 -and [int]$version -ge 309) { return $candidate }
+        }
     }
 
     $winget = Get-Command "winget.exe" -ErrorAction SilentlyContinue
     if ($winget) {
-        Write-Step "Python 3 was not found. Installing Python 3.13 with Windows Package Manager..."
+        Write-Step "Python 3.9+ was not found. Installing Python 3.13 with Windows Package Manager..."
         & $winget.Source install --id Python.Python.3.13 --exact --scope machine --silent --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -ne 0) {
             throw "Automatic Python installation failed. Install Python 3.9+ and rerun this installer."
@@ -96,26 +109,27 @@ function Resolve-Python {
         $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
         $launcher = Get-Command "py.exe" -ErrorAction SilentlyContinue
         if ($launcher) {
-            $resolved = & $launcher.Source -3 -c "import sys; print(sys.executable)" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $resolved) {
-                $candidate = ([string]$resolved).Trim()
-                if (Test-Path -LiteralPath $candidate) { return $candidate }
+            foreach ($selector in @("-3.13", "-3")) {
+                $resolved = & $launcher.Source $selector -c "import sys; print(sys.executable); print(sys.version_info[0] * 100 + sys.version_info[1])" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $resolved) {
+                    $lines = @($resolved)
+                    if ($lines.Count -ge 2 -and [int]$lines[-1] -ge 309) {
+                        $candidate = ([string]$lines[0]).Trim()
+                        if (Test-Path -LiteralPath $candidate) { return $candidate }
+                    }
+                }
             }
         }
         $python = Get-Command "python.exe" -ErrorAction SilentlyContinue
         if ($python) {
-            $resolved = & $python.Source -c "import sys; print(sys.executable)" 2>$null
+            $resolved = & $python.Source -c "import sys; print(sys.executable); print(sys.version_info[0] * 100 + sys.version_info[1])" 2>$null
             if ($LASTEXITCODE -eq 0 -and $resolved) {
-                $candidate = ([string]$resolved).Trim()
-                if (Test-Path -LiteralPath $candidate) { return $candidate }
+                $lines = @($resolved)
+                if ($lines.Count -ge 2 -and [int]$lines[-1] -ge 309) {
+                    $candidate = ([string]$lines[0]).Trim()
+                    if (Test-Path -LiteralPath $candidate) { return $candidate }
+                }
             }
-        }
-        $knownPaths = @(
-            (Join-Path $env:ProgramFiles "Python313\python.exe"),
-            (Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe")
-        )
-        foreach ($candidate in $knownPaths) {
-            if (Test-Path -LiteralPath $candidate) { return $candidate }
         }
     }
 
