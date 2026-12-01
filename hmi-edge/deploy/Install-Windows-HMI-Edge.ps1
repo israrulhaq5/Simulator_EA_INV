@@ -56,6 +56,12 @@ function Test-PortListening([int]$Port) {
 }
 
 function Resolve-Python {
+    # Windows PowerShell 5.1 can promote native stderr from py.exe into a
+    # terminating NativeCommandError when the caller uses ErrorActionPreference=Stop.
+    # Keep failed runtime probes non-terminating so the installer can reach winget.
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
     $launcher = Get-Command "py.exe" -ErrorAction SilentlyContinue
     if ($launcher) {
         foreach ($selector in @("-3.14", "-3.13", "-3.12", "-3.11", "-3")) {
@@ -134,6 +140,10 @@ function Resolve-Python {
     }
 
     throw "Python 3.9+ is required. Install Python 3.9 or newer and rerun this installer."
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
 }
 
 function Set-JsonProperty($Object, [string]$Name, $Value) {
