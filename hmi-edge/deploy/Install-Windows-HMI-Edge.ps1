@@ -168,18 +168,48 @@ function Get-HttpStatus {
         [string]$Method = "Get",
         [string]$Body = $null
     )
-    try {
-        if ($null -eq $Body) {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri $Uri -Method $Method -TimeoutSec 5
+
+    $request = [System.Net.HttpWebRequest]::Create($Uri)
+    $request.Method = $Method.ToUpperInvariant()
+    $request.Timeout = 5000
+    $request.ReadWriteTimeout = 5000
+    # Do not let an intermediary redirect silently change a POST into a GET.
+    $request.AllowAutoRedirect = $false
+
+    if ($null -ne $Body) {
+        if (@("POST", "PUT", "PATCH") -notcontains $request.Method) {
+            throw "An HTTP request body is not valid for method $($request.Method)."
         }
-        else {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri $Uri -Method $Method -ContentType "application/json" -Body $Body -TimeoutSec 5
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes($Body)
+        $request.ContentType = "application/json; charset=utf-8"
+        $request.ContentLength = $bytes.Length
+        $requestStream = $request.GetRequestStream()
+        try {
+            $requestStream.Write($bytes, 0, $bytes.Length)
         }
-        return [int]$response.StatusCode
+        finally {
+            $requestStream.Dispose()
+        }
     }
-    catch {
-        if ($_.Exception.Response) {
-            return [int]$_.Exception.Response.StatusCode
+
+    try {
+        $response = [System.Net.HttpWebResponse]$request.GetResponse()
+        try {
+            return [int]$response.StatusCode
+        }
+        finally {
+            $response.Close()
+        }
+    }
+    catch [System.Net.WebException] {
+        $response = $_.Exception.Response
+        if ($response -is [System.Net.HttpWebResponse]) {
+            try {
+                return [int]$response.StatusCode
+            }
+            finally {
+                $response.Close()
+            }
         }
         throw
     }
