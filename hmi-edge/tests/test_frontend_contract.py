@@ -54,6 +54,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("AUTOMATRIX_DATA_DIR", supervisor)
         self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
+        self.assertIn('AUTOMATRIX_HMI_VIEW_ALLOWED_IPS = "127.0.0.1,192.168.100.139"', supervisor)
         self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
         acl_reset = '& icacls.exe $DataRoot /reset /T /C'
         acl_command = '& icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C'
@@ -181,6 +182,7 @@ class FrontendContractTests(unittest.TestCase):
             "docs/hmi-edge/DRIVE_ASSETS.md",
             "192.168.100.189:8081",
             "192.168.100.189:8082",
+            "127.0.0.1:8082",
             "127.0.0.1:18080",
         ):
             self.assertIn(required, root_readme)
