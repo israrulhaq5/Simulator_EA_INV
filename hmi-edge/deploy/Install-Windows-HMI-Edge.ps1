@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SourceCommit = "1882783b664b3b69573b621131c11fcab6d5b55e"
+$SourceCommit = "e292b50f526fedb7d22c210d92d3a98fba226b97"
 $Repository = "israrulhaq5/Simulator_EA_INV"
 $InstallRoot = Join-Path $env:ProgramFiles "Automatrix\HMI Edge"
 $DataRoot = "C:\ProgramData\Automatrix\HMI-Edge\Data"
@@ -287,14 +287,42 @@ try {
     Write-Step "Preparing persistent application and historian folders..."
     New-Item -ItemType Directory -Path $InstallRoot, $ReleaseRoot, $DataRoot, $LogRoot -Force | Out-Null
 
-    Write-Step "Securing historian data directory ACL before writing secrets..."
-    & icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not set secure permissions on the historian data folder." }
-
     if (Test-Path -LiteralPath $ActiveReleaseFile) {
         $PreviousRelease = (Get-Content -LiteralPath $ActiveReleaseFile -Raw).Trim()
         if ($PreviousRelease -notmatch '^[0-9a-f]{40}$') { $PreviousRelease = $null }
     }
+
+    # Stop our own service before changing data-file ownership or ACLs. SQLite
+    # must be closed before the installer repairs permissions on its database.
+    Write-Step "Stopping only the previous Automatrix HMI Edge scheduled task before data repair..."
+    $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    if ($existingTask) {
+        $TaskWasPresent = $true
+        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+        $deadline = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $deadline -and ((Test-PortListening -Port 18080) -or (Test-PortListening -Port 8081) -or (Test-PortListening -Port 8082))) {
+            Start-Sleep -Milliseconds 500
+        }
+    }
+
+    foreach ($port in @(18080, 8081, 8082)) {
+        if (Test-PortListening -Port $port) {
+            $owner = Get-ListeningOwner -Port $port
+            throw "HMI Edge port $port is still owned by PID $owner. The service was not stopped; no data ACL was changed."
+        }
+    }
+
+    # The earlier failed run may have left files owned by SYSTEM with no
+    # Administrators access. Take ownership of this dedicated HMI Edge data
+    # directory only, then grant full access exclusively to SYSTEM and local
+    # Administrators. This changes metadata, not SQLite contents.
+    Write-Step "Repairing ownership of the existing HMI Edge data files..."
+    & takeown.exe /F $DataRoot /R /A /D Y | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not take ownership of the HMI Edge data directory. No historian files were deleted." }
+
+    Write-Step "Securing historian data directory ACL before writing secrets..."
+    & icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not set secure permissions on the historian data folder." }
 
     $configPath = Join-Path $DataRoot "config.json"
     $tokenPath = Join-Path $DataRoot "hmi-ingest-token.txt"
@@ -367,17 +395,6 @@ try {
         throw "Windows startup supervisor PowerShell syntax is invalid: $parseMessages"
     }
     Set-Content -LiteralPath $PythonPathFile -Value $PythonExe -Encoding UTF8
-
-    Write-Step "Stopping only the previous Automatrix HMI Edge scheduled task, if present..."
-    $existingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-    if ($existingTask) {
-        $TaskWasPresent = $true
-        Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
-        $deadline = (Get-Date).AddSeconds(20)
-        while ((Get-Date) -lt $deadline -and ((Test-PortListening -Port 18080) -or (Test-PortListening -Port 8081) -or (Test-PortListening -Port 8082))) {
-            Start-Sleep -Milliseconds 500
-        }
-    }
 
     foreach ($port in @(18080, 8081, 8082)) {
         if (Test-PortListening -Port $port) {
