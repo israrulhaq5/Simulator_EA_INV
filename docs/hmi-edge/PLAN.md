@@ -1,64 +1,81 @@
-# HMI Edge — Development Plan
+# Automatrix HMI Edge — Development and Delivery Plan
 
-**Branch:** `orange-pi/sqlite`  
-**Source package:** `Automatrix HMI Edge v2.0.1`  
-**Execution rule:** software-first on Mac; no hardware dependency for development or regression tests.
+Repository: israrulhaq5/Simulator_EA_INV  
+Branch: orange-pi/sqlite  
+Source: hmi-edge/  
+Last reconciled: 2026-12-01
 
-## Phase 0 — Branch documentation and integration path
+## Phase 0 — source and project documentation
+- [x] Keep HMI Edge in the existing Simulator_EA_INV repository and orange-pi/sqlite branch.
+- [x] Preserve separation from the Node.js Simulator and native Haiwell project.
+- [x] Maintain root README, project context, plan and TODO in this branch.
+- [x] Add a Drive asset inventory and clean the HMI-only Drive workspace without modifying native project binaries.
 
-- [x] Identify and preserve the existing `orange-pi/sqlite` branch.
-- [x] Add durable project context, plan and TODO in this branch.
-- [x] Link the HMI Edge companion from the repository README.
-- [x] Add conditional HMI Edge checks to the existing self-hosted Mac CI workflow.
-- [ ] Materialize the delivered v2.0.1 ZIP source tree into `hmi-edge/` on this branch.
-
-## Phase 1 — Core software and dashboard (source package complete)
-
-- [x] Demo mode runs without a physical meter or edge board.
-- [x] Haiwell HMI Push API uses the supplied `Common.Ajax(options)` pattern.
-- [x] Optional Modbus TCP FC03/FC04 read-only acquisition and local simulator.
-- [x] SQLite WAL historian, normalized metric index, retention cleanup and v1 migration.
-- [x] Live KPIs, electrical gauges and power-balance charts.
+## Phase 1 — Python application and dashboard
+- [x] Hardware-independent Python standard-library HTTP application.
+- [x] Demo, HMI Push and optional read-only Modbus TCP bench modes.
+- [x] SQLite WAL historian, indexed measurements, retention and dedupe.
+- [x] Live KPIs, electrical gauges, power balance and dashboard.
 - [x] Trend explorer: 1h, 6h, 24h, 7d, 30d and 90d.
-- [x] Line, area and column chart styles; bucketed average/min/max/last/count.
-- [x] Statistical summaries, previous-period comparison, quality analysis and automated observations.
-- [x] CSV export, status/health/history/analytics APIs.
-- [x] HMI token validation, bounded payload, retry dedupe, stale detection and guarded placeholder mapping.
+- [x] Line/area/column trend views and bucketed average/min/max/last/count.
+- [x] Statistics, previous-period comparison, quality analysis and observations.
+- [x] CSV export and health/status/history/analytics APIs.
+- [x] Stale/partial data handling and bounded payload validation.
+- [x] HMI token authentication and retry deduplication.
+- [x] Keep the illustrative Modbus register map disabled for production use.
 
-## Phase 2 — Reliability and security hardening (source package complete)
+## Phase 2 — application and browser security
+- [x] Separate admin, HMI ingest-only and read-only WebView listeners.
+- [x] Require explicit peer-IP allowlists for both LAN listeners.
+- [x] Keep administration on IPv4 loopback.
+- [x] Restrict WebView to GET-only read APIs and static assets.
+- [x] Hide configuration and manual-poll controls in WebView mode.
+- [x] Add CSP, no-sniff, no-referrer and other browser security headers.
+- [x] Keep production mode in HMI Push; no Demo/Modbus fallback.
+- [x] Keep token out of repository and logs.
 
-- [x] Constrain bucket last-values to the requested analytics window.
-- [x] Classify counter resets only for cumulative energy units.
-- [x] Scope CORS to authenticated HMI ingestion.
-- [x] Reject cross-origin browser requests to administrative configuration and manual-poll routes.
-- [x] Add CSP, frame denial, no-sniff, no-referrer and permissions headers.
-- [x] Bind local development and bench scripts to loopback by default.
-- [x] Keep target installer LAN binding explicit and fail safely if port 80 is occupied.
-- [x] Add regression tests for the above cases.
-- [x] Local source test suite: 18 tests pass.
+## Phase 3 — self-hosted Mac CI and browser acceptance
+- [x] Python compile and unittest checks.
+- [x] Disposable authenticated-ingest, duplicate protection and SQLite integrity smoke test.
+- [x] Chromium/Playwright navigation, charts, trends and analytics acceptance.
+- [x] Exact-head self-hosted Mac workflow passed on commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
+- [x] HMI Edge browser run [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Simulator Backend CI run [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
-## Phase 3 — Continuous integration on Mac
+## Phase 4 — Windows LAN deployment
+- [x] Install on Windows host 192.168.100.189 without RDP.
+- [x] Preserve application releases and persistent Data directory.
+- [x] Configure administration 127.0.0.1:18080.
+- [x] Configure HMI Push 0.0.0.0:8081.
+- [x] Configure read-only WebView 0.0.0.0:8082.
+- [x] Configure automatic startup and restart task.
+- [x] Verify /api/health, WebView GET and rejected write/configuration operations.
+- [x] Verify ingest token rejection and protected configuration.
+- [x] Verify SQLite PRAGMA quick_check and persistence.
+- [x] Confirm Simulator HTTP 8080 and Modbus TCP 502 remained available.
+- [ ] Enable Windows Firewall and verify effective 8081/8082 source-IP restriction to 192.168.100.139.
+- [ ] Review current SYSTEM Scheduled Task and implement/qualify a least-privilege runtime identity.
+- [ ] Verify task recovery behavior without reboot; reboot requires explicit owner approval.
 
-- [x] Add conditional shell syntax, Python compile and unittest steps to the existing self-hosted macOS ARM64 workflow.
-- [ ] Commit the extracted HMI Edge source tree and verify the workflow run for that exact branch head.
+## Phase 5 — native Haiwell integration and field acceptance
+- [ ] Confirm actual external-register variables and units for GRID, GEN1, GEN2, INV1 and INV2.
+- [ ] Configure the private HMI Push token in the native HMI environment; never commit it.
+- [ ] Keep HMI_MAPPING_CONFIRMED=false until the mapping is verified, then enable only after owner approval.
+- [ ] Verify Common.Ajax(options) success/error callback behavior on the installed firmware.
+- [ ] Confirm the actual HMI can reach http://192.168.100.189:8082/.
+- [ ] Run the native HMI Push task at the agreed 5-second cadence.
+- [ ] Confirm the first real payload and expected metric count.
+- [ ] Verify timestamps, units, partial quality, stale behavior, duplicate retries and no-zero substitution.
+- [ ] Verify real samples appear in overview, trends, analytics and CSV export.
+- [ ] Capture evidence and record owner acceptance.
 
-## Phase 4 — Native HMI acceptance (requires HMI runtime)
-
-- [ ] Map each dashboard metric to actual Haiwell external-register/script variables.
-- [ ] Verify the installed HMI firmware's `Common.Ajax` success/error callback behavior.
-- [ ] Verify API token handling, timestamp, units, scale, quality and 5-second scheduling on a disposable HMI project.
-- [ ] Confirm the HMI runtime can reach the selected edge host and port.
-
-## Phase 5 — Physical edge commissioning (requires selected hardware)
-
-- [ ] Identify exact board model/revision, CPU architecture, RAM, storage and network interfaces.
-- [ ] Select and verify the correct minimal OS image for that exact board revision.
-- [ ] Install the OS and confirm Ethernet/DHCP link.
-- [ ] Confirm subnet, gateway, DNS and address availability before reserving/configuring a static IP.
-- [ ] Install the service and verify startup, `/api/health`, dashboard and reboot recovery.
-- [ ] Measure CPU, RAM, temperature, storage growth and SQLite recovery at the chosen poll/retention settings.
-- [ ] Complete HMI-to-edge end-to-end acceptance and document evidence.
+## Phase 6 — optional future edge-board commissioning
+- [ ] Revisit Orange Pi/Pi deployment only if still required after Windows host acceptance.
+- [ ] Confirm exact board revision, CPU architecture, RAM, storage and Ethernet.
+- [ ] Select the OS image for the exact board; verify network/static-IP details.
+- [ ] Install the independent HMI Edge service and test recovery, resource use and SQLite durability.
+- [ ] Do not copy the old Pi database without content inspection and owner approval.
 
 ## Release gate
 
-Software completion means the source package passes its local regression suite and the self-hosted Mac workflow passes on the exact branch head. It does **not** mean HMI tag mapping or physical target acceptance. Do not merge HMI Edge into the simulator runtime or install it on a target without an explicit port and data-ownership plan.
+Host-side software and Windows deployment are complete only to the level of the verified checks above. Field acceptance is not complete until the real Haiwell panel opens the WebView and sends a verified first payload. Firewall enforcement and runtime-identity hardening remain explicit security gates.
