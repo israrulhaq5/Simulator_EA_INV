@@ -44,13 +44,24 @@ The application release is now pinned at `4f1ba7c36c667aad931676672f619519bcb149
 
 ## Current deployment-tooling CI
 
-The exact merge-commit verification is green: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808), on `4f1ba7c36c667aad931676672f619519bcb14947`. The final deployment-pin regression verification is also green: [run 46625173857 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46625173857), on `23e96d096b55048d433eed84312a0e983ce3bc31`, with 212/212 backend tests, PowerShell AST validation, frontend production build and Chromium/Playwright acceptance all passing.
+The application release and Windows deployment tooling have both been verified:
+
+- Release application exact-commit CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808), on `4f1ba7c36c667aad931676672f619519bcb14947`.
+- Earlier deployment-pin regression CI: [run 46625173857 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46625173857), with 212/212 backend tests.
+- Windows upgrade hardening PR #40: [merged](https://github.com/israrulhaq5/Simulator_EA_INV/pull/40) into `deploy/simulator-page-20261130`.
+- PR #40 exact-head CI: [run 46643653515 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46643653515), on `b2c268d810b57c44eb3d757e0680a3f17cc66e07).
+- PR #40 merge commit: `8f30eafe5f36f64d00e0f3d6f25d4a3d9bad3b14`; its Git tree is identical to the CI-tested PR head.
+- Latest suite: 213/213 backend tests passed; PowerShell AST, SQLite runtime, frontend production build, and Chromium/Playwright acceptance all passed. Browser evidence was uploaded by the workflow.
+
+PR #40 corrected the Windows native-process handling: every npm operation now uses the bundled Node/npm CLI, the undefined `$Npm` preflight reference is removed, and regression coverage protects the frontend build invocation. The README records the bundled npm CLI path.
+
+A post-merge push run for the merge commit was queued separately. The exact same source tree already passed PR CI above.
 
 ## Live Windows deployment status
 
 **Latest candidate not yet deployed.**
 
-The owner-provided screenshot on 2026-12-01 confirms the existing Windows installation's dashboard at `http://192.168.100.189:8080/simulator`, Simulator API online, 32 profiles, 15 configured, 1 running, 31 stopped, 0 errors and SQLite connected. This confirms the existing installation only. The installed `RELEASE_COMMIT` has not yet been read back, and the new pinned release has not yet been installed. No Windows files, services, firewall rules or databases have been changed by this release-pinning work.
+The owner-provided screenshot on 2026-12-01 confirms the existing Windows installation's dashboard at `http://192.168.100.189:8080/simulator`, Simulator API online, 32 profiles, 15 configured, 1 running, 31 stopped, 0 errors and SQLite connected. This confirms the existing installation only. The installed `RELEASE_COMMIT` has not yet been read back, and the new pinned release has not yet been installed. No Windows files, services, firewall rules or databases have been changed by this release-pinning work. A separate Windows SSH deployment preflight against `192.168.100.189` failed with `Permission denied (publickey,password)` in [run 46643170896](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46643170896); remote installation therefore remains blocked. No password retries or host-side changes were attempted.
 
 The existing installation facts used by the upgrade script were previously recorded as:
 
