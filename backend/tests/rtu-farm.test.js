@@ -31,6 +31,7 @@ class FakePort extends EventEmitter {
   open(cb) { this.isOpen = true; cb(); }
   close(cb) { this.isOpen = false; this.emit('close'); cb(); }
   write(bytes, cb) { this.writes.push(Buffer.from(bytes)); cb(); }
+  drain(cb) { cb(); }
 }
 function setup(profiles = { huawei: simulatorDevices.huawei, solis: simulatorDevices.solis }) {
   FakePort.instances = [];
