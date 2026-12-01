@@ -32,6 +32,31 @@ function serialClass() {
 function sameLine(a,b) {
   return a.baudRate === b.baudRate && a.parity === b.parity && a.stopBits === b.stopBits;
 }
+function sameSettings(a, b) {
+  return Boolean(a && b)
+    && a.path === b.path
+    && sameLine(a, b)
+    && a.maxReadQuantity === b.maxReadQuantity
+    && a.unitIds.join(',') === b.unitIds.join(',');
+}
+function validateSettingsMap(settingsByKey) {
+  const buses = new Map();
+  for (const [key, settings] of settingsByKey) {
+    if (!settings) continue;
+    let bus = buses.get(settings.path);
+    if (!bus) {
+      bus = { settings, owners: new Map() };
+      buses.set(settings.path, bus);
+    } else if (!sameLine(bus.settings, settings)) {
+      throw new Error('All profiles on one RS485 bus must share baud rate, parity and stop bits.');
+    }
+    for (const unitId of settings.unitIds) {
+      const owner = bus.owners.get(unitId);
+      if (owner) throw new Error('Duplicate RTU Slave ID on ' + settings.path + ' (' + owner + ').');
+      bus.owners.set(unitId, key);
+    }
+  }
+}
 class RtuFarm {
   constructor({ profiles = simulatorDevices, repository = new RtuSettingsRepository(), getSerial = serialClass } = {}) {
     this.profiles = profiles;
@@ -217,6 +242,81 @@ class RtuFarm {
       await this.deactivate(key);
       this.errors.delete(key);
       return this.status(key);
+    });
+  }
+  importConfiguration(configurations) {
+    return this.serialize(async () => {
+      if (!configurations || typeof configurations !== 'object' || Array.isArray(configurations)) {
+        throw new Error('RTU configuration import must be an object keyed by simulator profile.');
+      }
+      const entries = Object.entries(configurations);
+      if (!entries.length) return this.getStatus();
+
+      const previousSettings = new Map([...this.settings].map(([key, value]) => [
+        key, { ...value, unitIds: [...value.unitIds] },
+      ]));
+      const previousErrors = new Map(this.errors);
+      const nextSettings = new Map(previousSettings);
+      const changedKeys = [];
+
+      for (const [key, input] of entries) {
+        this.requireKey(key);
+        if (!input || typeof input !== 'object' || Array.isArray(input)) {
+          throw new Error('RTU configuration for ' + key + ' must be an object.');
+        }
+        const normalized = normalizeSettings(input);
+        const next = { ...normalized, enabled: previousSettings.get(key)?.enabled === true };
+        nextSettings.set(key, next);
+        if (!sameSettings(previousSettings.get(key), next)) changedKeys.push(key);
+      }
+
+      // Validate the complete destination state, including configured profiles
+      // omitted from the backup, before stopping or changing any live device.
+      validateSettingsMap(nextSettings);
+      if (!changedKeys.length) return this.getStatus();
+
+      const previouslyActive = changedKeys.filter(key => this.active.has(key));
+      try {
+        for (const key of previouslyActive) await this.deactivate(key);
+        for (const key of changedKeys) this.settings.set(key, nextSettings.get(key));
+
+        // Re-open only profiles that were actually running before the import.
+        // Saved ON intent for an already-stopped/error profile remains unchanged.
+        for (const key of previouslyActive) await this.activate(key, this.settings.get(key));
+
+        if (typeof this.repository.saveMany !== 'function') {
+          throw new Error('RTU settings repository does not support atomic configuration import.');
+        }
+        await this.repository.saveMany(changedKeys.map(key => [key, this.settings.get(key)]));
+        for (const key of changedKeys) this.errors.delete(key);
+        return this.getStatus();
+      } catch (error) {
+        const rollbackIssues = [];
+        for (const key of changedKeys) {
+          if (this.active.has(key)) {
+            try { await this.deactivate(key); }
+            catch (rollbackError) { rollbackIssues.push(key + ' stop: ' + rollbackError.message); }
+          }
+        }
+        for (const key of changedKeys) {
+          const previous = previousSettings.get(key);
+          if (previous) this.settings.set(key, previous);
+          else this.settings.delete(key);
+        }
+        this.errors.clear();
+        for (const [key, message] of previousErrors) this.errors.set(key, message);
+        for (const key of previouslyActive) {
+          try { await this.activate(key, this.settings.get(key)); }
+          catch (rollbackError) {
+            this.errors.set(key, rollbackError.message);
+            rollbackIssues.push(key + ' restart: ' + rollbackError.message);
+          }
+        }
+        if (rollbackIssues.length) {
+          throw new Error(error.message + ' (RTU rollback needs attention: ' + rollbackIssues.join('; ') + ').');
+        }
+        throw error;
+      }
     });
   }
   restore() {

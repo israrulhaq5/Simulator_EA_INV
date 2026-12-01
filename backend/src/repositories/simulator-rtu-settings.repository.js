@@ -24,6 +24,16 @@ class RtuSettingsRepository {
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
     ).lean().exec();
   }
+  async saveMany(entries) {
+    if (!entries.length) return { acknowledged: true, matchedCount: 0, upsertedCount: 0 };
+    return this.model.bulkWrite(entries.map(([key, settings]) => ({
+      updateOne: {
+        filter: { key },
+        update: { $set: settings, $setOnInsert: { key } },
+        upsert: true,
+      },
+    })));
+  }
 }
 
 module.exports = RtuSettingsRepository;
