@@ -224,6 +224,10 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> dict[str, dict]:
             })
             return
 
+        if path.startswith("/api/v1/simulator/rtu/devices/") and path.endswith("/values") and method == "GET":
+            response_payload(route, {"success": True, "data": []})
+            return
+
         if path == "/api/v1/simulator/rtu" and method == "GET":
             response_payload(route, {"success": True, "data": copy.deepcopy(rtu_status)})
             return
