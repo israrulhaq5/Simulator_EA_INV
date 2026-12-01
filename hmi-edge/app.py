@@ -95,6 +95,12 @@ class ConfigManager:
 
     def get(self):
         with self.lock:
+            if not self.path.exists():
+                if os.environ.get("AUTOMATRIX_REQUIRE_CONFIG", "").strip() == "1":
+                    raise RuntimeError(
+                        "Required persistent configuration is missing; refusing to fall back to DEMO."
+                    )
+                return json.loads(json.dumps(DEFAULT_CONFIG))
             try:
                 with self.path.open("r", encoding="utf-8") as handle:
                     data = json.load(handle)
