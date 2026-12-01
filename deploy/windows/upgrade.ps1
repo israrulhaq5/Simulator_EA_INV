@@ -252,7 +252,7 @@ function Assert-RtuSnapshot {
 
     $actual = Get-SimulatorRtuSnapshot
     if (-not $actual.supported) {
-        throw "$Phase: the upgraded release does not expose the RTU settings API."
+        throw "${Phase}: the upgraded release does not expose the RTU settings API."
     }
 
     if (-not $Expected.supported) {

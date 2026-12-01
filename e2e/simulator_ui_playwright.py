@@ -219,6 +219,22 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> dict[str, dict]:
             return
 
         prefix = "/api/v1/simulator/devices/"
+        if path.startswith(prefix) and method == "PUT":
+            key = path[len(prefix):]
+            if key in fleet:
+                payload = request.post_data_json or {}
+                device = fleet[key]
+                device["unitId"] = payload.get("unitId", device["unitId"])
+                device["unitIds"] = sorted(payload.get("unitIds", device["unitIds"]))
+                device["updateIntervalMs"] = payload.get("updateIntervalMs", device["updateIntervalMs"])
+                if "options" in payload:
+                    device["options"] = copy.deepcopy(payload["options"])
+                device["configured"] = True
+                if device["state"] == "RUNNING":
+                    device["activeUnitIds"] = list(device["unitIds"])
+                response_payload(route, {"success": True, "data": copy.deepcopy(device)})
+                return
+
         if path.startswith(prefix) and method == "POST":
             tail = path[len(prefix):].split("/")
             if len(tail) == 2 and tail[0] in fleet and tail[1] in {"start", "stop"}:
