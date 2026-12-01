@@ -142,12 +142,28 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> dict[str, dict]:
         "huawei": {
             "configured": True, "enabled": True, "state": "RUNNING",
             "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [2, 4, 32, 36]},
-            "activeUnitIds": [2, 4, 32, 36], "error": None, "communication": {"totalRequests": 4, "failedRequests": 0},
+            "activeUnitIds": [2, 4, 32, 36], "error": None,
+            "communication": {"totalRequests": 4, "failedRequests": 0},
+            "busDiagnostics": {
+                "rxBytes": 24, "txBytes": 17, "pendingBytes": 0,
+                "framesReceived": 3, "validFrames": 3, "invalidFrames": 0,
+                "invalidCrc": 0, "unknownSlaveIds": 0, "noResponse": 0,
+                "responses": 3, "exceptions": 0, "writeErrors": 0,
+                "lastRxAt": "2026-12-01T10:02:00.000Z",
+                "lastTxAt": "2026-12-01T10:02:00.010Z",
+                "lastFrame": {
+                    "unitId": 2, "functionCode": 4, "address": 2999, "quantity": 3,
+                    "frameBytes": 8, "crcValid": True, "profileKey": "huawei",
+                    "responseBytes": 11, "exceptionCode": None, "outcome": "RESPONSE_SENT",
+                },
+                "lastError": None, "portOpen": True,
+            },
         },
         "solis": {
-            "configured": True, "enabled": False, "state": "STOPPED",
-            "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [9, 43, 45]},
+            "configured": False, "enabled": False, "state": "STOPPED",
+            "settings": None,
             "activeUnitIds": [], "error": None, "communication": None,
+            "busDiagnostics": None,
         },
         "em500": {
             "configured": False, "enabled": False, "state": "STOPPED",
@@ -189,6 +205,22 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> dict[str, dict]:
             response_payload(route, {
                 "success": True,
                 "data": {"devices": copy.deepcopy(fleet)},
+            })
+            return
+
+        if path == "/api/v1/simulator/rtu/ports" and method == "GET":
+            response_payload(route, {
+                "success": True,
+                "data": [{
+                    "path": "COM3",
+                    "manufacturer": "FTDI",
+                    "friendlyName": "FT232R USB UART",
+                    "serialNumber": "SIM-USB-001",
+                    "vendorId": "0403",
+                    "productId": "6001",
+                    "pnpId": "USB\\VID_0403&PID_6001\\SIM-USB-001",
+                    "locationId": "Port_#0001.Hub_#0002",
+                }],
             })
             return
 
@@ -353,14 +385,52 @@ def main() -> None:
             assert_card_ids(page, "solis", "")
             huawei_rtu_ids = page.locator('[data-testid="rtu-active-slave-ids-huawei"]')
             assert "Active RTU Slave IDs: 2, 4, 32, 36" in huawei_rtu_ids.inner_text()
+
+            # A fresh Solis RTU setup must default to the documented 9600 8N1
+            # line. The scan also exposes USB adapter VID/PID and serial identity.
+            solis_card = page.locator('[data-testid="simulator-card-solis"]')
+            solis_card.get_by_role("button", name="RTU setup / live").click()
+            parity_select = page.get_by_label("Parity")
+            assert parity_select.input_value() == "none"
+            page.get_by_text("VID:PID 0403:6001").wait_for(state="visible", timeout=10000)
+            page.keyboard.press("Escape")
+
+            # Rehydrate a previously saved, stopped Solis RTU profile for the
+            # selected-vs-active and backup/restore acceptance below.
+            rtu_state["solis"].update({
+                "configured": True,
+                "enabled": False,
+                "state": "STOPPED",
+                "settings": {
+                    "path": "COM3", "baudRate": 9600, "parity": "none",
+                    "stopBits": 1, "maxReadQuantity": 125, "unitIds": [9, 43, 45],
+                },
+                "activeUnitIds": [],
+                "error": None,
+                "communication": None,
+                "busDiagnostics": None,
+            })
+            page.reload(wait_until="networkidle")
+            page.locator('[data-testid="simulator-card-solis"]').wait_for(state="visible", timeout=15000)
+
             solis_rtu_ids = page.locator('[data-testid="rtu-active-slave-ids-solis"]')
             assert "Configured RTU Slave IDs: 9, 43, 45" in solis_rtu_ids.inner_text()
+
+            # The live RTU modal shows received/transmitted wire counters.
+            page.locator('[data-testid="simulator-card-huawei"]').get_by_role(
+                "button", name="RTU setup / live"
+            ).click()
+            wire_diagnostics = page.locator('[data-testid="rtu-wire-diagnostics-huawei"]')
+            wire_diagnostics.get_by_text("RX 24 B").wait_for(state="visible", timeout=10000)
+            wire_diagnostics.get_by_text("CRC errors 0").wait_for(state="visible", timeout=10000)
+            wire_diagnostics.get_by_text("Unknown IDs 0").wait_for(state="visible", timeout=10000)
+            page.keyboard.press("Escape")
+
             solis_ids = page.locator('[data-testid="active-slave-ids-solis"]')
             assert "None active" in solis_ids.inner_text()
             assert "Selected: 9, 43, 45" in solis_ids.inner_text()
 
             # Start and stop must immediately change the card's active-ID state.
-            solis_card = page.locator('[data-testid="simulator-card-solis"]')
             solis_card.get_by_role("button", name="Start", exact=True).click()
             page.wait_for_function(
                 "() => document.querySelector('[data-testid=\"active-slave-ids-solis\"]')?.getAttribute('data-active-slave-ids') === '9,43,45'",
@@ -411,10 +481,10 @@ def main() -> None:
                 "buffer": json.dumps(backup).encode("utf-8"),
             })
             page.locator('[data-testid="rtu-controls-huawei"]').get_by_text(
-                "COM4 · 19200 baud · Desired ON"
+                "COM4 · 19200 8N2 · Desired ON"
             ).wait_for(timeout=10000)
             page.locator('[data-testid="rtu-controls-solis"]').get_by_text(
-                "COM4 · 19200 baud · Desired OFF"
+                "COM4 · 19200 8N2 · Desired OFF"
             ).wait_for(timeout=10000)
             assert "Active RTU Slave IDs: 40, 41" in page.locator(
                 '[data-testid="rtu-active-slave-ids-huawei"]'
@@ -444,7 +514,7 @@ def main() -> None:
                 "buffer": json.dumps(legacy_backup).encode("utf-8"),
             })
             page.locator('[data-testid="rtu-controls-huawei"]').get_by_text(
-                "COM4 · 19200 baud · Desired ON"
+                "COM4 · 19200 8N2 · Desired ON"
             ).wait_for(timeout=10000)
             assert rtu_state["huawei"]["settings"]["path"] == "COM4"
             assert rtu_state["solis"]["settings"]["unitIds"] == [42]
