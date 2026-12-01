@@ -41,14 +41,19 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [ ] Review the current Automatrix HMI Edge Scheduled Task, which runs as SYSTEM; qualify a dedicated least-privilege identity/service model before treating this as least-privilege deployment.
 - [ ] Confirm automatic restart behavior by stopping/restarting only the HMI Edge task; do not reboot without owner approval.
 
-## P0 — actual Haiwell HMI integration
+## P0 — native tag reconciliation and live Haiwell acceptance
 
-- [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139.
-- [ ] Confirm the HMI WebView renders and refreshes.
-- [ ] Verify the source groups and live units: GRID, GEN1, GEN2, INV1, INV2, _commStatus.
+- [x] Reconcile native exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
+- [x] Correct the old GEN1/GEN2 and INV1/INV2 integration assumptions.
+- [x] Implement one-analyzer TARIFF_STATUS routing and two-analyzer meter routing.
+- [x] Add six-inverter metrics with communication and Data_Valid gates.
+- [x] Keep INVERTER_MAPPING_CONFIRMED=false while Inv_Mov scales remain provisional.
+- [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
+- [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on installed Haiwell firmware.
+- [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139 and confirm rendering/refresh.
+- [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
+- [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Retrieve/use the private token from the owner-only deployment handoff; configure it only in the native HMI environment.
-- [ ] Confirm Common.Ajax(options) callbacks, HTTP status handling and response parsing on the installed Haiwell firmware.
-- [ ] Keep HMI_MAPPING_CONFIRMED=false until live tags/units are verified and the owner approves enabling it.
 - [ ] Confirm first real HMI Push payload; check site, source, timestamp, event ID, quality and metric count.
 - [ ] Confirm 5-second schedule, retry dedupe, partial/offline group handling and stale-data behavior.
 - [ ] Verify real data appears in dashboard, trends, analytics and CSV.
