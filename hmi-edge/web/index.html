@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="Automatrix HMI Edge local energy monitoring, historian and analytics">
+  <title>Automatrix HMI Edge</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Automatrix HMI Edge home">
+      <span class="brand-mark">A</span>
+      <span class="brand-copy"><strong>Automatrix <b>HMI Edge</b></strong><small>ENERGY INTELLIGENCE PLATFORM</small></span>
+    </a>
+    <div class="top-status">
+      <span id="modeBadge" class="mode-badge">DEMO</span>
+      <span id="connectionBadge" class="connection-badge waiting"><i></i><span>Waiting for data</span></span>
+      <span class="top-divider"></span>
+      <span class="clock-label" id="localClock">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="site-switcher"><span class="site-avatar">S1</span><span><b id="siteName">Main Site</b><small>LOCAL EDGE INSTANCE</small></span><span class="chevron">⌄</span></div>
+      <p class="nav-caption">WORKSPACE</p>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview" data-nav="overview"><span class="nav-icon">◫</span>Overview</a>
+        <a class="nav-link" href="#trends" data-nav="trends"><span class="nav-icon">⌁</span>Trends</a>
+        <a class="nav-link" href="#analytics" data-nav="analytics"><span class="nav-icon">◴</span>Analytics</a>
+        <a class="nav-link" href="#history" data-nav="history"><span class="nav-icon">▤</span>Historian</a>
+      </nav>
+      <p class="nav-caption">SYSTEM</p>
+      <nav class="main-nav">
+        <a class="nav-link" href="#configuration" data-nav="configuration"><span class="nav-icon">⚙</span>Configuration</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card"><span class="storage-icon">▣</span><div><b>Local historian</b><small id="storageText">SQLite · checking…</small></div><span class="storage-dot"></span></div>
+        <small class="sidebar-version">AUTOMATRIX EDGE · v2.0.1</small>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="overview" class="page-section">
+        <div class="page-heading">
+          <div><p class="eyebrow">ENERGY MANAGEMENT / OVERVIEW</p><h1>Energy overview</h1><p class="subheading">Live site performance, electrical health and energy flow.</p></div>
+          <div class="heading-actions"><span class="updated-label">Updated <b id="updatedAt">—</b></span><button id="pollNow" class="btn btn-light"><span>↻</span> Refresh</button><a class="btn btn-primary" href="/api/export.csv">↓ Export data</a></div>
+        </div>
+
+        <div class="summary-grid">
+          <article class="summary-card primary-summary"><div class="summary-top"><span>ACTIVE LOAD</span><span class="summary-symbol">ϟ</span></div><div class="summary-value" id="summaryPower">— <small>kW</small></div><div class="summary-foot"><span class="live-pulse"></span><span>Current measured demand</span></div><div class="summary-spark"><canvas id="powerSpark" aria-label="Active load recent sparkline"></canvas></div></article>
+          <article class="summary-card"><div class="summary-top"><span>GRID IMPORT COUNTER</span><span class="summary-symbol">↘</span></div><div class="summary-value" id="summaryImport">— <small>kWh</small></div><div class="summary-foot"><span class="summary-note" id="importDelta">Selected period</span></div></article>
+          <article class="summary-card"><div class="summary-top"><span>SOLAR GENERATION</span><span class="summary-symbol solar">☼</span></div><div class="summary-value" id="summarySolar">— <small>kW</small></div><div class="summary-foot"><span class="summary-note">Live generation</span></div></article>
+          <article class="summary-card"><div class="summary-top"><span>POWER FACTOR</span><span class="summary-symbol">◉</span></div><div class="summary-value" id="summaryPF">— <small>PF</small></div><div class="summary-foot"><span class="summary-note" id="qualityText">Waiting for readings</span></div></article>
+        </div>
+
+        <div class="section-title-row"><div><p class="eyebrow">ELECTRICAL HEALTH</p><h2>Live gauges</h2></div><span class="section-hint">Gauge ranges are indicative; configure limits for your installation.</span></div>
+        <div id="gauges" class="gauge-grid">
+          <article class="gauge-card"><div class="gauge-heading"><b>Grid voltage</b><span class="gauge-dot blue"></span></div><canvas class="gauge" id="gaugeVoltage" width="220" height="145"></canvas><div class="gauge-meta"><span>180 V</span><span>260 V</span></div></article>
+          <article class="gauge-card"><div class="gauge-heading"><b>Current</b><span class="gauge-dot teal"></span></div><canvas class="gauge" id="gaugeCurrent" width="220" height="145"></canvas><div class="gauge-meta"><span>0 A</span><span>100 A</span></div></article>
+          <article class="gauge-card"><div class="gauge-heading"><b>Active power</b><span class="gauge-dot orange"></span></div><canvas class="gauge" id="gaugePower" width="220" height="145"></canvas><div class="gauge-meta"><span>0 kW</span><span>100 kW</span></div></article>
+          <article class="gauge-card"><div class="gauge-heading"><b>Frequency</b><span class="gauge-dot violet"></span></div><canvas class="gauge" id="gaugeFrequency" width="220" height="145"></canvas><div class="gauge-meta"><span>47 Hz</span><span>53 Hz</span></div></article>
+        </div>
+
+        <div class="section-title-row"><div><p class="eyebrow">POWER BALANCE</p><h2>Energy flow trend</h2></div><div class="inline-controls"><select id="flowRange" aria-label="Energy flow range"><option value="1h">Last hour</option><option value="6h">6 hours</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option></select></div></div>
+        <article class="panel chart-panel"><div class="chart-legend"><span><i class="legend-dot load"></i>Load</span><span><i class="legend-dot grid"></i>Grid</span><span><i class="legend-dot solar"></i>Solar</span><span><i class="legend-dot generator"></i>Generator</span></div><div class="chart-container chart-large"><canvas id="flowChart" aria-label="Power balance line chart"></canvas><div id="flowEmpty" class="chart-empty hidden">No power balance history in this range yet.</div></div><div class="chart-footer"><span id="flowRangeText">History from SQLite</span><span>Read-only monitoring</span></div></article>
+      </section>
+
+      <section id="trends" class="page-section">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">HISTORIAN / TRENDS</p><h1>Trend explorer</h1><p class="subheading">Explore historical measurements at multiple time resolutions.</p></div></div>
+        <article class="panel trend-panel">
+          <div class="trend-toolbar"><div class="control-group"><label for="trendMetric">Measurement</label><select id="trendMetric"></select></div><div class="control-group"><label for="trendRange">Time range</label><select id="trendRange"><option value="1h">1 hour</option><option value="6h">6 hours</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option></select></div><div class="control-group"><label for="trendStyle">Chart style</label><select id="trendStyle"><option value="line">Line</option><option value="area" selected>Area</option><option value="bar">Column</option></select></div><button id="refreshTrend" class="btn btn-primary">Apply</button><a id="trendExport" class="btn btn-light" href="/api/export.csv?range=24h">↓ CSV</a></div>
+          <div class="trend-stats"><div><span>Average</span><b id="trendAvg">—</b></div><div><span>Minimum</span><b id="trendMin">—</b></div><div><span>Maximum</span><b id="trendMax">—</b></div><div><span>Latest</span><b id="trendLast">—</b></div><div><span>Change</span><b id="trendChange">—</b></div></div>
+          <div class="chart-container trend-chart"><canvas id="trendChart" aria-label="Selected measurement trend chart"></canvas><div id="trendEmpty" class="chart-empty hidden">No samples available for this measurement and time range.</div></div>
+          <div class="chart-footer"><span id="trendFoot">Select a measurement and time range.</span><span id="trendDirection">—</span></div>
+        </article>
+      </section>
+
+      <section id="analytics" class="page-section">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">PERFORMANCE / ANALYTICS</p><h1>Performance analysis</h1><p class="subheading">Statistical summaries and period-over-period comparison from recorded data.</p></div></div>
+        <div class="analytics-toolbar"><div class="control-group"><label for="analysisMetric">Measurement</label><select id="analysisMetric"></select></div><div class="control-group"><label for="analysisRange">Analysis period</label><select id="analysisRange"><option value="6h">6 hours</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option></select></div><button id="runAnalysis" class="btn btn-primary">Run analysis</button></div>
+        <div class="analysis-grid"><article class="panel analysis-card"><p class="eyebrow">PERIOD SUMMARY</p><h3 id="analysisMetricTitle">Selected metric</h3><div class="analysis-big" id="analysisAverage">—</div><span class="muted">Average value</span><div class="analysis-rule"></div><div class="analysis-row"><span>First reading</span><b id="analysisFirst">—</b></div><div class="analysis-row"><span>Last reading</span><b id="analysisLast">—</b></div><div class="analysis-row"><span>Net change</span><b id="analysisDelta">—</b></div><div class="analysis-row"><span>Sample count</span><b id="analysisCount">—</b></div></article>
+          <article class="panel analysis-card"><p class="eyebrow">PERIOD COMPARISON</p><h3>Compared with previous period</h3><div class="comparison-value" id="comparisonValue">—</div><p id="comparisonText" class="muted analysis-description">Run an analysis to compare the selected period with the immediately preceding period of equal length.</p><div class="comparison-track"><span id="comparisonBar"></span></div><div class="analysis-row"><span>Previous average</span><b id="previousAverage">—</b></div><div class="analysis-row"><span>Current average</span><b id="currentAverage">—</b></div></article>
+          <article class="panel analysis-card"><p class="eyebrow">DATA INTEGRITY</p><h3>Historian quality</h3><div class="quality-score" id="qualityScore">—</div><p id="qualityDescription" class="muted analysis-description">Quality is calculated from stored sample flags for the selected metric.</p><div class="quality-breakdown"><div><span class="quality-key good"></span>Good <b id="qualityGood">0</b></div><div><span class="quality-key partial"></span>Partial <b id="qualityPartial">0</b></div><div><span class="quality-key bad"></span>Bad <b id="qualityBad">0</b></div></div></article></div>
+          <article class="panel insight-panel"><div class="insight-icon">✦</div><div><p class="eyebrow">AUTOMATED INSIGHT</p><h3 id="insightTitle">Waiting for measurements</h3><p id="insightText">As historian samples arrive, this panel will summarize the observed range, direction and data quality. It does not make protection or control decisions.</p></div></article>
+      </section>
+
+      <section id="history" class="page-section">
+        <div class="page-heading compact-heading"><div><p class="eyebrow">DATA / HISTORIAN</p><h1>Historian records</h1><p class="subheading">Recent timestamped samples stored locally in SQLite.</p></div><a class="btn btn-primary" href="/api/export.csv">↓ Export all CSV</a></div>
+        <article class="panel history-panel"><div class="table-toolbar"><b>Latest samples</b><span id="historyCount">Waiting for records</span></div><div class="table-scroll"><table><thead><tr><th>Timestamp (local)</th><th>Source</th><th>Quality</th><th>Measurements</th></tr></thead><tbody id="historyRows"></tbody></table></div></article>
+      </section>
+      <section id="configuration" class="page-section">
+        <div class="page-heading"><div><p class="eyebrow">SYSTEM / CONFIGURATION</p><h1>Acquisition settings</h1><p class="subheading">Monitoring only. Verify register mapping before enabling real data.</p></div></div>
+        <form id="configForm" class="panel config-panel"><div class="form-grid">
+          <div class="control-group"><label for="cfgMode">Mode</label><select id="cfgMode"><option value="demo">Demo</option><option value="hmi_push">Haiwell HMI Push</option><option value="modbus">Modbus TCP (read only)</option></select></div>
+          <div class="control-group"><label for="cfgHost">Modbus host</label><input id="cfgHost" required></div>
+          <div class="control-group"><label for="cfgPort">Port</label><input id="cfgPort" type="number" min="1" max="65535" required></div>
+          <div class="control-group"><label for="cfgUnit">Unit ID</label><input id="cfgUnit" type="number" min="0" max="247" required></div>
+          <div class="control-group"><label for="cfgPoll">Poll interval (s)</label><input id="cfgPoll" type="number" min="1" max="3600" step="0.1" required></div>
+          <div class="control-group"><label for="cfgTimeout">Timeout (s)</label><input id="cfgTimeout" type="number" min="0.2" max="10" step="0.1" required></div>
+          <div class="control-group"><label for="cfgRetention">Retention (days)</label><input id="cfgRetention" type="number" min="1" max="365" required></div>
+          <div class="control-group"><label for="cfgStale">HMI stale timeout (s)</label><input id="cfgStale" type="number" min="5" max="3600" required></div>
+          <div class="control-group"><label for="cfgToken">HMI ingest token</label><input id="cfgToken" type="password" autocomplete="new-password" placeholder="Leave blank to retain existing token"></div>
+        </div><div class="control-group"><label for="cfgRegisters">Register definitions (JSON, FC03/FC04 only)</label><textarea id="cfgRegisters" rows="10" spellcheck="false" required></textarea></div><p class="muted">Default Modbus mapping is a bench example only. Do not use it for an unverified physical meter.</p><div class="heading-actions"><button class="btn btn-primary" type="submit">Save configuration</button><a class="btn btn-light" href="/HAIWELL_AJAX_INTEGRATION.js" download>Download Haiwell script</a></div><p id="configMessage" role="status"></p></form>
+      </section>
+    </main>
+  </div>
+  <div id="appNotice" role="status" class="notice hidden"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

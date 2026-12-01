@@ -1,0 +1,43 @@
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class FrontendContractTests(unittest.TestCase):
+    def test_all_literal_javascript_element_ids_exist(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+        html_ids = set(re.findall(r'\bid="([^"]+)"', html))
+        js_ids = set(re.findall(r"\$\('([^']+)'\)", script))
+        self.assertFalse(js_ids - html_ids, "Missing HTML ids: " + ", ".join(sorted(js_ids - html_ids)))
+
+    def test_dashboard_has_no_external_runtime_dependencies(self):
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+        self.assertNotRegex(html, r"https?://.*(?:cdn|fonts\.googleapis|unpkg|jsdelivr)")
+        self.assertNotRegex(css, r"https?://.*(?:fonts\.googleapis|fonts\.gstatic|unpkg|jsdelivr)")
+
+    def test_local_development_binds_loopback_by_default(self):
+        app = (ROOT / "app.py").read_text(encoding="utf-8")
+        run_local = (ROOT / "run_local.sh").read_text(encoding="utf-8")
+        bench = (ROOT / "run_modbus_bench.sh").read_text(encoding="utf-8")
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('os.environ.get("AUTOMATRIX_BIND", "127.0.0.1")', app)
+        self.assertIn('${AUTOMATRIX_BIND:-127.0.0.1}', run_local)
+        self.assertIn('${AUTOMATRIX_BIND:-127.0.0.1}', bench)
+        self.assertIn('Environment=AUTOMATRIX_BIND=0.0.0.0', installer)
+
+    def test_haiwell_integration_download_matches_documented_source(self):
+        public_script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_bytes()
+        documented_script = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_bytes()
+        html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(public_script, documented_script)
+        self.assertIn('href="/HAIWELL_AJAX_INTEGRATION.js"', html)
+        self.assertIn("Common.Ajax(options)", public_script.decode("utf-8"))
+        self.assertIn("HMI_MAPPING_CONFIRMED = false", public_script.decode("utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
