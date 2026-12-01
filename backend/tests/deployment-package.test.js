@@ -107,8 +107,8 @@ const windowsDeploymentReadme = path.join(repositoryRoot, 'deploy', 'windows', '
 test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.equal(existsSync(windowsUpgradeScript), true);
   const source = readFileSync(windowsUpgradeScript, 'utf8');
-  assert.ok(source.includes("$ReleaseBranch = 'release/windows-simulator-20261130'"));
-  assert.ok(source.includes("$PinnedCommit = 'd1fdc0e6bfebe32017b0a108815b9f15f42e051c'"));
+  assert.ok(source.includes("$ReleaseBranch = 'release/windows-simulator-20261201'"));
+  assert.ok(source.includes("$PinnedCommit = '4f1ba7c36c667aad931676672f619519bcb14947'"));
   assert.ok(source.includes('refs/heads/$ReleaseBranch'));
   assert.ok(source.includes('if ($TargetCommit -ne $PinnedCommit)'));
   assert.ok(source.includes('$actualCommit -ne $PinnedCommit'));
@@ -150,13 +150,16 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes('Wait-ForReady'));
   assert.ok(source.includes('Restart-Service'));
   assert.ok(source.includes('verify-simulator-farm.js'));
+  assert.ok(source.includes('Get-SimulatorRtuPorts'));
+  assert.ok(source.includes('serialPortEnumeration ='));
   assert.ok(source.includes('PRAGMA integrity_check'));
   assert.equal(existsSync(windowsDeploymentReadme), true);
 });
 
 test('Windows deployment documentation records the pinned release and LAN firewall gate', () => {
   const documentation = readFileSync(windowsDeploymentReadme, 'utf8');
-  assert.ok(documentation.includes('d1fdc0e6bfebe32017b0a108815b9f15f42e051c'));
+  assert.ok(documentation.includes('4f1ba7c36c667aad931676672f619519bcb14947'));
+  assert.ok(documentation.includes('USB-to-RS485 / Modbus RTU acceptance'));
   assert.ok(documentation.includes('192.168.100.0/24'));
   assert.ok(documentation.includes('127.0.0.1:3001'));
   assert.ok(documentation.toLowerCase().includes('all 32 profiles'));
