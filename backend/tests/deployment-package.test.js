@@ -142,7 +142,7 @@ test('Windows upgrade protects the API, SQLite database, service, and rollback p
   assert.ok(source.includes('UI_BIND_ADDRESS'));
   assert.ok(source.includes('UI_BIND_ADDRESS'));
   assert.ok(source.includes("$TargetCommit -notmatch '^[0-9a-f]{40}$'"));
-  assert.equal((source.match(/\$TargetCommit = \(&/g) || []).length, 1);
+  assert.equal((source.match(/\$TargetCommit = Invoke-Native/g) || []).length, 1);
   assert.ok(source.includes('Assert-DeviceSnapshot'));
   assert.ok(source.includes('SIMULATOR_BIND_ADDRESS'));
   assert.ok(source.includes('CORS_ORIGINS'));
