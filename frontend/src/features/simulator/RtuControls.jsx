@@ -154,7 +154,10 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
             {running && <div className="space-y-2 rounded-xl border p-3">
               <p className="text-sm font-semibold">RTU live registers · {values.length}</p>
               <p className="text-xs text-slate-600">Requests: {state?.communication?.totalRequests ?? 0} · Failed: {state?.communication?.failedRequests ?? 0}</p>
-              {busDiagnostics && (
+
+              <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>Address</th><th>Register</th><th>Value</th></tr></thead><tbody>{values.map((value,i) => <tr key={value.registerKey || i} className="border-t"><td className="py-1">{value.address}</td><td className="py-1">{value.registerName || value.registerKey || 'Register'}</td><td className="py-1">{String(value.value ?? "—")} {value.unit}</td></tr>)}</tbody></table></div>
+            </div>}
+            {busDiagnostics && (
                 <div data-testid={`rtu-wire-diagnostics-${deviceKey}`} className="space-y-2 rounded-lg bg-slate-50 p-2">
                   <p className="text-xs font-semibold text-slate-700">RTU wire diagnostics · {busDiagnostics.portOpen ? "port open" : "port closed"}</p>
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 sm:grid-cols-3">
@@ -177,7 +180,7 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
                   ) : (
                     <p className="text-xs text-slate-500">No RTU request frame received yet.</p>
                   )}
-                  {Number(busDiagnostics.rxBytes || 0) === 0 && (
+                  {running && Number(busDiagnostics.rxBytes || 0) === 0 && (
                     <p role="status" className="text-xs text-amber-700">No serial bytes have reached {state?.settings?.path || "the adapter"} yet. Check the master COM port, RS485 wiring and whether the master is transmitting.</p>
                   )}
                   {Number(busDiagnostics.invalidCrc || 0) > 0 && (
@@ -192,8 +195,6 @@ export function RtuControls({ deviceKey, device, state, onChange }) {
                   {busDiagnostics.lastError && <p role="alert" className="break-words text-xs text-rose-700">{busDiagnostics.lastError}</p>}
                 </div>
               )}
-              <div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th>Address</th><th>Register</th><th>Value</th></tr></thead><tbody>{values.map((value,i) => <tr key={value.registerKey || i} className="border-t"><td className="py-1">{value.address}</td><td className="py-1">{value.registerName || value.registerKey || 'Register'}</td><td className="py-1">{String(value.value ?? "—")} {value.unit}</td></tr>)}</tbody></table></div>
-            </div>}
           </div>
         </DialogContent>
       </Dialog>
