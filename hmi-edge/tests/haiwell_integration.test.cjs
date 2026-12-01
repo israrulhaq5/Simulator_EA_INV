@@ -95,7 +95,8 @@ test('one-analyzer tariff 0 publishes only routed GRID values', () => {
   const result = run(input, false, false);
   assert.equal(result.payload.values.grid_power, 120);
   assert.equal(result.payload.values.generator_power, undefined);
-  assert.equal(result.payload.values.energy_import, 1200);
+  assert.equal(result.payload.values.energy_import, undefined);
+  assert.equal(result.payload.values.energy_export, undefined);
   assert.equal(result.payload.values.load_power, 120);
   assert.equal(result.payload.quality, 'good');
 });
@@ -106,7 +107,8 @@ test('one-analyzer tariff 1 publishes only routed GEN values', () => {
   const result = run(input, false, false);
   assert.equal(result.payload.values.generator_power, 80);
   assert.equal(result.payload.values.grid_power, undefined);
-  assert.equal(result.payload.values.gen_energy_import, 800);
+  assert.equal(result.payload.values.gen_energy_import, undefined);
+  assert.equal(result.payload.values.gen_energy_export, undefined);
   assert.equal(result.payload.values.energy_import, undefined);
   assert.equal(result.payload.values.load_power, 80);
   assert.equal(result.payload.quality, 'good');
@@ -172,6 +174,15 @@ test('unknown one-analyzer tariff does not create a false zero sample', () => {
   assert.equal(run(input, false, false), null);
 });
 
+test('unverified EM500 energy counters are omitted', () => {
+  const input = fixture();
+  const result = run(input, false, false);
+  assert.equal(result.payload.values.energy_import, undefined);
+  assert.equal(result.payload.values.energy_export, undefined);
+  assert.equal(result.payload.values.gen_energy_import, undefined);
+  assert.equal(result.payload.values.gen_energy_export, undefined);
+});
+
 test('meter engineering values pass through without a second scale', () => {
   const input = fixture();
   input.$GRID.PT = 123.456;
@@ -189,6 +200,8 @@ test('source contract uses native groups and contains no stale GEN1/GEN2 group r
   assert.doesNotMatch(source, /\$GEN2\./);
   assert.match(source, /var HMI_MAPPING_CONFIRMED = false;/);
   assert.match(source, /var INVERTER_MAPPING_CONFIRMED = false;/);
+  assert.match(source, /var ENERGY_MAPPING_CONFIRMED = false;/);
+  assert.match(source, /ENERGY_MAPPING_CONFIRMED === true/);
 });
 
 process.stdout.write('Haiwell integration runtime matrix: PASS\n');
