@@ -78,3 +78,39 @@ jobs:
       - name: Remove isolated virtual environment
         if: always()
         run: rm -rf "$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
+  windows-deploy:
+    name: Windows HMI Edge deployment via self-hosted Mac SSH
+    needs: browser
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/feat/windows-hmi-edge-host-20261201' && contains(github.event.head_commit.message, '[deploy-windows]') }}
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify SSH access and elevated Windows identity
+        env:
+          HMI_EDGE_SSH_TARGET: ${{ vars.HMI_EDGE_SSH_TARGET || '192.168.100.189' }}
+        run: |
+          set -euo pipefail
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          result=$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$HMI_EDGE_SSH_TARGET" 'powershell.exe -NoProfile -Command "[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"')
+          result=$(printf '%s' "$result" | tr -d '\\r' | tail -n 1)
+          if [ "$result" != "True" ]; then
+            echo "SSH reached Windows but the session is not elevated; no deployment changes were made." >&2
+            exit 1
+          fi
+          echo "Windows SSH and elevated administrator token: PASS"
+      - name: Deploy HMI Edge and save token outside the repository
+        env:
+          HMI_EDGE_SSH_TARGET: ${{ vars.HMI_EDGE_SSH_TARGET || '192.168.100.189' }}
+          HMI_EDGE_SOURCE_DIR: ${{ github.workspace }}/hmi-edge
+        run: |
+          set -euo pipefail
+          TOKEN_FILE="$HOME/.config/automatrix/hmi-edge-token-20261201.txt"
+          HMI_EDGE_TOKEN_FILE="$TOKEN_FILE" bash hmi-edge/windows/deploy_from_mac.sh
+          echo "HMI_PUSH_TOKEN_FILE=$TOKEN_FILE"
+          echo "The token is stored on this Mac with mode 0600; it is not printed or uploaded."

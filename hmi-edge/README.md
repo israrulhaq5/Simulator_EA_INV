@@ -43,10 +43,13 @@ The Windows package is copied from this feature branch and installed over SSH; n
 ```bash
 HMI_EDGE_SSH_TARGET='windows-user@192.168.100.189' \
   HMI_EDGE_SSH_KEY="$HOME/.ssh/id_ed25519" \
+  HMI_EDGE_TOKEN_FILE="$HOME/.config/automatrix/hmi-edge-token-20261201.txt" \
   bash hmi-edge/windows/deploy_from_mac.sh
 ```
 
-If SSH config already supplies the username and key, set only `HMI_EDGE_SSH_TARGET`. The script clones `feat/windows-hmi-edge-host-20261201`, copies the `hmi-edge` package to the Windows user's home directory with SCP, and runs `windows/Install-HmiEdge.ps1` over SSH. The installer refuses to run if the PC does not already own `192.168.100.189` or the SSH session is not elevated. It does not change the PC's IP address.
+If SSH config already supplies the username and key, set only `HMI_EDGE_SSH_TARGET`. Set repository variable `HMI_EDGE_SSH_TARGET` if the self-hosted Mac runner needs an explicit Windows username, for example `Administrator@192.168.100.189`. The script clones `feat/windows-hmi-edge-host-20261201`, copies the `hmi-edge` package to the Windows user's home directory with SCP, and runs `windows/Install-HmiEdge.ps1` over SSH. The installer refuses to run if the PC does not already own `192.168.100.189` or the SSH session is not elevated. It does not change the PC's IP address.
+
+The feature branch also has a one-time deployment job gated by a push commit message containing `[deploy-windows]`. It runs only after the self-hosted Mac CI/browser job passes, and only on the self-hosted Mac runner. The token is captured from SSH output and saved locally at `$HOME/.config/automatrix/hmi-edge-token-20261201.txt` with mode `0600`; it is never printed into GitHub Actions logs or uploaded as an artifact. To read it on the Mac, run `cat "$HOME/.config/automatrix/hmi-edge-token-20261201.txt"`.
 
 ### Installed layout and service
 

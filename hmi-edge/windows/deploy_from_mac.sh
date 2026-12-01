@@ -37,4 +37,33 @@ scp "${SCP_ARGS[@]}" -r "$TMP_ROOT/$STAGE_NAME" "$SSH_TARGET:~/"
 
 REMOTE_COMMAND="powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& (Join-Path \$env:USERPROFILE '$STAGE_NAME\\windows\\Install-HmiEdge.ps1')\""
 echo "Running the Windows installer over the existing SSH session..."
-ssh "${SSH_ARGS[@]}" "$SSH_TARGET" "$REMOTE_COMMAND"
+if [ -n "${HMI_EDGE_TOKEN_FILE:-}" ]; then
+  if REMOTE_OUTPUT=$(ssh "${SSH_ARGS[@]}" "$SSH_TARGET" "$REMOTE_COMMAND" 2>&1); then
+    SSH_STATUS=0
+  else
+    SSH_STATUS=$?
+  fi
+  TOKEN=$(printf '%s\n' "$REMOTE_OUTPUT" | tr -d '\r' | sed -n 's/^HMI_PUSH_TOKEN=//p' | tail -n 1)
+  if [ -n "$TOKEN" ]; then
+    TOKEN_DIR=$(dirname "$HMI_EDGE_TOKEN_FILE")
+    mkdir -p "$TOKEN_DIR"
+    chmod 700 "$TOKEN_DIR"
+    (umask 077; printf '%s\n' "$TOKEN" > "$HMI_EDGE_TOKEN_FILE")
+    chmod 600 "$HMI_EDGE_TOKEN_FILE"
+    REMOTE_OUTPUT=$(printf '%s\n' "$REMOTE_OUTPUT" | sed "s/HMI_PUSH_TOKEN=$TOKEN/HMI_PUSH_TOKEN=[saved securely]/g")
+  fi
+  printf '%s\n' "$REMOTE_OUTPUT"
+  if [ "$SSH_STATUS" -ne 0 ]; then
+    exit "$SSH_STATUS"
+  fi
+  if [ -z "$TOKEN" ]; then
+    echo "Windows installer did not return the HMI Push token; inspect service configuration before retrying." >&2
+    exit 1
+  fi
+  echo "HMI_PUSH_TOKEN_FILE=$HMI_EDGE_TOKEN_FILE"
+elif [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+  echo "Refusing to print the HMI Push token into GitHub Actions logs; set HMI_EDGE_TOKEN_FILE." >&2
+  exit 2
+else
+  ssh "${SSH_ARGS[@]}" "$SSH_TARGET" "$REMOTE_COMMAND"
+fi

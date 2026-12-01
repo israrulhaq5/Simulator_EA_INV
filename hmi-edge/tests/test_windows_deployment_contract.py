@@ -98,6 +98,16 @@ class WindowsDeploymentContractTests(unittest.TestCase):
         self.assertIn("IsApplicationHealthy", service_host)
         self.assertIn("/api/health", service_host)
 
+    def test_mac_deployment_token_is_not_written_to_github_logs(self):
+        deploy = (ROOT / "windows" / "deploy_from_mac.sh").read_text(encoding="utf-8")
+        workflow = (ROOT.parent / ".github" / "workflows" / "hmi-edge-browser.yml").read_text(encoding="utf-8")
+        self.assertIn("HMI_EDGE_TOKEN_FILE", deploy)
+        self.assertIn("Refusing to print the HMI Push token into GitHub Actions logs", deploy)
+        self.assertIn("chmod 600", deploy)
+        self.assertIn("[deploy-windows]", workflow)
+        self.assertIn("runs-on: [self-hosted, macOS, ARM64]", workflow)
+        self.assertIn("HMI_PUSH_TOKEN_FILE", workflow)
+
     def test_windows_acceptance_checks_simulator_and_firewall(self):
         acceptance = (ROOT / "windows" / "Test-WindowsDeployment.ps1").read_text(encoding="utf-8")
         self.assertIn("192.168.100.139", acceptance)
