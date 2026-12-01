@@ -71,10 +71,10 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 ## Release and hardware gates
 
 - Software integration and CI are separate from physical acceptance.
-- Windows PC `192.168.100.189` was unavailable on the LAN in the latest owner update. Do not claim Windows deployment or live TCP acceptance until it is reachable.
+- Windows PC `192.168.100.189` is now reachable on the LAN. Owner screenshot on 2026-12-01 confirms the existing dashboard at `http://192.168.100.189:8080/simulator`, Simulator API online, 32 profiles, 15 configured, 1 running, 31 stopped, 0 errors and SQLite connected. This verifies the existing installation only; its installed release SHA has not yet been read back, so it does not prove the latest candidate is deployed.
 - Physical RS485 acceptance requires a real USB-to-RS485 adapter and a second independent RTU master. Test TCP-only, RTU-only, both simultaneously, multi-ID routing, baud/parity/stop-bit matching, read/write behavior, and unplug/replug recovery.
 - No physical equipment, production database or live plant configuration is changed by the software-only integration.
-- Deployment remains gated on a reachable target, backup/rollback readiness and target-side acceptance.
+- Windows upgrade remains gated on exact pinned release CI, target-side backup/rollback, service restart recovery, saved TCP/RTU settings verification, LAN client access and firewall-scope acceptance. The target is now reachable; these upgrade checks have not yet been run against the latest candidate.
 
 ## Completion checklist
 
@@ -87,11 +87,13 @@ PR #30's prior run `46499676302` reported 206/208 tests. The only two failures w
 - [x] Final exact-head Mac CI: backend 209/209, frontend production build and Chromium/Playwright on `4549f9f9152d64ceadfd49c0cb64e2fe7b76bff9` (run `46567312081`).
 - [x] Downloaded and inspected final desktop/tablet/mobile screenshots; active-ID panels and card layout are readable, no horizontal overflow, and no browser/page errors.
 - [x] Merge verified integration and card-layout polish into `deploy/simulator-page-20261130` via PR #32; merge commit `9213a700ec45d3528f9fbf7d578fef499f983eee`.
-- [ ] Target PC/adapter physical acceptance and deployment after hardware/network availability.
+- [ ] Complete schema-v2 JSON configuration export/import for RTU serial settings, with schema-v1 compatibility and destination ON/OFF preservation; run exact-head CI.
+- [ ] Upgrade the reachable Windows PC to the pinned release, verify saved TCP/RTU state, service recovery, dashboard and Modbus acceptance; confirm second-client access and firewall scope.
+- [ ] Physical RS485 acceptance with a real USB-to-RS485 adapter and independent RTU master.
 
 
-## Remaining non-blocking limitations
+## Remaining release gates
 
-- The UI's JSON configuration export/restore currently covers TCP settings only. RTU serial settings and desired state are retained in full SQLite backups, but are not yet included in the JSON configuration format.
-- Physical USB/RS485 adapter acceptance and target-PC deployment remain pending until the target PC is reachable and a real adapter plus independent RTU master are available.
-- The container-local Chromium attempt was blocked by the environment's managed browser URL policy and unavailable download DNS. No policy bypass was attempted; exact-head Chromium/Playwright was instead run successfully on the self-hosted Mac runner.
+- Physical USB/RS485 acceptance requires the real adapter and an independent RTU master; test TCP-only, RTU-only, simultaneous TCP+RTU, shared-bus multi-ID routing, serial framing, reads/writes and unplug/replug recovery.
+- Latest Windows candidate deployment is pending. The screenshot confirms the existing installation is reachable, but the installed release SHA and latest-candidate upgrade acceptance still need readback.
+- The container-local Chromium attempt was blocked by the environment's managed browser URL policy and unavailable download DNS. No policy bypass was attempted; exact-head Chromium/Playwright runs on the self-hosted Mac runner are the accepted browser evidence.

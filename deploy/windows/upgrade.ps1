@@ -36,6 +36,7 @@ $SimulatorBindAddress = $null
 $NodeVersion = $null
 $NpmVersion = $null
 $BeforeSnapshot = @{}
+$BeforeRtuSnapshot = @{ supported = $false; profiles = @{} }
 $WasRunning = $false
 $ServiceStopRequested = $false
 $OldAppMoved = $false
@@ -184,6 +185,107 @@ function Get-SimulatorDevices {
     }
 
     return $devices
+}
+
+function Get-SimulatorRtuSnapshot {
+    try {
+        $response = Invoke-RestMethod -Uri "$ApiUrl/api/v1/simulator/rtu" -Method Get -TimeoutSec 15
+    } catch {
+        $statusCode = 0
+        if ($_.Exception.Response) {
+            try { $statusCode = [int]$_.Exception.Response.StatusCode } catch {}
+        }
+        if ($statusCode -eq 404) {
+            return @{ supported = $false; profiles = @{} }
+        }
+        throw
+    }
+
+    if ($response.success -ne $true -or $null -eq $response.data) {
+        throw 'RTU settings API did not return its profile collection.'
+    }
+    $properties = @($response.data.PSObject.Properties)
+    if ($properties.Count -ne 32) {
+        throw "Expected 32 RTU profile states; API returned $($properties.Count)."
+    }
+
+    $profiles = @{}
+    foreach ($property in $properties) {
+        $state = $property.Value
+        $settings = $state.settings
+        if ($state.configured -eq $true -and $null -eq $settings) {
+            throw "RTU profile $($property.Name) is configured but has no saved serial settings."
+        }
+        $unitIds = @()
+        $path = ''
+        $baudRate = 0
+        $parity = ''
+        $stopBits = 0
+        $maxReadQuantity = 0
+        if ($settings) {
+            $unitIds = @($settings.unitIds | ForEach-Object { [int]$_ })
+            $path = [string]$settings.path
+            $baudRate = [int]$settings.baudRate
+            $parity = [string]$settings.parity
+            $stopBits = [int]$settings.stopBits
+            $maxReadQuantity = [int]$settings.maxReadQuantity
+        }
+        $profiles[$property.Name] = @{
+            configured = [bool]$state.configured
+            enabled = [bool]$state.enabled
+            path = $path
+            baudRate = $baudRate
+            parity = $parity
+            stopBits = $stopBits
+            maxReadQuantity = $maxReadQuantity
+            unitIds = ($unitIds -join ',')
+        }
+    }
+    return @{ supported = $true; profiles = $profiles }
+}
+
+function Assert-RtuSnapshot {
+    param(
+        [hashtable]$Expected,
+        [string]$Phase
+    )
+
+    $actual = Get-SimulatorRtuSnapshot
+    if (-not $actual.supported) {
+        throw "$Phase: the upgraded release does not expose the RTU settings API."
+    }
+
+    if (-not $Expected.supported) {
+        foreach ($profile in $actual.profiles.Values) {
+            if ($profile.configured -or $profile.enabled -or $profile.path) {
+                throw "$Phase unexpectedly found RTU configuration although the previous release did not expose RTU settings."
+            }
+        }
+        return
+    }
+
+    if ($actual.profiles.Count -ne $Expected.profiles.Count) {
+        throw "$Phase changed the number of RTU profile settings."
+    }
+    foreach ($key in $Expected.profiles.Keys) {
+        if (-not $actual.profiles.ContainsKey($key)) {
+            throw "$Phase lost RTU profile '$key'."
+        }
+        $saved = $Expected.profiles[$key]
+        $current = $actual.profiles[$key]
+        if (
+            $current.configured -ne $saved.configured -or
+            $current.enabled -ne $saved.enabled -or
+            $current.path -ne $saved.path -or
+            $current.baudRate -ne $saved.baudRate -or
+            $current.parity -ne $saved.parity -or
+            $current.stopBits -ne $saved.stopBits -or
+            $current.maxReadQuantity -ne $saved.maxReadQuantity -or
+            $current.unitIds -ne $saved.unitIds
+        ) {
+            throw "$Phase changed saved RTU serial configuration or desired ON/OFF state for '$key'."
+        }
+    }
 }
 
 function New-DeviceSnapshot {
@@ -463,6 +565,7 @@ try {
     Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
     $BeforeDevices = Get-SimulatorDevices
     $BeforeSnapshot = New-DeviceSnapshot -Devices $BeforeDevices
+    $BeforeRtuSnapshot = Get-SimulatorRtuSnapshot
 
     Write-Host "Fetching pinned release branch $ReleaseBranch..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $Stage | Out-Null
@@ -560,6 +663,7 @@ try {
 
     $AfterInstallDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterInstallDevices -Phase 'Application upgrade'
+    Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Application upgrade'
     Test-Dashboard
 
     Write-Host 'Restarting the Windows service to verify SQLite state recovery...' -ForegroundColor Cyan
@@ -570,6 +674,7 @@ try {
 
     $AfterRestartDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterRestartDevices -Phase 'Service restart recovery'
+    Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Service restart recovery'
     Test-Dashboard
 
     $env:SIMULATOR_API = $ApiUrl
@@ -602,6 +707,7 @@ try {
         profileCount = 32
         activeProfileCount = $activeProfiles
         savedConfigurationRecovery = 'PASS'
+        rtuConfigurationRecovery = if ($BeforeRtuSnapshot.supported) { 'PASS' } else { 'PASS - no RTU settings existed in the previous release' }
         serviceRestartRecovery = 'PASS'
         dashboardHttp = 200
         sqliteIntegrity = 'PASS'
@@ -628,6 +734,7 @@ try {
     Write-Host "Previous application: $RollbackApp"
     Write-Host '32 profiles and saved host/port/Slave ID/configured/enabled settings: PASS'
     Write-Host 'Service restart recovery: PASS'
+    Write-Host 'RTU serial settings and destination ON/OFF intent recovery: PASS'
     Write-Host "Enabled profiles: $activeProfiles"
     Write-Host 'External LAN client and firewall scope still require separate verification.'
     Write-Host 'No PC reboot, service reinstallation, service.env rewrite, or database deletion was performed.'

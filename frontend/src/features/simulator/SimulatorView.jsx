@@ -935,10 +935,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
             throw new Error(`${key}: RTU backup settings must be an object.`);
           }
           const path = String(config.path || "").trim();
-          if (!/^(COM[1-9][0-9]*|\\/dev\\/(ttyUSB[0-9]+|ttyACM[0-9]+|cu\\.[A-Za-z0-9_.-]+|tty\\.[A-Za-z0-9_.-]+))$/i.test(path)) {
+          const unixPortName = path.startsWith("/dev/") ? path.slice(5) : "";
+          const validUnixPort = /^(ttyUSB[0-9]+|ttyACM[0-9]+|cu[.][A-Za-z0-9_.-]+|tty[.][A-Za-z0-9_.-]+)$/i.test(unixPortName);
+          if (!/^COM[1-9][0-9]*$/i.test(path) && !validUnixPort) {
             throw new Error(`${key}: unsupported RTU serial port path.`);
-          }
-          const baudRate = Number(config.baudRate);
+          }          const baudRate = Number(config.baudRate);
           const parity = config.parity;
           const stopBits = Number(config.stopBits);
           const maxReadQuantity = Number(config.maxReadQuantity ?? 125);
