@@ -77,3 +77,22 @@ Both lanes may develop and test in parallel. Native Haiwell compile, acceptance 
 - Started the old demo service on loopback port 18080 with an isolated temporary database; `GET /api/health` returned HTTP 200.
 - This validates only the old pilot baseline. It does not qualify v2.0.1, its 18-test suite, its analytics/security changes, or the current Pi Web UI. The old ZIP was not copied into the repository and was not used to replace v2.0.1.
 - Browser/Playwright acceptance of the current v2.0.1 UI remains unperformed because the v2.0.1 source tree is not yet recovered.
+
+
+### Manual Mac trigger (needed once)
+
+The GitHub connector commits updated the branch but no push-triggered recovery run is visible yet. To generate a real push event and run the recovery workflow on the self-hosted Mac, run this one block in a Mac terminal. It clones only the existing `orange-pi/sqlite` branch into a temporary folder, adds a recovery marker, commits and pushes that marker; it does not deploy or change Simulator runtime code.
+
+```bash
+set -euo pipefail
+WORKDIR="$(mktemp -d /tmp/hmi-edge-recovery.XXXXXX)"
+gh repo clone israrulhaq5/Simulator_EA_INV "$WORKDIR/Simulator_EA_INV" -- --branch orange-pi/sqlite
+cd "$WORKDIR/Simulator_EA_INV"
+mkdir -p docs/hmi-edge
+printf 'Trigger v2.0.1 archive recovery on %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > docs/hmi-edge/RECOVERY_TRIGGER.md
+git add docs/hmi-edge/RECOVERY_TRIGGER.md
+git commit -m "ci(hmi-edge): trigger v2.0.1 source recovery"
+git push origin orange-pi/sqlite
+```
+
+After the push, inspect the Actions run named **HMI Edge source recovery (self-hosted Mac)** and its artifact. Do not merge or deploy the recovered tree until the file manifest and tests are inspected.
