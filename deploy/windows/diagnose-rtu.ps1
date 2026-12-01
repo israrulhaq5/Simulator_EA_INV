@@ -71,7 +71,7 @@ if ($pnpPorts.Count -gt 0) {
 $pnpByPort = @{}
 foreach ($pnp in $pnpPorts) {
     foreach ($portName in $Ports) {
-        if ($pnp.Name -match ('\\(' + [regex]::Escape($portName) + '\\)')) {
+        if ($pnp.Name -like ('*(' + $portName + ')')) {
             $pnpByPort[$portName] = $pnp
         }
     }
