@@ -1,6 +1,42 @@
-# Acceptance
+# HMI Edge Acceptance Record
 
-Software acceptance requires original 18 tests, browser navigation/charts/analytics/history/configuration, simulated HMI Push and stale state, CSV download. Exact-head Mac CI required after commit. Native HMI runtime and physical device/OS/network/service acceptance are separate and not inferred from synthetic tests.
+Last reconciled: 2026-12-01  
+Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
 
+## Software and CI
 
-Windows LAN deployment acceptance additionally verifies Python compilation and unit tests before install, automatic startup/restart task, loopback-only admin binding, HMI-IP-only ingest/WebView listeners, ingest token rejection, read-only WebView POST rejection, SQLite `PRAGMA quick_check`, and preservation of any pre-existing Simulator listeners on ports 8080 and 502. Physical HMI WebView and first real payload acceptance remain a separate on-device step.
+- [x] Python compilation and HMI Edge unit/API tests pass on the current branch head.
+- [x] Disposable HMI Push authentication, duplicate protection and SQLite integrity smoke tests pass.
+- [x] Chromium browser acceptance passes for dashboard navigation, charts, trends and analytics.
+- [x] Exact-head self-hosted Mac workflow: [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Exact-head Simulator Backend CI: [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
+
+## Windows host acceptance — reported PASS
+
+- [x] Installed on DESKTOP-6E5MR3T / 192.168.100.189.
+- [x] Startup task and Python worker active.
+- [x] Admin listener on 127.0.0.1:18080.
+- [x] HMI Push listener on 0.0.0.0:8081.
+- [x] Read-only WebView listener on 0.0.0.0:8082.
+- [x] /api/health and WebView assets respond.
+- [x] WebView configuration/write endpoints are not exposed; POST is rejected.
+- [x] Ingest rejects a missing/incorrect token.
+- [x] SQLite PRAGMA quick_check returned ok.
+- [x] Database/config/token persistence checked across restart.
+- [x] Existing Simulator HTTP 8080 and Modbus TCP 502 remained available and untouched.
+- [x] Disposable acceptance samples IDs 1 and 2 plus ten measurement rows were removed with guarded checks.
+
+## Outstanding — not accepted yet
+
+- [ ] Windows Firewall is reported disabled. Enable it and verify effective inbound rules allow TCP 8081/8082 only from 192.168.100.139.
+- [ ] Verify admin port 18080 is not reachable from the LAN.
+- [ ] Review the SYSTEM Scheduled Task and qualify a least-privilege runtime identity.
+- [ ] Open http://192.168.100.189:8082/ on the actual Haiwell HMI at 192.168.100.139.
+- [ ] Verify actual Common.Ajax(options) callback behavior on the installed Haiwell firmware.
+- [ ] Confirm live tag mapping/units for GRID, GEN1, GEN2, INV1, INV2 and _commStatus.
+- [ ] Configure the private token in the native HMI environment; keep the repository template secret-free.
+- [ ] Keep HMI_MAPPING_CONFIRMED=false until mapping is verified and owner approves enabling it.
+- [ ] Confirm the first real HMI payload, expected metrics, timestamps, quality and duplicate retry handling.
+- [ ] Verify live readings in dashboard, trends, analytics and CSV export.
+
+A host-side installer PASS or browser CI PASS is not proof of physical Haiwell panel acceptance. Do not claim field acceptance until the HMI opens the WebView and the first real payload is visible in SQLite.
