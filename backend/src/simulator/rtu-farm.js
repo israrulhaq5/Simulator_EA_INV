@@ -239,28 +239,34 @@ class RtuFarm {
         }
         frameInfo.outcome = 'RESPONSE_PENDING';
         bus.diagnostics.lastFrame = frameInfo;
+        const completeWrite = error => {
+          if (error) {
+            bus.diagnostics.writeErrors += 1;
+            bus.diagnostics.lastError = String(error?.message || error).slice(0, 500);
+            frameInfo.outcome = 'WRITE_ERROR';
+            if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+            fail(error);
+            return;
+          }
+          bus.diagnostics.responses += 1;
+          bus.diagnostics.txBytes += response.length;
+          bus.diagnostics.lastTxAt = new Date().toISOString();
+          frameInfo.outcome = frameInfo.exceptionCode === null ? 'RESPONSE_SENT' : 'EXCEPTION_SENT';
+          if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+        };
         try {
           port.write(response, error => {
             if (error) {
-              bus.diagnostics.writeErrors += 1;
-              bus.diagnostics.lastError = String(error?.message || error).slice(0, 500);
-              frameInfo.outcome = 'WRITE_ERROR';
-              if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
-              fail(error);
+              completeWrite(error);
               return;
             }
-            bus.diagnostics.responses += 1;
-            bus.diagnostics.txBytes += response.length;
-            bus.diagnostics.lastTxAt = new Date().toISOString();
-            frameInfo.outcome = frameInfo.exceptionCode === null ? 'RESPONSE_SENT' : 'EXCEPTION_SENT';
-            if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+            // Drain waits for the serial driver's output buffer to empty, so
+            // RepliesSent means the bytes were handed through the OS serial queue.
+            if (typeof port.drain === 'function') port.drain(completeWrite);
+            else completeWrite();
           });
         } catch (error) {
-          bus.diagnostics.writeErrors += 1;
-          bus.diagnostics.lastError = String(error?.message || error).slice(0, 500);
-          frameInfo.outcome = 'WRITE_ERROR';
-          if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
-          fail(error);
+          completeWrite(error);
         }
       };
       while (bus.pending.length >= 2) {
