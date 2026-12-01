@@ -256,8 +256,8 @@ function Assert-RtuSnapshot {
     }
 
     if (-not $Expected.supported) {
-        foreach ($profile in $actual.profiles.Values) {
-            if ($profile.configured -or $profile.enabled -or $profile.path) {
+        foreach ($rtuProfile in $actual.profiles.Values) {
+            if ($rtuProfile.configured -or $rtuProfile.enabled -or $rtuProfile.path) {
                 throw "$Phase unexpectedly found RTU configuration although the previous release did not expose RTU settings."
             }
         }
@@ -701,6 +701,11 @@ try {
     $activeProfiles = @($AfterRestartDevices.PSObject.Properties | Where-Object {
         $_.Value.configured -eq $true -and $_.Value.enabled -eq $true
     }).Count
+    $rtuRecoveryResult = if ($BeforeRtuSnapshot.supported) {
+        'PASS'
+    } else {
+        'PASS - no RTU settings existed in the previous release'
+    }
 
     $deploymentResult = [ordered]@{
         completedAt = (Get-Date).ToString('o')
@@ -716,7 +721,7 @@ try {
         profileCount = 32
         activeProfileCount = $activeProfiles
         savedConfigurationRecovery = 'PASS'
-        rtuConfigurationRecovery = if ($BeforeRtuSnapshot.supported) { 'PASS' } else { 'PASS - no RTU settings existed in the previous release' }
+        rtuConfigurationRecovery = $rtuRecoveryResult
         serialPortRuntime = 'PASS'
         serviceRestartRecovery = 'PASS'
         dashboardHttp = 200
