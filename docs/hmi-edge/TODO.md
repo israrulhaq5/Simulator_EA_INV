@@ -48,11 +48,13 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Implement one-analyzer TARIFF_STATUS routing and two-analyzer meter routing.
 - [x] Add six-inverter metrics with communication and Data_Valid gates.
 - [x] Keep INVERTER_MAPPING_CONFIRMED=false while Inv_Mov scales remain provisional.
+- [x] Keep ENERGY_MAPPING_CONFIRMED=false while native Energy64Bit export and one-analyzer routing are incorrect/unverified.
 - [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
 - [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on installed Haiwell firmware.
 - [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139 and confirm rendering/refresh.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
+- [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before setting ENERGY_MAPPING_CONFIRMED=true.
 - [ ] Retrieve/use the private token from the owner-only deployment handoff; configure it only in the native HMI environment.
 - [ ] Confirm first real HMI Push payload; check site, source, timestamp, event ID, quality and metric count.
 - [ ] Confirm 5-second schedule, retry dedupe, partial/offline group handling and stale-data behavior.
