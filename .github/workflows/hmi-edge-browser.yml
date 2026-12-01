@@ -1,0 +1,53 @@
+name: HMI Edge browser acceptance (self-hosted Mac)
+on:
+  push:
+    branches: ['orange-pi/sqlite']
+    paths:
+      - 'hmi-edge/**'
+      - '.github/workflows/hmi-edge-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hmi-edge-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Confirm exact head and runner
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = arm64
+          echo "HEAD=$(git rev-parse HEAD)"
+      - name: Prepare isolated Playwright environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          VENV="$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          "$VENV/bin/python" -m pip install 'playwright==1.58.0'
+          PLAYWRIGHT_BROWSERS_PATH="$VENV/browsers" "$VENV/bin/python" -m playwright install chromium
+      - name: Run isolated Chromium acceptance
+        run: |
+          VENV="$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          export PLAYWRIGHT_BROWSERS_PATH="$VENV/browsers"
+          export HMI_EDGE_PREVIEW_DIR="$RUNNER_TEMP/hmi-edge-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$HMI_EDGE_PREVIEW_DIR"
+          set -o pipefail
+          "$VENV/bin/python" hmi-edge/tools/browser_acceptance.py 2>&1 | tee "$HMI_EDGE_PREVIEW_DIR/acceptance.log"
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hmi-edge-browser-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hmi-edge-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove isolated virtual environment
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"

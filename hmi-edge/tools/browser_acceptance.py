@@ -1,20 +1,26 @@
-import os, tempfile, subprocess, time, json, urllib.request, pathlib
+import os, tempfile, subprocess, time, json, urllib.request, pathlib, socket, sys
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(__file__).resolve().parents[1]
-preview_dir=pathlib.Path(os.environ.get('HMI_EDGE_PREVIEW_DIR', tempfile.mkdtemp()))
+workspace=tempfile.TemporaryDirectory(prefix='hmi-edge-browser-')
+preview_dir=pathlib.Path(os.environ.get('HMI_EDGE_PREVIEW_DIR') or pathlib.Path(workspace.name)/'preview')
 preview_dir.mkdir(parents=True,exist_ok=True)
-env=dict(os.environ,AUTOMATRIX_DATA_DIR=tempfile.mkdtemp(),AUTOMATRIX_PORT='18082',AUTOMATRIX_BIND='127.0.0.1',PYTHONUNBUFFERED='1')
-log=open('/tmp/hmi-browser-server.log','w'); server=subprocess.Popen(['python3','app.py'],cwd=root,env=env,stdout=log,stderr=log)
-url='http://127.0.0.1:18082'
+with socket.socket() as sock:
+ sock.bind(('127.0.0.1',0)); port=sock.getsockname()[1]
+env=dict(os.environ,AUTOMATRIX_DATA_DIR=str(pathlib.Path(workspace.name)/'data'),AUTOMATRIX_PORT=str(port),AUTOMATRIX_BIND='127.0.0.1',PYTHONUNBUFFERED='1')
+log=open(preview_dir/'server.log','w'); server=subprocess.Popen([sys.executable,'app.py'],cwd=root,env=env,stdout=log,stderr=log)
+url='http://127.0.0.1:'+str(port)
 def api(path,body=None,headers=None):
  req=urllib.request.Request(url+path,data=None if body is None else json.dumps(body).encode(),headers={'Content-Type':'application/json',**(headers or {})});return json.load(urllib.request.urlopen(req,timeout=5))
 try:
  for i in range(50):
   try: api('/api/health');break
-  except Exception:time.sleep(.1)
+  except Exception:
+   if server.poll() is not None: raise RuntimeError('Isolated demo server exited; inspect server.log')
+   time.sleep(.1)
+ else: raise RuntimeError('Isolated demo server did not become healthy')
  api('/api/poll',{})
  with sync_playwright() as p:
-  browser=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXECUTABLE']} if os.environ.get('CHROMIUM_EXECUTABLE') else {}));page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+  browser=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM_EXECUTABLE']} if os.environ.get('CHROMIUM_EXECUTABLE') else {}));page=browser.new_page(viewport={'width':1440,'height':1000},accept_downloads=True,locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(url);page.wait_for_function("document.getElementById('summaryPower').textContent.includes('kW') && document.getElementById('summaryPower').textContent.trim() !== '— kW'");page.wait_for_function("document.getElementById('flowRangeText').textContent.includes('bucket averages')"); print('PASS desktop overview and live chart')
   page.screenshot(path=str(preview_dir/'dashboard.png'),full_page=True)
   page.locator('[data-nav=trends]').click();page.wait_for_function("document.getElementById('trendAvg').textContent !== '—'");page.select_option('#trendRange','90d');page.select_option('#trendStyle','bar');page.click('#refreshTrend');page.wait_for_function("document.getElementById('trendExport').href.includes('90d')");print('PASS trend navigation, 90d range and column chart')
@@ -29,4 +35,8 @@ try:
   page.set_viewport_size({'width':390,'height':844});page.reload();page.wait_for_timeout(1000);assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth');page.screenshot(path=str(preview_dir/'mobile.png'),full_page=True);print('PASS mobile viewport no horizontal overflow')
   assert not errors, errors;print('PASS no browser JavaScript errors');browser.close()
 finally:
- server.terminate();server.wait(timeout=5);log.close()
+ if server.poll() is None:
+  server.terminate()
+  try: server.wait(timeout=5)
+  except subprocess.TimeoutExpired: server.kill();server.wait(timeout=5)
+ log.close();workspace.cleanup()

@@ -23,8 +23,8 @@ This checklist is committed with the source branch documentation and is the dura
 
 ## Branch integration — outstanding
 
-- [ ] Extract the delivered `automatrix-hmi-edge-v2.0.1.zip` at the repository root to materialize `hmi-edge/`.
-- [ ] Commit the extracted source tree on this same branch.
+- [x] Extract the repaired v2.0.1 package to materialize `hmi-edge/`.
+- [x] Commit the repaired source tree on this same branch: `d21902fe64aa792e25ec77021ed36c2177039b05`.
 - [x] Keep conditional HMI Edge shell/Python CI checks ready in the self-hosted Mac workflow.
 - [ ] Verify HMI Edge CI on the exact source-tree commit.
 
@@ -52,8 +52,8 @@ This checklist is committed with the source branch documentation and is the dura
 - [x] Keep Pi HMI Edge isolated in `Simulator_EA_INV` / `orange-pi/sqlite`; native Haiwell Historian scripts remain in `PV-DG-Haiwell-HMI-only` / `feat/universal-sqlite-historian-integration`.
 - [x] Add Mac-only recovery workflow: `.github/workflows/hmi-edge-source-recovery.yml` (commit `b5b3bf8370c249cd88ca5e6a8f564a630bcb50b2`).
 - [x] Identify the pre-cleanup archive in Git history: `hmi-edge/source-v2.0.1.tar.xz` at the parent of removal commit `b71a1e9e386aa73d676d809973724ffd5c42bea4`; blob SHA `bfbfb4fc8f1de22e4cbf793555dcc42739b3c05c`.
-- [ ] Run the recovery workflow on the self-hosted Mac and inspect the recovered artifact/file manifest.
-- [ ] Salvage/repair the v2.0.1 source tree without replacing it with the older v1.0 pilot.
+- [x] Run the recovery workflow on the self-hosted Mac and inspect the recovered artifact/file manifest (run 46568228837).
+- [x] Salvage/repair the v2.0.1 source tree without replacing it with the older v1.0 pilot. Frontend reconstruction is not byte-identical to the original.
 - [ ] Commit the verified `hmi-edge/` source tree on this same branch and run exact-head Mac tests.
 - [ ] Complete browser UI acceptance (responsive dashboard, gauges, power balance, trend ranges, analytics, CSV, stale/error states) against Demo and simulated HMI Push.
 - [ ] Verify Haiwell `Common.Ajax(options)` callback, mapping, units, timestamp, quality and token handling in a disposable native project.
@@ -96,3 +96,11 @@ git push origin orange-pi/sqlite
 ```
 
 After the push, inspect the Actions run named **HMI Edge source recovery (self-hosted Mac)** and its artifact. Do not merge or deploy the recovered tree until the file manifest and tests are inspected.
+
+
+## 2026-12-01 — source integration confirmed
+
+- Owner's Mac terminal recorded ZIP integrity, syntax checks, 18/18 passing tests, and successful push of `d21902fe64aa792e25ec77021ed36c2177039b05`. GitHub readback confirms this source head. The 401/403/404 responses in security tests were intentional; the Python ResourceWarnings were non-fatal.
+- Exact source commit CI: [46597615688](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46597615688), queued at inspection. Do not infer CI PASS from local tests.
+- Added a dedicated self-hosted Mac Chromium/Playwright workflow, isolated loopback port and temporary database, pinned browser test dependency, and screenshot/log artifacts. Browser acceptance remains pending actual results. No hardware or native HMI deployment.
+- The old manual recovery trigger is no longer needed; repaired source is present. Preserve native-first release order.
