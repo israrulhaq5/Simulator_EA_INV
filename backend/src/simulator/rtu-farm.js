@@ -3,7 +3,7 @@
 const { simulatorDevices } = require('./index');
 const { SimulatorDevice } = require('./simulator-device');
 const RtuSettingsRepository = require('../repositories/simulator-rtu-settings.repository');
-const { respond, requestLength } = require('./rtu-protocol');
+const { respond, requestLength, validFrame } = require('./rtu-protocol');
 
 const BAUD_RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
 function normalizeSettings(input) {
@@ -57,6 +57,33 @@ function validateSettingsMap(settingsByKey) {
     }
   }
 }
+function createBusDiagnostics() {
+  return {
+    rxBytes: 0,
+    txBytes: 0,
+    pendingBytes: 0,
+    framesReceived: 0,
+    validFrames: 0,
+    invalidFrames: 0,
+    invalidCrc: 0,
+    unknownSlaveIds: 0,
+    noResponse: 0,
+    responses: 0,
+    exceptions: 0,
+    writeErrors: 0,
+    lastRxAt: null,
+    lastTxAt: null,
+    lastFrame: null,
+    lastError: null,
+  };
+}
+function snapshotBusDiagnostics(diagnostics, portOpen) {
+  return {
+    ...diagnostics,
+    portOpen: Boolean(portOpen),
+    lastFrame: diagnostics.lastFrame ? { ...diagnostics.lastFrame } : null,
+  };
+}
 class RtuFarm {
   constructor({ profiles = simulatorDevices, repository = new RtuSettingsRepository(), getSerial = serialClass } = {}) {
     this.profiles = profiles;
@@ -66,6 +93,7 @@ class RtuFarm {
     this.buses = new Map();
     this.active = new Map();
     this.errors = new Map();
+    this.lastBusDiagnostics = new Map();
     this.queue = Promise.resolve();
   }
   serialize(operation) {
@@ -78,12 +106,23 @@ class RtuFarm {
   }
   async listPorts() {
     const ports = await this.getSerial().list();
-    return ports.map(({ path, manufacturer, friendlyName }) => ({ path, manufacturer, friendlyName }));
+    return ports.map(port => ({
+      path: port.path,
+      manufacturer: port.manufacturer || null,
+      friendlyName: port.friendlyName || null,
+      serialNumber: port.serialNumber || null,
+      vendorId: port.vendorId || null,
+      productId: port.productId || null,
+      pnpId: port.pnpId || null,
+      locationId: port.locationId || null,
+    }));
   }
   status(key) {
     this.requireKey(key);
     const settings = this.settings.get(key);
     const active = this.active.get(key);
+    const bus = active?.bus || (settings ? this.buses.get(settings.path) : null);
+    const previousDiagnostics = settings ? this.lastBusDiagnostics.get(settings.path) : null;
     return {
       configured: Boolean(settings), enabled: settings?.enabled === true,
       state: active ? 'RUNNING' : this.errors.has(key) ? 'ERROR' : 'STOPPED',
@@ -91,6 +130,11 @@ class RtuFarm {
       settings: settings ? { ...settings } : null,
       error: this.errors.get(key) || null,
       communication: active?.device.getStatus().communication || null,
+      busDiagnostics: bus
+        ? snapshotBusDiagnostics(bus.diagnostics, Boolean(bus.port.isOpen))
+        : previousDiagnostics
+          ? snapshotBusDiagnostics(previousDiagnostics, false)
+          : null,
     };
   }
   getStatus() {
@@ -128,16 +172,96 @@ class RtuFarm {
     const SerialPort = this.getSerial();
     const port = new SerialPort({ path: settings.path, baudRate: settings.baudRate,
       parity: settings.parity, stopBits: settings.stopBits, dataBits: 8, autoOpen: false });
-    const bus = { port, settings, members: new Map(), pending: Buffer.alloc(0), timer: null };
+    const bus = {
+      port, settings, members: new Map(), pending: Buffer.alloc(0), timer: null,
+      diagnostics: createBusDiagnostics(),
+    };
     const receive = bytes => {
+      bus.diagnostics.rxBytes += bytes.length;
+      bus.diagnostics.lastRxAt = new Date().toISOString();
       bus.pending = Buffer.concat([bus.pending, bytes]);
       if (bus.timer) clearTimeout(bus.timer);
       const dispatch = request => {
-        const response = respond(request, unit => {
-          for (const member of bus.members.values()) if (member.configuration.unitIds.includes(unit)) return member;
-          return null;
-        });
-        if (response && port.isOpen) port.write(response, error => { if (error) fail(error); });
+        const unitId = request.length > 0 ? request[0] : null;
+        const functionCode = request.length > 1 ? request[1] : null;
+        const address = request.length >= 6 ? request.readUInt16BE(2) : null;
+        const quantity = request.length >= 6 ? request.readUInt16BE(4) : null;
+        const crcValid = validFrame(request);
+        const frameInfo = {
+          unitId, functionCode, address, quantity,
+          frameBytes: request.length, crcValid,
+          profileKey: null, responseBytes: 0, exceptionCode: null,
+          outcome: 'RECEIVED',
+        };
+        bus.diagnostics.framesReceived += 1;
+        if (!crcValid) {
+          bus.diagnostics.invalidFrames += 1;
+          if (request.length >= 4) bus.diagnostics.invalidCrc += 1;
+          frameInfo.outcome = request.length >= 4 ? 'INVALID_CRC' : 'INVALID_FRAME';
+          bus.diagnostics.lastFrame = frameInfo;
+          return;
+        }
+        bus.diagnostics.validFrames += 1;
+
+        let member = null;
+        for (const [key, device] of bus.members) {
+          if (device.configuration.unitIds.includes(unitId)) {
+            member = { key, device };
+            break;
+          }
+        }
+        if (!member) {
+          bus.diagnostics.unknownSlaveIds += 1;
+          frameInfo.outcome = 'UNKNOWN_SLAVE_ID';
+          bus.diagnostics.lastFrame = frameInfo;
+          return;
+        }
+
+        frameInfo.profileKey = member.key;
+        const response = respond(request, candidate => candidate === unitId ? member.device : null);
+        if (!response) {
+          bus.diagnostics.noResponse += 1;
+          frameInfo.outcome = 'NO_RESPONSE';
+          bus.diagnostics.lastFrame = frameInfo;
+          return;
+        }
+        if (!port.isOpen) {
+          bus.diagnostics.noResponse += 1;
+          frameInfo.outcome = 'PORT_CLOSED';
+          bus.diagnostics.lastFrame = frameInfo;
+          return;
+        }
+
+        frameInfo.responseBytes = response.length;
+        if (response.length >= 5 && (response[1] & 0x80) !== 0) {
+          frameInfo.exceptionCode = response[2];
+          bus.diagnostics.exceptions += 1;
+        }
+        frameInfo.outcome = 'RESPONSE_PENDING';
+        bus.diagnostics.lastFrame = frameInfo;
+        try {
+          port.write(response, error => {
+            if (error) {
+              bus.diagnostics.writeErrors += 1;
+              bus.diagnostics.lastError = String(error?.message || error).slice(0, 500);
+              frameInfo.outcome = 'WRITE_ERROR';
+              if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+              fail(error);
+              return;
+            }
+            bus.diagnostics.responses += 1;
+            bus.diagnostics.txBytes += response.length;
+            bus.diagnostics.lastTxAt = new Date().toISOString();
+            frameInfo.outcome = frameInfo.exceptionCode === null ? 'RESPONSE_SENT' : 'EXCEPTION_SENT';
+            if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+          });
+        } catch (error) {
+          bus.diagnostics.writeErrors += 1;
+          bus.diagnostics.lastError = String(error?.message || error).slice(0, 500);
+          frameInfo.outcome = 'WRITE_ERROR';
+          if (bus.diagnostics.lastFrame === frameInfo) bus.diagnostics.lastFrame = { ...frameInfo };
+          fail(error);
+        }
       };
       while (bus.pending.length >= 2) {
         const length = requestLength(bus.pending);
@@ -146,18 +270,25 @@ class RtuFarm {
         dispatch(bus.pending.subarray(0, length));
         bus.pending = bus.pending.subarray(length);
       }
-      if (bus.pending.length > 256) bus.pending = Buffer.alloc(0);
+      if (bus.pending.length > 256) {
+        bus.diagnostics.invalidFrames += 1;
+        bus.pending = Buffer.alloc(0);
+      }
       if (bus.pending.length) {
         const bits = 1 + 8 + (settings.parity === 'none' ? 0 : 1) + settings.stopBits;
         const silence = Math.max(20, Math.ceil(3500 * bits / settings.baudRate));
         bus.timer = setTimeout(() => {
           const remainder = bus.pending;
           bus.pending = Buffer.alloc(0);
+          bus.timer = null;
+          bus.diagnostics.pendingBytes = 0;
           dispatch(remainder);
         }, silence);
       }
+      bus.diagnostics.pendingBytes = bus.pending.length;
     };
     const fail = error => {
+      bus.diagnostics.lastError = String(error?.message || error || 'Serial port error.').slice(0, 500);
       void this.serialize(async () => {
         if (this.buses.get(settings.path) !== bus) return;
         for (const [key, device] of bus.members) {
@@ -176,6 +307,7 @@ class RtuFarm {
     return bus;
   }
   async closeBus(bus) {
+    this.lastBusDiagnostics.set(bus.settings.path, snapshotBusDiagnostics(bus.diagnostics, false));
     this.buses.delete(bus.settings.path);
     clearTimeout(bus.timer);
     bus.members.clear();
