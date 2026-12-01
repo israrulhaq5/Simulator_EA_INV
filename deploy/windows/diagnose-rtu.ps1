@@ -68,26 +68,13 @@ if ($pnpPorts.Count -gt 0) {
     Write-Warning 'No matching COM-port Plug and Play entries were returned.'
 }
 
-$pnpByPort = @{}
+$wmiIdentityByPort = @{}
 foreach ($pnp in $pnpPorts) {
     foreach ($portName in $Ports) {
         if ($pnp.Name -like ('*(' + $portName + ')')) {
-            $pnpByPort[$portName] = $pnp
+            $wmiIdentityByPort[$portName] = [string]$pnp.PNPDeviceID
         }
     }
-}
-if ($pnpByPort.ContainsKey('COM3') -and $pnpByPort.ContainsKey('COM4')) {
-    $id3 = [string]$pnpByPort['COM3'].PNPDeviceID
-    $id4 = [string]$pnpByPort['COM4'].PNPDeviceID
-    if ($id3 -and $id4 -and $id3 -ne $id4) {
-        Write-Host 'COM3 and COM4 resolve to different Plug and Play device identities.' -ForegroundColor Green
-    } elseif ($id3 -and $id4) {
-        Write-Warning 'COM3 and COM4 report the same Plug and Play identity; verify whether this is a multi-port/virtual adapter.'
-    } else {
-        Write-Warning 'Both COM ports are listed, but Windows did not expose enough PnP identity data to prove they are separate adapters.'
-    }
-} else {
-    Write-Warning 'Could not compare COM3 and COM4 identities because one or both ports were not found in Plug and Play.'
 }
 
 Write-Host ''
@@ -104,6 +91,36 @@ if ($matchingPorts.Count -gt 0) {
         Format-List
 } else {
     Write-Warning 'The application serialport runtime did not enumerate COM3 or COM4.'
+}
+
+$apiByPort = @{}
+foreach ($port in $matchingPorts) {
+    $apiByPort[[string]$port.path] = $port
+}
+if ($apiByPort.ContainsKey('COM3') -and $apiByPort.ContainsKey('COM4')) {
+    $serial3 = [string]$apiByPort['COM3'].serialNumber
+    $serial4 = [string]$apiByPort['COM4'].serialNumber
+    if ($serial3 -and $serial4) {
+        if ($serial3 -ne $serial4) {
+            Write-Host 'COM3 and COM4 expose different USB serial numbers: separate adapters are strongly indicated.' -ForegroundColor Green
+        } else {
+            Write-Warning 'COM3 and COM4 expose the same USB serial number; they may be interfaces on one multi-port adapter or have duplicated serial data.'
+        }
+    } else {
+        $pnp3 = [string]$apiByPort['COM3'].pnpId
+        $pnp4 = [string]$apiByPort['COM4'].pnpId
+        if (-not $pnp3 -and $wmiIdentityByPort.ContainsKey('COM3')) { $pnp3 = $wmiIdentityByPort['COM3'] }
+        if (-not $pnp4 -and $wmiIdentityByPort.ContainsKey('COM4')) { $pnp4 = $wmiIdentityByPort['COM4'] }
+        $parent3 = $pnp3 -replace '&MI_[0-9A-F]{2}', ''
+        $parent4 = $pnp4 -replace '&MI_[0-9A-F]{2}', ''
+        if ($parent3 -and $parent4 -and $parent3 -ne $parent4) {
+            Write-Host 'COM3 and COM4 have different parent PnP instance IDs; separate adapters are likely, but a unique USB serial number is the stronger proof.' -ForegroundColor Green
+        } else {
+            Write-Warning 'USB serial numbers are unavailable and PnP data cannot prove COM3 and COM4 are separate physical adapters.'
+        }
+    }
+} else {
+    Write-Warning 'The application did not enumerate both COM3 and COM4. Compare the Windows PnP IDs above; adapter separation remains unverified.'
 }
 
 Write-Host ''
