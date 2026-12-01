@@ -186,7 +186,7 @@ class FrontendContractTests(unittest.TestCase):
             self.assertIn(required, root_readme)
         self.assertIn("Windows Firewall", context)
         self.assertIn("least-privilege", plan)
-        self.assertIn("first real HMI payload", todo)
+        self.assertIn("first real hmi push payload", todo.lower())
         self.assertIn("HMI ONLY UNIVERSAL", drive_assets)
         self.assertIn("HMI AIO.hwdev", drive_assets)
 
