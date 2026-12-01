@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$SourceCommit = "faaee8e6dc2357ed85c1d87f469763cbdbefea6d"
+$SourceCommit = "230a2801a5e3db273e4ce3ee2b7d3919fff8e4a0"
 $Repository = "israrulhaq5/Simulator_EA_INV"
 $InstallRoot = Join-Path $env:ProgramFiles "Automatrix\HMI Edge"
 $DataRoot = "C:\ProgramData\Automatrix\HMI-Edge\Data"
