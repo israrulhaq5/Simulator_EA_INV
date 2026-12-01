@@ -101,7 +101,7 @@ PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. T
 
 The native project exports were reconciled against the integration template. Actual groups are CONFIG, external Wapda and Gen, internal GRID and GEN, external INV1–INV6, and internal INV_DATA. One-analyzer routing uses Wapda.TARIFF_STATUS to select GRID or GEN; two-analyzer routing maps Wapda to GRID and Gen to GEN. The native TotalLoadCalculation sums GRID.PT + GEN.PT + INV_DATA.INV1_P…INV6_P.
 
-The template now follows those group names and does not use the obsolete GEN1/GEN2 external-group assumption. Meter engineering values are read from GRID/GEN without a second scale. Inverter values remain blocked by INVERTER_MAPPING_CONFIRMED=false because the current Inv_Mov scale profiles are explicitly provisional. HMI_MAPPING_CONFIRMED also remains false until live meter units and firmware callback behavior are checked.
+The template now follows those group names and does not use the obsolete GEN1/GEN2 external-group assumption. Meter engineering values are read from GRID/GEN without a second scale. Inverter values remain blocked by INVERTER_MAPPING_CONFIRMED=false because the current Inv_Mov scale profiles are explicitly provisional. EM500 import/export counters remain blocked by ENERGY_MAPPING_CONFIRMED=false because the native Energy64Bit task hardcodes export counters to zero and does not route the one-analyzer Wapda energy into GEN. HMI_MAPPING_CONFIRMED also remains false until live meter units and firmware callback behavior are checked.
 
 The full source table, routing logic, metric mapping and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md).
 
