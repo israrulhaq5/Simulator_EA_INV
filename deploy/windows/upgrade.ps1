@@ -605,6 +605,15 @@ try {
         Pop-Location
     }
 
+    Write-Host 'Verifying the Windows USB serial runtime...' -ForegroundColor Cyan
+    Push-Location (Join-Path $Stage 'backend')
+    try {
+        $serialProbe = "const { SerialPort } = require('serialport'); if (typeof SerialPort.list !== 'function') throw new Error('SerialPort.list is unavailable'); SerialPort.list().then(ports => console.log('SerialPort runtime PASS; ports=' + ports.length)).catch(error => { console.error(error); process.exitCode = 1; });"
+        Invoke-Native -Executable $Node -Arguments @('-e', $serialProbe) -Label 'Windows USB serial runtime check'
+    } finally {
+        Pop-Location
+    }
+
     Write-Host 'Building the React production UI...' -ForegroundColor Cyan
     Push-Location (Join-Path $Stage 'frontend')
     try {
@@ -708,6 +717,7 @@ try {
         activeProfileCount = $activeProfiles
         savedConfigurationRecovery = 'PASS'
         rtuConfigurationRecovery = if ($BeforeRtuSnapshot.supported) { 'PASS' } else { 'PASS - no RTU settings existed in the previous release' }
+        serialPortRuntime = 'PASS'
         serviceRestartRecovery = 'PASS'
         dashboardHttp = 200
         sqliteIntegrity = 'PASS'
@@ -735,6 +745,7 @@ try {
     Write-Host '32 profiles and saved host/port/Slave ID/configured/enabled settings: PASS'
     Write-Host 'Service restart recovery: PASS'
     Write-Host 'RTU serial settings and destination ON/OFF intent recovery: PASS'
+    Write-Host 'Windows USB serial runtime: PASS'
     Write-Host "Enabled profiles: $activeProfiles"
     Write-Host 'External LAN client and firewall scope still require separate verification.'
     Write-Host 'No PC reboot, service reinstallation, service.env rewrite, or database deletion was performed.'
