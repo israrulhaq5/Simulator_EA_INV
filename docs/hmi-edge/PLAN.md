@@ -62,10 +62,12 @@ Last reconciled: 2026-12-01
 - [x] Implement one-analyzer tariff routing and two-analyzer GRID/GEN routing in the Edge transport template.
 - [x] Implement six-inverter collection from INV_DATA with external communication and Data_Valid gates.
 - [x] Keep the inverter mapping disabled because Inv_Mov scale arrays are explicitly provisional.
+- [x] Keep EM500 energy counters disabled because Energy64Bit export values and one-analyzer GEN routing are not yet valid.
 - [x] Add runtime tests for analyzer modes, six inverters, offline sources, invalid conversions and no-zero substitution.
 - [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on the installed Haiwell firmware.
 - [ ] Confirm live EM500 values/units; keep HMI_MAPPING_CONFIRMED=false until verified and owner-approved.
 - [ ] Confirm each inverter model and scale factor; keep INVERTER_MAPPING_CONFIRMED=false until verified and owner-approved.
+- [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before enabling ENERGY_MAPPING_CONFIRMED.
 - [ ] Configure the private HMI Push token in the native HMI environment; never commit it.
 - [ ] Confirm the actual HMI can reach http://192.168.100.189:8082/.
 - [ ] Run the native HMI Push task at the agreed 5-second cadence.
