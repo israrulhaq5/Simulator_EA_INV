@@ -8,11 +8,11 @@
 - [HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf)
   - Original HMI AIO.hwdev retained in place.
   - Runtime and TempRuntime preserved, including .hwrun, temporary project copy, runtime databases, fonts, sound, user data and attachments.
-  - Deliverables/01_WebDisplay_URLDisplay contains URLDisplay source, original source, patch, HTML export/test fixture, automated tests, test results, README and project baseline.
-  - Deliverables/02_Legacy_PI_ReadOnly_WebView is historical Pi .152 WebView deployment material. It is not the current Windows .189 HMI Edge deployment procedure.
+  - [Deliverables / 01_WebDisplay_URLDisplay](https://drive.google.com/drive/folders/1CnyxK7a_9WSEVgY_4N7meHNuY98r7kKH) contains URLDisplay source, original source, patch, HTML export/test fixture, automated tests, test results, README and project baseline.
+  - [02_Legacy_PI_ReadOnly_WebView](https://drive.google.com/drive/folders/1SulDqe9C1nIHsjO8zim8yTAyUYiiZ-iv) is historical Pi .152 WebView deployment material. It is not the current Windows .189 HMI Edge deployment procedure.
   - sessions and logs retained; logs were inspected, not deleted.
 - [Taimoor Fan Gujrat - HMI Project](https://drive.google.com/drive/folders/1erVJPlea7QE4z-mBJT95OnQ-jlF94_oq)
-  - Inner folder renamed to Project Files.
+  - Inner [Project Files](https://drive.google.com/drive/folders/1Swz0HBsosULFPyU-cDENZI2f7k-Ei7PH) folder renamed from the duplicated typoed folder name.
   - Original Taimoor Fan Gurat V4.hwdev and inverter variable CSV retained; the chat-link-only README.txt was moved to the scratch archive.
 - PV-DG FRESH PROGRAM is currently empty and has been retained as a project placeholder.
 - [99_Archive - Scratch Files](https://drive.google.com/drive/folders/1wFCP5j82TvnlqGrpCO2brcq9PZsBS11U) contains:
