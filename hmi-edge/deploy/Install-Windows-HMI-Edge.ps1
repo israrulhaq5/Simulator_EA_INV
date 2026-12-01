@@ -320,7 +320,11 @@ try {
     & takeown.exe /F $DataRoot /R /A /D Y | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not take ownership of the HMI Edge data directory. No historian files were deleted." }
 
-    Write-Step "Securing historian data directory ACL before writing secrets..."
+    Write-Step "Removing stale explicit permissions from the dedicated historian data directory..."
+    & icacls.exe $DataRoot /reset /T /C | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Could not reset stale historian data permissions. No historian files were deleted." }
+
+    Write-Step "Applying restrictive SYSTEM and Administrators permissions to historian data..."
     & icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Could not set secure permissions on the historian data folder." }
 
@@ -336,14 +340,31 @@ try {
         catch {
             # Preserve malformed configuration for diagnosis; never destroy the only
             # copy. HMI Push mode does not depend on the old Modbus register map.
-            $quarantinePath = "$configPath.invalid.$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
+            $quarantinePath = "$configPath.invalid.$(Get-Date -Format 'yyyyMMdd-HHmmss-fff').$([guid]::NewGuid().ToString('N'))"
             try {
-                Move-Item -LiteralPath $configPath -Destination $quarantinePath -ErrorAction Stop
+                # Copy first, verify exact bytes, and leave the original in place.
+                # The original is only replaced later after a verified backup exists.
+                if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+                    throw "The config path exists but is not a regular file."
+                }
+                $originalHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256 -ErrorAction Stop).Hash
+                [System.IO.File]::Copy($configPath, $quarantinePath, $false)
+                $backupHash = (Get-FileHash -LiteralPath $quarantinePath -Algorithm SHA256 -ErrorAction Stop).Hash
+                if ($originalHash -ne $backupHash) {
+                    throw "The preserved config backup did not match the original SHA-256 hash."
+                }
             }
             catch {
-                throw "Existing HMI Edge config.json is invalid and could not be preserved. No config was overwritten."
+                $preserveError = $_.Exception.Message
+                $attributeText = "unavailable"
+                $aclText = "unavailable"
+                try { $attributeText = [string](Get-Item -LiteralPath $configPath -Force -ErrorAction Stop).Attributes } catch {}
+                try { $aclText = (Get-Acl -LiteralPath $configPath -ErrorAction Stop).AccessToString } catch {}
+                throw ("Existing HMI Edge config.json could not be copied and verified. Original config was not overwritten. " +
+                    "Reason: " + $preserveError + " Attributes: " + $attributeText + " ACL: " + $aclText)
             }
-            Write-Step ("Invalid config preserved as " + (Split-Path -Leaf $quarantinePath) + "; creating a clean HMI Push config.")
+            Write-Step ("Invalid config preserved and SHA-256 verified as " + (Split-Path -Leaf $quarantinePath) + "; original left intact until replacement.")
+            $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
             $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
         }
     }
