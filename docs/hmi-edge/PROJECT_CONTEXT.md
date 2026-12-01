@@ -1,83 +1,128 @@
-# HMI Edge — Project Context
+# Automatrix HMI Edge — Project Context and Source of Truth
 
-**Status:** software-first development; physical commissioning deferred  
-**Repository:** `israrulhaq5/Simulator_EA_INV`  
-**Working branch:** `orange-pi/sqlite`  
-**Intended module path:** `hmi-edge/`  
-**Current source package:** `Automatrix HMI Edge v2.0.1`  
-**Branch baseline before this documentation update:** `66d7199459acdcd27514e83971a5ffb43fb9e0dd`
+**Last reconciled:** 2026-12-01  
+**Status:** Windows deployment installed and host-side acceptance verified; actual Haiwell panel ingestion and firewall enforcement remain pending.
 
-## Owner direction
+## Canonical source
 
-- Continue software development on the MacBook; do not wait for the Orange Pi to appear on the LAN.
-- Keep the implementation independent of a particular Orange Pi model or other edge hardware.
-- Keep the project plan, architecture/context and TODO in this same Git branch.
-- Select/replace the edge board, install its OS and configure a static IP only after software work is ready and hardware is available.
-- Do not claim physical deployment, OS flashing, static IP configuration, HMI tag acceptance or field commissioning until each is actually verified.
+- Repository: [israrulhaq5/Simulator_EA_INV](https://github.com/israrulhaq5/Simulator_EA_INV)
+- Branch: orange-pi/sqlite
+- Source directory: hmi-edge/
+- Current application version: 2.0.1
+- Windows installer release pin: b05b6c785782f62761be97d76509882364ba9ca9
+- Documentation baseline: PR #44 merge commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201
+- Exact-head self-hosted Mac checks: [HMI Edge browser acceptance run 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798), [Simulator Backend CI run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
-## Repository boundary
+Do not create another repository or branch for this module. Keep its code, context, plan and TODO in this repository.
 
-The HMI Edge is a standalone companion to the existing Energy Simulator. It must remain isolated:
+## Product boundary
 
-- Separate Python standard-library runtime; no Node.js or React dependency.
-- Separate SQLite database under `hmi-edge/data/` in development or `/opt/automatrix-hmi-edge/data/` when installed.
-- Separate HTTP service and installer.
-- No changes to simulator device profiles, simulator ports, backend database, gateway runtime or existing Linux installer.
+HMI Edge is a separate Python standard-library web application and SQLite historian. It is not the native Haiwell project and is not the Node.js Simulator.
 
-The current repository may already use Nginx/HTTP port 80. The HMI Edge installer checks for a port-80 listener and aborts rather than replacing it. If both services are ever intended to share one host, resolve the port/reverse-proxy arrangement explicitly before installation.
+### Data flow
 
-## Functional scope
+1. Haiwell already reads its external Modbus registers.
+2. A guarded native HMI script snapshots verified values and posts JSON with Common.Ajax(options) to HMI Edge.
+3. HMI Edge authenticates the API token, validates and deduplicates the sample, and persists it to its own SQLite database.
+4. The HMI WebView reads dashboard, health, status, history, analytics and CSV endpoints from a separate read-only listener.
 
-### Acquisition modes
+Production mode is hmi_push. Demo and Modbus TCP modes remain useful for isolated development/bench tests, but are not the production source on the Windows host. The illustrative register map is not a real meter map.
 
-1. **Demo:** continuously changing synthetic readings; no hardware/network access.
-2. **Haiwell HMI Push:** preferred integration when Haiwell already polls the external Modbus registers. A Haiwell Script Task posts a timestamped JSON snapshot with `Common.Ajax(options)` to `/api/ingest`.
-3. **Modbus TCP:** optional read-only FC03/FC04 polling for standalone bench tests or a separate TCP gateway.
+### Features already in the codebase
 
-### Data and presentation
+- Demo, HMI Push and read-only Modbus TCP bench modes.
+- Python HTTP server and static HTML/CSS/JavaScript UI; no frontend build or CDN required.
+- Live KPI cards, electrical gauges and power-balance views.
+- Trend explorer for 1h, 6h, 24h, 7d, 30d and 90d.
+- Line, area and column views; bucketed average/min/max/last/count.
+- Statistics, previous-period comparison, data-quality insights and observations.
+- SQLite WAL history, indexed measurements, retention, dedupe and CSV export.
+- Health/status/history/analytics APIs and stale-data handling.
+- Read-only HMI WebView listener separate from administration and ingestion.
 
-- Python HTTP server and static HTML/CSS/JavaScript; no CDN or frontend build step.
-- Canvas gauges, overview KPIs, power-balance trends, six time ranges, line/area/column trend views, summary statistics, previous-period comparison, quality analysis and rule-based observations.
-- SQLite WAL historian with normalized metric/time index, retention cleanup, v1 migration/backfill and CSV export.
-- HMI API token, exact-retry deduplication, stale-data status and bounded payload validation.
+## Network topology
 
-### Safety boundary
+| Service | Bind / address | Port | Access |
+|---|---|---:|---|
+| Existing Simulator web app | 192.168.100.189 | 8080 | Existing application; do not touch |
+| Existing Modbus TCP simulator | 192.168.100.189 | 502 | Existing listener; do not touch |
+| Historian administration | 127.0.0.1 | 18080 | Local PC only |
+| HMI Push ingest | 0.0.0.0 | 8081 | API token + HMI source-IP allowlist |
+| Read-only WebView | 0.0.0.0 | 8082 | GET-only + HMI source-IP allowlist |
+| Haiwell HMI | 192.168.100.139 | — | Ingest source and WebView client |
 
-- Monitoring and historian only.
-- Modbus supports reads only (FC03/FC04); no coil writes, holding-register writes, inverter control or HMI internal-tag writes.
-- Gauge display ranges are indicative UI scales, not protection/alarm settings.
-- Real tag mappings, units, scaling and meter register addresses must come from the actual HMI project and manufacturer's verified documentation. Do not invent a Haiwell tag-read function.
+**HMI URL:** http://192.168.100.189:8082/
 
-## Integration contract
+### Windows paths and startup
 
-The provided `HAIWELL_AJAX_INTEGRATION.js` is a guarded template. It retains the supplied `Common.Ajax(options)` callback signature and keeps `HMI_MAPPING_CONFIRMED = false`. Numeric values are placeholders only. The script must not transmit until the actual external-register variables are mapped and explicitly confirmed in the HMI project.
+- Application: C:\Program Files\Automatrix\HMI Edge
+- Persistent configuration/database: C:\ProgramData\Automatrix\HMI-Edge\Data
+- Logs: C:\ProgramData\Automatrix\HMI-Edge\Logs
+- Scheduled task: Automatrix HMI Edge, triggers at Windows startup, runs as SYSTEM, restarts on failure.
 
-## Development and installation defaults
+The current deployment uses Task Scheduler, not a native Windows service. This is the implementation actually installed on the PC. A dedicated least-privilege runtime identity remains a security-hardening TODO; do not describe the current task as least-privileged.
 
-- Local development: `bash run_local.sh`, loopback `127.0.0.1:8080` by default.
-- Modbus bench: included simulator on TCP `1502`; app defaults to loopback.
-- Linux target install: `/opt/automatrix-hmi-edge`, systemd service, port `80`, explicit trusted-LAN bind.
-- Hardware/OS/static-IP selection is a later commissioning activity, not a prerequisite for software CI.
+## Current verified state
 
-## Source package and branch workflow
+### Windows host — verified 2026-12-01
 
-The v2.0.1 source package is delivered as `automatrix-hmi-edge-v2.0.1.zip` in this task. Place it at the repository root on the MacBook and extract it with `unzip -o automatrix-hmi-edge-v2.0.1.zip -d .` to materialize the editable `hmi-edge/` tree. The existing self-hosted Mac CI workflow contains conditional HMI Edge shell/Python checks; they activate automatically once `hmi-edge/app.py` is committed. The local release package has 18 passing Python/integration/frontend-contract tests. Exact-head Mac CI for HMI Edge remains pending until the source tree is materialized.
+The HMI Edge application is installed on DESKTOP-6E5MR3T at 192.168.100.189.
 
-## Source of truth
+Host-side checks reported:
+- Automatic startup task and Python worker active.
+- Listeners active on 127.0.0.1:18080, 0.0.0.0:8081, and 0.0.0.0:8082.
+- WebView health and static assets responding.
+- WebView is read-only; write/configuration operations are rejected.
+- HMI Push rejects requests without the correct token.
+- SQLite PRAGMA quick_check returned ok.
+- Persistent database/configuration/token survived service/task restart checks.
+- Existing Simulator ports 8080 and 502 remained available and were not modified.
+- The two disposable acceptance samples (IDs 1 and 2) and their ten measurement rows were deleted using guarded checks. The production database was not used for further synthetic smoke samples.
 
-- Module overview and commands: [`hmi-edge/README.md`](../../hmi-edge/README.md)
-- Architecture: [`hmi-edge/docs/ARCHITECTURE.md`](../../hmi-edge/docs/ARCHITECTURE.md)
-- Software/target acceptance: [`hmi-edge/docs/ACCEPTANCE.md`](../../hmi-edge/docs/ACCEPTANCE.md)
-- Implementation plan: [`PLAN.md`](PLAN.md)
-- Current task checklist: [`TODO.md`](TODO.md)
+### CI
 
+PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. The exact current branch head passed the self-hosted Mac HMI Edge browser workflow and Simulator Backend CI:
+- [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
+- [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
-## 2026-12-01 — separate native and Pi execution lanes
+### Remaining field/security gates
 
-The native Haiwell project is maintained independently in `israrulhaq5/PV-DG-Haiwell-HMI-only`, including `feat/universal-sqlite-historian-integration`. That branch owns native Haiwell Script Tasks and its native SQLite Historian. This HMI Edge module owns only the separate Pi Web UI and its independent local SQLite historian. Do not mix repositories, task exports, databases or deployment steps.
+- Windows Firewall is currently reported disabled. The installer creates inbound rules limited to 192.168.100.139 on TCP 8081/8082, but rules are not effective while the firewall profile is disabled. Enable and verify firewall enforcement before relying on the IP allowlist as a network boundary.
+- Actual Haiwell WebView acceptance from .139 has not yet been evidenced.
+- First real HMI Push payload has not yet been confirmed.
+- HMI_MAPPING_CONFIRMED remains false in the native script template. The token placeholder must be replaced in the native HMI environment using the private deployment handoff; never put the token in Git, this README, screenshots or service logs.
+- Confirm tag units/scales and the Common.Ajax callback behavior on the actual Haiwell firmware.
+- The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model.
+- Do not reboot the PC without explicit owner approval.
 
-Both lanes continue in parallel. Native Haiwell Compile/F6, acceptance and deployment have first release priority; Pi software work continues on this branch in parallel, with physical Pi hardware commissioning after native release.
+## Haiwell tag context
 
-### Source package recovery status
+The integration template references the existing groups GRID, GEN1, GEN2, INV1, and INV2, including _commStatus. It mirrors the existing TotalLoadCalculation formula and does not write to meters, inverters or HMI variables.
 
-The v2.0.1 archive was removed from the branch head as corrupt, but its Git object is still available at the parent of removal commit `b71a1e9e386aa73d676d809973724ffd5c42bea4` (blob `bfbfb4fc8f1de22e4cbf793555dcc42739b3c05c`). The Mac-only recovery workflow is `.github/workflows/hmi-edge-source-recovery.yml`; run and inspect its artifact before committing any recovered source. Do not substitute the older v1.0 pilot ZIP.
+The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md). Verify live values and engineering units before enabling the script.
+
+## Native Haiwell work is a separate lane
+
+- Native HMI repository: [PV-DG-Haiwell-HMI-only](https://github.com/israrulhaq5/PV-DG-Haiwell-HMI-only), branch feat/universal-sqlite-historian-integration.
+- Native project and WebDisplay deliverables: [Google Drive — HMI ONLY UNIVERSAL](https://drive.google.com/drive/folders/1r-CvPqwyAu1KYj6YlwCEVwRRkK98sZ2n).
+- Native HMI AIO.hwdev, its Runtime, TempRuntime and runtime databases must be preserved. This HMI Edge repository must not modify or replace them.
+
+## Hard constraints
+
+- Never stop, replace or reconfigure the Simulator on TCP 8080 or Modbus TCP 502.
+- Do not change 192.168.100.189, change the native HMI project, or reboot without explicit approval.
+- Do not migrate the old Pi/Orange Pi historian database.
+- Do not insert synthetic Demo samples into the production historian.
+- Do not enable guessed register maps or claim physical acceptance without direct evidence.
+- Keep admin bound to loopback; keep HMI Push and WebView allowlists narrow.
+- Never commit or log the HMI API token.
+
+## Documentation map
+
+- Module commands and Windows deployment: [hmi-edge/README.md](../../hmi-edge/README.md)
+- Architecture: [hmi-edge/docs/ARCHITECTURE.md](../../hmi-edge/docs/ARCHITECTURE.md)
+- Acceptance evidence: [hmi-edge/docs/ACCEPTANCE.md](../../hmi-edge/docs/ACCEPTANCE.md)
+- Tag mapping: [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md)
+- Development plan: [PLAN.md](PLAN.md)
+- Current checklist: [TODO.md](TODO.md)
+- Drive asset inventory: [DRIVE_ASSETS.md](DRIVE_ASSETS.md)
