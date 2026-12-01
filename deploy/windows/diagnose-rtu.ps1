@@ -97,34 +97,39 @@ $apiByPort = @{}
 foreach ($port in $matchingPorts) {
     $apiByPort[[string]$port.path] = $port
 }
-if ($apiByPort.ContainsKey('COM3') -and $apiByPort.ContainsKey('COM4')) {
+$serial3 = ''
+$serial4 = ''
+$pnp3 = ''
+$pnp4 = ''
+if ($apiByPort.ContainsKey('COM3')) {
     $serial3 = [string]$apiByPort['COM3'].serialNumber
+    $pnp3 = [string]$apiByPort['COM3'].pnpId
+}
+if ($apiByPort.ContainsKey('COM4')) {
     $serial4 = [string]$apiByPort['COM4'].serialNumber
-    if ($serial3 -and $serial4) {
-        if ($serial3 -ne $serial4) {
-            Write-Host 'COM3 and COM4 expose different USB serial numbers: separate adapters are strongly indicated.' -ForegroundColor Green
-        } else {
-            Write-Warning 'COM3 and COM4 expose the same USB serial number; they may be interfaces on one multi-port adapter or have duplicated serial data.'
-        }
+    $pnp4 = [string]$apiByPort['COM4'].pnpId
+}
+if (-not $pnp3 -and $wmiIdentityByPort.ContainsKey('COM3')) { $pnp3 = $wmiIdentityByPort['COM3'] }
+if (-not $pnp4 -and $wmiIdentityByPort.ContainsKey('COM4')) { $pnp4 = $wmiIdentityByPort['COM4'] }
+
+if ($serial3 -and $serial4) {
+    if ($serial3 -ne $serial4) {
+        Write-Host 'COM3 and COM4 expose different USB serial numbers: separate adapters are strongly indicated.' -ForegroundColor Green
     } else {
-        $pnp3 = [string]$apiByPort['COM3'].pnpId
-        $pnp4 = [string]$apiByPort['COM4'].pnpId
-        if (-not $pnp3 -and $wmiIdentityByPort.ContainsKey('COM3')) { $pnp3 = $wmiIdentityByPort['COM3'] }
-        if (-not $pnp4 -and $wmiIdentityByPort.ContainsKey('COM4')) { $pnp4 = $wmiIdentityByPort['COM4'] }
-        $parent3 = $pnp3 -replace '&MI_[0-9A-F]{2}', ''
-        $parent4 = $pnp4 -replace '&MI_[0-9A-F]{2}', ''
-        if ($parent3 -and $parent4 -and $parent3 -ne $parent4) {
-            Write-Host 'COM3 and COM4 have different parent PnP instance IDs; separate adapters are likely, but a unique USB serial number is the stronger proof.' -ForegroundColor Green
-        } else {
-            Write-Warning 'USB serial numbers are unavailable and PnP data cannot prove COM3 and COM4 are separate physical adapters.'
-        }
+        Write-Warning 'COM3 and COM4 expose the same USB serial number; they may be interfaces on one multi-port adapter or have duplicated serial data.'
     }
 } else {
-    Write-Warning 'The application did not enumerate both COM3 and COM4. Compare the Windows PnP IDs above; adapter separation remains unverified.'
+    $parent3 = $pnp3 -replace '&MI_[0-9A-F]{2}', ''
+    $parent4 = $pnp4 -replace '&MI_[0-9A-F]{2}', ''
+    if ($parent3 -and $parent4 -and $parent3 -ne $parent4) {
+        Write-Host 'COM3 and COM4 have different parent PnP instance IDs; separate adapters are likely, but a unique USB serial number is the stronger proof.' -ForegroundColor Green
+    } else {
+        Write-Warning 'USB serial numbers are unavailable or PnP parent identities match. Separate physical adapters cannot be confirmed from the available metadata.'
+    }
 }
 
 Write-Host ''
-Write-Host '===== 3. SAVED SOLIS RTU SETTINGS (READ ONLY) =====' -ForegroundColor Cyan
+Write-Host '===== 3. SAVED RTU SETTINGS (READ ONLY) =====' -ForegroundColor Cyan
 $before = Get-RtuProfileState -Base $BaseUrl -ProfileName $Profile
 if ($null -eq $before.settings) {
     throw "RTU profile '$Profile' has no saved serial settings. No changes were made."
@@ -156,6 +161,9 @@ $initialFailedRequests = Get-NumberValue -Object $before.communication -Name 'fa
 
 if ($Profile -eq 'solis' -and [string]$settings.parity -ne 'none') {
     Write-Warning 'Solis should use 9600 8N1 (Parity None). This diagnostic does not change the saved configuration.'
+}
+if ($before.state -ne 'RUNNING') {
+    Write-Warning "RTU profile '$Profile' is not RUNNING. Start it from the dashboard before measuring live requests."
 }
 
 Write-Host ''
