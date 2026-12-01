@@ -417,6 +417,7 @@ def main() -> None:
             page.reload(wait_until="networkidle")
             page.locator('[data-testid="simulator-card-solis"]').wait_for(state="visible", timeout=15000)
 
+            solis_card.get_by_text("COM3 · 9600 8N1 · Desired OFF").wait_for(timeout=10000)
             solis_rtu_ids = page.locator('[data-testid="rtu-active-slave-ids-solis"]')
             assert "Configured RTU Slave IDs: 9, 43, 45" in solis_rtu_ids.inner_text()
 
