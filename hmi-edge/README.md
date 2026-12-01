@@ -49,9 +49,9 @@ The deployed application is in HMI Push mode and waits for the first real HMI pa
 Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)  
 Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
 
-The template uses the Haiwell Common.Ajax(options) signature and reads existing groups GRID, GEN1, GEN2, INV1 and INV2. It performs no meter writes, inverter control or HMI variable writes.
+The template uses the Haiwell Common.Ajax(options) signature and matches the native PV-DG groups CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA. It handles one- and two-analyzer routing, gates each source by communication/validity state, and keeps inverter values disabled until provisional scale factors are verified. It performs no meter writes, inverter control or HMI variable writes.
 
-HMI_MAPPING_CONFIRMED remains false and the token is a placeholder in the repository template. Verify live values and units, configure the private token in the native HMI environment, and obtain owner approval before enabling the mapping. Do not enable an illustrative Modbus map for real equipment.
+HMI_MAPPING_CONFIRMED=false remains the global safe default and the token is a placeholder in the repository template. After live EM500 values/units and the Common.Ajax callback are verified, enable this flag only with owner approval. INVERTER_MAPPING_CONFIRMED=false is a separate gate because the native Inv_Mov scale profiles are explicitly provisional; do not enable it until each inverter model and scale is confirmed. Configure the private token only in the native HMI environment. Do not enable an illustrative Modbus map for real equipment.
 
 ## Local development and tests
 
