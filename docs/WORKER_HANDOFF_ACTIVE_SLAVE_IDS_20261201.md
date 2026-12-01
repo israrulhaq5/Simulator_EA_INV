@@ -99,3 +99,34 @@ PR #31 remains DRAFT for the RTU worker's reconciliation with PR #30. The RTU wo
 ## Reconciled integration disposition
 
 The RTU implementation from PR #30 and the active-Slave-ID/UI acceptance from PR #31 are being reconciled on `feat/simulator-rtu-active-ids-integration-20261201`. The RTU branch remains the source of truth for serial transport and 125-word defaults; active TCP IDs and active RTU IDs are exposed separately and only while their respective responder is actually running. PR #29 is the older duplicate RTU implementation and is not an additional feature to merge.
+
+
+## RTU/RS485 FC03 and FC04 timeout investigation — 2026-12-01
+
+### Observed state
+
+- Simulator dashboard: RTU responder on COM3 is RUNNING with active Slave IDs 3, 6 and 9.
+- External Modbus Poll master: COM4.
+- FC03 and FC04 requests to Slave ID 3 time out.
+- The dashboard previously omitted parity and USB adapter identity, so RUNNING status alone did not prove serial-wire communication.
+
+### Source findings and implementation
+
+- The Solis read plan uses FC04 at address 2999, quantity 3, and FC03 at address 3051, quantity 1.
+- A fresh Solis RTU setup now defaults to 9600 8N1 (Parity None). Existing saved serial settings are deliberately preserved.
+- The RTU backend now reports RX/TX bytes, complete/valid frames, invalid CRC, unknown Slave IDs, no-response events, replies after serial drain, exceptions, write errors and the last request frame.
+- Serial port enumeration now includes manufacturer, friendly name, VID/PID, serial number, PnP ID and location ID where available.
+- The setup dialog displays the complete serial line and adapter identities.
+- A read-only Windows diagnostic script compares COM3/COM4 PnP identities and monitors RTU counters during separate FC04 and FC03 polling windows.
+
+### Acceptance sequence after the diagnostics-enabled release is installed
+
+1. Confirm Windows reports different PnP identities for COM3 and COM4.
+2. Confirm the saved Solis settings are COM3, 9600 8N1, Slave IDs 3/6/9, and RTU state RUNNING.
+3. Keep Modbus Poll transmitting FC04, address 2999, quantity 3 on COM4 for 15 seconds; run the diagnostic.
+4. Repeat with FC03, address 3051, quantity 1.
+5. Expected successful result: RX bytes and valid frames increase, CRC errors and unknown IDs remain zero, and reply count increases.
+6. If replies increase but Modbus Poll still times out, investigate the COM4 receive path, adapter direction and RS485 wiring.
+7. Confirm the TCP simulator continues serving normally while RTU is active.
+
+**Current gate:** PR #45 contains the software changes and automated tests. Physical COM3/COM4 FC03/FC04 acceptance remains pending until the diagnostics-enabled release is installed and the Windows test output is reviewed. No live serial settings or Windows service/database have been changed by this work.
