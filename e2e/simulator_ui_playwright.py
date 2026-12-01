@@ -426,6 +426,9 @@ def main() -> None:
             assert rtu_state["solis"]["enabled"] is False
             assert rtu_state["huawei"]["activeUnitIds"] == [40, 41]
             assert rtu_state["solis"]["activeUnitIds"] == []
+            assert rtu_state["huawei"]["settings"]["maxReadQuantity"] == 64
+            assert rtu_state["huawei"]["settings"]["parity"] == "none"
+            assert rtu_state["huawei"]["settings"]["stopBits"] == 2
 
             # Legacy schema-v1 TCP-only backups remain importable and leave
             # every destination RTU setting untouched.

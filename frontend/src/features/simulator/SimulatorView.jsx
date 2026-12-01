@@ -1065,10 +1065,6 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       }
 
       await load();
-      if (plannedRtu.length > 0) {
-        const refreshedRtu = await api.getSimulatorRtu();
-        setRtuStatus(refreshedRtu.data || {});
-      }
       const restoredParts = [];
       if (planned.length > 0) restoredParts.push(`${planned.length} TCP device(s)`);
       if (plannedRtu.length > 0) restoredParts.push(`${plannedRtu.length} RTU serial profile(s)`);
