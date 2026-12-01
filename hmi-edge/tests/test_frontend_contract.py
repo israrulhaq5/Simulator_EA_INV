@@ -43,6 +43,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('href="/HAIWELL_AJAX_INTEGRATION.js"', html)
         self.assertIn("Common.Ajax(options)", public_script.decode("utf-8"))
         self.assertIn("HMI_MAPPING_CONFIRMED = false", public_script.decode("utf-8"))
+        self.assertIn("http://192.168.100.189:8081/api/ingest", public_script.decode("utf-8"))
 
 
 if __name__ == "__main__":
