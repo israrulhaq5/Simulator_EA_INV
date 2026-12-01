@@ -43,6 +43,18 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('href="/HAIWELL_AJAX_INTEGRATION.js"', html)
         self.assertIn("Common.Ajax(options)", public_script.decode("utf-8"))
         self.assertIn("HMI_MAPPING_CONFIRMED = false", public_script.decode("utf-8"))
+        self.assertIn("http://192.168.100.189:8081/api/ingest", public_script.decode("utf-8"))
+
+    def test_windows_host_deployment_isolated_from_simulator(self):
+        installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        supervisor = (ROOT / "deploy" / "Start-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")
+        for value in ("192.168.100.189", "192.168.100.139", "18080", "8081", "8082", "8080", "502", "PRAGMA quick_check"):
+            self.assertIn(value, installer)
+        self.assertIn("C:\\ProgramData\\Automatrix\\HMI-Edge\\Data", installer)
+        self.assertIn("AUTOMATRIX_DATA_DIR", supervisor)
+        self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
+        self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
+        self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
 
 
 if __name__ == "__main__":

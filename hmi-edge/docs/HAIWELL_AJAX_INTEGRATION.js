@@ -5,7 +5,7 @@
 // The mapping remains disabled until the live HMI values are checked.
 // =====================================================================
 
-var EDGE_URL = "http://192.168.100.152:8081/api/ingest";
+var EDGE_URL = "http://192.168.100.189:8081/api/ingest";
 var API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";
 var SITE_NAME = "Main Site";
 var HMI_MAPPING_CONFIRMED = false;

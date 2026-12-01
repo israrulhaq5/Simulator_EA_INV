@@ -1,5 +1,10 @@
 name: HMI Edge browser acceptance (self-hosted Mac)
 on:
+  pull_request:
+    branches: ['orange-pi/sqlite']
+    paths:
+      - 'hmi-edge/**'
+      - '.github/workflows/hmi-edge-browser.yml'
   push:
     branches: ['orange-pi/sqlite']
     paths:
