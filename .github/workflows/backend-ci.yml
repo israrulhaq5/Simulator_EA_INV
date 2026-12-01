@@ -58,3 +58,7 @@ jobs:
         if: ${{ hashFiles('hmi-edge/app.py') != '' }}
         run: python3 -m unittest discover -s tests -v
         working-directory: hmi-edge
+      - name: HMI Edge Haiwell integration ES3 and runtime matrix
+        if: ${{ hashFiles('hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js') != '' }}
+        run: node --check web/HAIWELL_AJAX_INTEGRATION.js && node tests/haiwell_integration.test.cjs
+        working-directory: hmi-edge
