@@ -36,6 +36,7 @@ $SimulatorBindAddress = $null
 $NodeVersion = $null
 $NpmVersion = $null
 $BeforeSnapshot = @{}
+$BeforeRtuSnapshot = @{ supported = $false; profiles = @{} }
 $WasRunning = $false
 $ServiceStopRequested = $false
 $OldAppMoved = $false
@@ -186,6 +187,107 @@ function Get-SimulatorDevices {
     return $devices
 }
 
+function Get-SimulatorRtuSnapshot {
+    try {
+        $response = Invoke-RestMethod -Uri "$ApiUrl/api/v1/simulator/rtu" -Method Get -TimeoutSec 15
+    } catch {
+        $statusCode = 0
+        if ($_.Exception.Response) {
+            try { $statusCode = [int]$_.Exception.Response.StatusCode } catch {}
+        }
+        if ($statusCode -eq 404) {
+            return @{ supported = $false; profiles = @{} }
+        }
+        throw
+    }
+
+    if ($response.success -ne $true -or $null -eq $response.data) {
+        throw 'RTU settings API did not return its profile collection.'
+    }
+    $properties = @($response.data.PSObject.Properties)
+    if ($properties.Count -ne 32) {
+        throw "Expected 32 RTU profile states; API returned $($properties.Count)."
+    }
+
+    $profiles = @{}
+    foreach ($property in $properties) {
+        $state = $property.Value
+        $settings = $state.settings
+        if ($state.configured -eq $true -and $null -eq $settings) {
+            throw "RTU profile $($property.Name) is configured but has no saved serial settings."
+        }
+        $unitIds = @()
+        $path = ''
+        $baudRate = 0
+        $parity = ''
+        $stopBits = 0
+        $maxReadQuantity = 0
+        if ($settings) {
+            $unitIds = @($settings.unitIds | ForEach-Object { [int]$_ })
+            $path = [string]$settings.path
+            $baudRate = [int]$settings.baudRate
+            $parity = [string]$settings.parity
+            $stopBits = [int]$settings.stopBits
+            $maxReadQuantity = [int]$settings.maxReadQuantity
+        }
+        $profiles[$property.Name] = @{
+            configured = [bool]$state.configured
+            enabled = [bool]$state.enabled
+            path = $path
+            baudRate = $baudRate
+            parity = $parity
+            stopBits = $stopBits
+            maxReadQuantity = $maxReadQuantity
+            unitIds = ($unitIds -join ',')
+        }
+    }
+    return @{ supported = $true; profiles = $profiles }
+}
+
+function Assert-RtuSnapshot {
+    param(
+        [hashtable]$Expected,
+        [string]$Phase
+    )
+
+    $actual = Get-SimulatorRtuSnapshot
+    if (-not $actual.supported) {
+        throw "${Phase}: the upgraded release does not expose the RTU settings API."
+    }
+
+    if (-not $Expected.supported) {
+        foreach ($rtuProfile in $actual.profiles.Values) {
+            if ($rtuProfile.configured -or $rtuProfile.enabled -or $rtuProfile.path) {
+                throw "$Phase unexpectedly found RTU configuration although the previous release did not expose RTU settings."
+            }
+        }
+        return
+    }
+
+    if ($actual.profiles.Count -ne $Expected.profiles.Count) {
+        throw "$Phase changed the number of RTU profile settings."
+    }
+    foreach ($key in $Expected.profiles.Keys) {
+        if (-not $actual.profiles.ContainsKey($key)) {
+            throw "$Phase lost RTU profile '$key'."
+        }
+        $saved = $Expected.profiles[$key]
+        $current = $actual.profiles[$key]
+        if (
+            $current.configured -ne $saved.configured -or
+            $current.enabled -ne $saved.enabled -or
+            $current.path -ne $saved.path -or
+            $current.baudRate -ne $saved.baudRate -or
+            $current.parity -ne $saved.parity -or
+            $current.stopBits -ne $saved.stopBits -or
+            $current.maxReadQuantity -ne $saved.maxReadQuantity -or
+            $current.unitIds -ne $saved.unitIds
+        ) {
+            throw "$Phase changed saved RTU serial configuration or desired ON/OFF state for '$key'."
+        }
+    }
+}
+
 function New-DeviceSnapshot {
     param([object]$Devices)
 
@@ -312,6 +414,21 @@ function Test-Dashboard {
     if ($response.StatusCode -ne 200) {
         throw "Simulator dashboard returned HTTP $($response.StatusCode) at $UiUrl."
     }
+}
+
+function Get-SimulatorRtuPorts {
+    $response = Invoke-RestMethod -Uri "$ApiUrl/api/v1/simulator/rtu/ports" -Method Get -TimeoutSec 20
+    if ($response.success -ne $true -or $null -eq $response.data) {
+        throw 'RTU serial-port discovery API did not return its port list.'
+    }
+
+    $ports = @($response.data)
+    foreach ($port in $ports) {
+        if ([string]::IsNullOrWhiteSpace([string]$port.path)) {
+            throw 'RTU serial-port discovery returned a port without a device path.'
+        }
+    }
+    return @($ports | ForEach-Object { [string]$_.path })
 }
 
 function Assert-EndpointBindings {
@@ -463,6 +580,7 @@ try {
     Wait-ForReady -Url "$ApiUrl/ready" | Out-Null
     $BeforeDevices = Get-SimulatorDevices
     $BeforeSnapshot = New-DeviceSnapshot -Devices $BeforeDevices
+    $BeforeRtuSnapshot = Get-SimulatorRtuSnapshot
 
     Write-Host "Fetching pinned release branch $ReleaseBranch..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path $Stage | Out-Null
@@ -498,6 +616,15 @@ try {
     Push-Location (Join-Path $Stage 'backend')
     try {
         Invoke-Native -Executable $Npm -Arguments @('ci', '--omit=dev', '--no-audit', '--no-fund') -Label 'Backend npm ci'
+    } finally {
+        Pop-Location
+    }
+
+    Write-Host 'Verifying the Windows USB serial runtime...' -ForegroundColor Cyan
+    Push-Location (Join-Path $Stage 'backend')
+    try {
+        $serialProbe = "const { SerialPort } = require('serialport'); if (typeof SerialPort.list !== 'function') throw new Error('SerialPort.list is unavailable'); SerialPort.list().then(ports => console.log('SerialPort runtime PASS; ports=' + ports.length)).catch(error => { console.error(error); process.exitCode = 1; });"
+        Invoke-Native -Executable $Node -Arguments @('-e', $serialProbe) -Label 'Windows USB serial runtime check'
     } finally {
         Pop-Location
     }
@@ -560,6 +687,8 @@ try {
 
     $AfterInstallDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterInstallDevices -Phase 'Application upgrade'
+    Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Application upgrade'
+    $AfterInstallSerialPorts = Get-SimulatorRtuPorts
     Test-Dashboard
 
     Write-Host 'Restarting the Windows service to verify SQLite state recovery...' -ForegroundColor Cyan
@@ -570,6 +699,8 @@ try {
 
     $AfterRestartDevices = Get-SimulatorDevices
     Assert-DeviceSnapshot -Expected $BeforeSnapshot -Actual $AfterRestartDevices -Phase 'Service restart recovery'
+    Assert-RtuSnapshot -Expected $BeforeRtuSnapshot -Phase 'Service restart recovery'
+    $AfterRestartSerialPorts = Get-SimulatorRtuPorts
     Test-Dashboard
 
     $env:SIMULATOR_API = $ApiUrl
@@ -587,6 +718,11 @@ try {
     $activeProfiles = @($AfterRestartDevices.PSObject.Properties | Where-Object {
         $_.Value.configured -eq $true -and $_.Value.enabled -eq $true
     }).Count
+    $rtuRecoveryResult = if ($BeforeRtuSnapshot.supported) {
+        'PASS'
+    } else {
+        'PASS - no RTU settings existed in the previous release'
+    }
 
     $deploymentResult = [ordered]@{
         completedAt = (Get-Date).ToString('o')
@@ -602,6 +738,10 @@ try {
         profileCount = 32
         activeProfileCount = $activeProfiles
         savedConfigurationRecovery = 'PASS'
+        rtuConfigurationRecovery = $rtuRecoveryResult
+        serialPortRuntime = 'PASS'
+        serialPortEnumeration = 'PASS'
+        detectedSerialPorts = @($AfterRestartSerialPorts)
         serviceRestartRecovery = 'PASS'
         dashboardHttp = 200
         sqliteIntegrity = 'PASS'
@@ -628,6 +768,13 @@ try {
     Write-Host "Previous application: $RollbackApp"
     Write-Host '32 profiles and saved host/port/Slave ID/configured/enabled settings: PASS'
     Write-Host 'Service restart recovery: PASS'
+    Write-Host 'RTU serial settings and destination ON/OFF intent recovery: PASS'
+    Write-Host 'Windows USB serial runtime and COM-port enumeration: PASS'
+    if ($AfterRestartSerialPorts.Count -gt 0) {
+        Write-Host "Detected serial ports: $($AfterRestartSerialPorts -join ', ')"
+    } else {
+        Write-Host 'Detected serial ports: none (adapter not attached or Windows driver not ready)'
+    }
     Write-Host "Enabled profiles: $activeProfiles"
     Write-Host 'External LAN client and firewall scope still require separate verification.'
     Write-Host 'No PC reboot, service reinstallation, service.env rewrite, or database deletion was performed.'

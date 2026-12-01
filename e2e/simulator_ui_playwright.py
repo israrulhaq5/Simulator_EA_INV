@@ -137,7 +137,24 @@ def response_payload(route, payload: dict, status: int = 200) -> None:
     )
 
 
-def install_api_mocks(page, fleet: dict[str, dict]) -> None:
+def install_api_mocks(page, fleet: dict[str, dict]) -> dict[str, dict]:
+    rtu_status = {
+        "huawei": {
+            "configured": True, "enabled": True, "state": "RUNNING",
+            "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [2, 4, 32, 36]},
+            "activeUnitIds": [2, 4, 32, 36], "error": None, "communication": {"totalRequests": 4, "failedRequests": 0},
+        },
+        "solis": {
+            "configured": True, "enabled": False, "state": "STOPPED",
+            "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [9, 43, 45]},
+            "activeUnitIds": [], "error": None, "communication": None,
+        },
+        "em500": {
+            "configured": False, "enabled": False, "state": "STOPPED",
+            "settings": None, "activeUnitIds": [], "error": None, "communication": None,
+        },
+    }
+
     def handle(route) -> None:
         request = route.request
         path = urlsplit(request.url).path
@@ -176,25 +193,25 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> None:
             return
 
         if path == "/api/v1/simulator/rtu" and method == "GET":
-            response_payload(route, {
-                "success": True,
-                "data": {
-                    "huawei": {
-                        "configured": True, "enabled": True, "state": "RUNNING",
-                        "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [2, 4, 32, 36]},
-                        "activeUnitIds": [2, 4, 32, 36], "error": None, "communication": {"totalRequests": 4, "failedRequests": 0},
-                    },
-                    "solis": {
-                        "configured": True, "enabled": False, "state": "STOPPED",
-                        "settings": {"path": "COM3", "baudRate": 9600, "parity": "even", "stopBits": 1, "maxReadQuantity": 125, "unitIds": [9, 43, 45]},
-                        "activeUnitIds": [], "error": None, "communication": None,
-                    },
-                    "em500": {
-                        "configured": False, "enabled": False, "state": "STOPPED",
-                        "settings": None, "activeUnitIds": [], "error": None, "communication": None,
-                    },
-                },
-            })
+            response_payload(route, {"success": True, "data": copy.deepcopy(rtu_status)})
+            return
+
+        if path == "/api/v1/simulator/rtu/configuration" and method == "PUT":
+            payload = request.post_data_json or {}
+            for key, settings in payload.get("devices", {}).items():
+                current = rtu_status.get(key)
+                if current is None:
+                    response_payload(route, {"success": False, "error": {"message": f"Unknown RTU profile: {key}"}}, status=422)
+                    return
+                was_running = current["state"] == "RUNNING"
+                desired_enabled = current["enabled"]
+                current["settings"] = {**copy.deepcopy(settings), "enabled": desired_enabled}
+                current["configured"] = True
+                current["enabled"] = desired_enabled
+                current["state"] = "RUNNING" if was_running else "STOPPED"
+                current["activeUnitIds"] = list(settings["unitIds"]) if was_running else []
+                current["error"] = None
+            response_payload(route, {"success": True, "data": copy.deepcopy(rtu_status)})
             return
 
         if path == "/api/v1/simulator/values" and method == "GET":
@@ -202,6 +219,22 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> None:
             return
 
         prefix = "/api/v1/simulator/devices/"
+        if path.startswith(prefix) and method == "PUT":
+            key = path[len(prefix):]
+            if key in fleet:
+                payload = request.post_data_json or {}
+                device = fleet[key]
+                device["unitId"] = payload.get("unitId", device["unitId"])
+                device["unitIds"] = sorted(payload.get("unitIds", device["unitIds"]))
+                device["updateIntervalMs"] = payload.get("updateIntervalMs", device["updateIntervalMs"])
+                if "options" in payload:
+                    device["options"] = copy.deepcopy(payload["options"])
+                device["configured"] = True
+                if device["state"] == "RUNNING":
+                    device["activeUnitIds"] = list(device["unitIds"])
+                response_payload(route, {"success": True, "data": copy.deepcopy(device)})
+                return
+
         if path.startswith(prefix) and method == "POST":
             tail = path[len(prefix):].split("/")
             if len(tail) == 2 and tail[0] in fleet and tail[1] in {"start", "stop"}:
@@ -237,6 +270,7 @@ def install_api_mocks(page, fleet: dict[str, dict]) -> None:
 
     page.route("**/api/v1/**", handle)
     page.route("**/health", handle)
+    return rtu_status
 
 
 def start_static_server():
@@ -309,7 +343,7 @@ def main() -> None:
             page = context.new_page()
             page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
             page.on("pageerror", lambda error: page_errors.append(str(error)))
-            install_api_mocks(page, fleet)
+            rtu_state = install_api_mocks(page, fleet)
 
             page.goto(f"{base_url}/simulator", wait_until="networkidle", timeout=30000)
             page.locator('[data-testid="simulator-card-huawei"]').wait_for(state="visible", timeout=15000)
@@ -348,6 +382,73 @@ def main() -> None:
             assert page.locator('[data-testid="simulator-card-solis"]').count() == 0
             search.fill("")
 
+            # Schema-v2 export includes RTU serial configuration, but desired
+            # ON/OFF is informational and is never imported to the destination.
+            with page.expect_download() as download_info:
+                page.get_by_role("button", name="Export config").click()
+            download = download_info.value
+            backup = json.loads(Path(download.path()).read_text(encoding="utf-8"))
+            assert backup["schemaVersion"] == 2
+            assert backup["rtu"]["huawei"]["path"] == "COM3"
+            assert backup["rtu"]["huawei"]["unitIds"] == [2, 4, 32, 36]
+            assert backup["rtu"]["huawei"]["desiredEnabled"] is True
+            assert backup["rtu"]["solis"]["desiredEnabled"] is False
+            assert "em500" not in backup["rtu"]
+
+            backup["rtu"]["huawei"].update({
+                "path": "COM4", "baudRate": 19200, "parity": "none",
+                "stopBits": 2, "maxReadQuantity": 64, "unitIds": [40, 41],
+                "desiredEnabled": False,
+            })
+            backup["rtu"]["solis"].update({
+                "path": "COM4", "baudRate": 19200, "parity": "none",
+                "stopBits": 2, "maxReadQuantity": 125, "unitIds": [42],
+                "desiredEnabled": True,
+            })
+            page.locator('input[aria-label="Import simulator configuration JSON"]').set_input_files({
+                "name": "simulator-config-v2.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(backup).encode("utf-8"),
+            })
+            page.locator('[data-testid="rtu-controls-huawei"]').get_by_text(
+                "COM4 · 19200 baud · Desired ON"
+            ).wait_for(timeout=10000)
+            page.locator('[data-testid="rtu-controls-solis"]').get_by_text(
+                "COM4 · 19200 baud · Desired OFF"
+            ).wait_for(timeout=10000)
+            assert "Active RTU Slave IDs: 40, 41" in page.locator(
+                '[data-testid="rtu-active-slave-ids-huawei"]'
+            ).inner_text()
+            assert "Configured RTU Slave IDs: 42" in page.locator(
+                '[data-testid="rtu-active-slave-ids-solis"]'
+            ).inner_text()
+            assert rtu_state["huawei"]["enabled"] is True
+            assert rtu_state["solis"]["enabled"] is False
+            assert rtu_state["huawei"]["activeUnitIds"] == [40, 41]
+            assert rtu_state["solis"]["activeUnitIds"] == []
+            assert rtu_state["huawei"]["settings"]["maxReadQuantity"] == 64
+            assert rtu_state["huawei"]["settings"]["parity"] == "none"
+            assert rtu_state["huawei"]["settings"]["stopBits"] == 2
+
+            # Legacy schema-v1 TCP-only backups remain importable and leave
+            # every destination RTU setting untouched.
+            legacy_backup = {
+                "application": "Automatrix Simulator",
+                "schemaVersion": 1,
+                "exportedAt": backup["exportedAt"],
+                "devices": backup["devices"],
+            }
+            page.locator('input[aria-label="Import simulator configuration JSON"]').set_input_files({
+                "name": "simulator-config-v1.json",
+                "mimeType": "application/json",
+                "buffer": json.dumps(legacy_backup).encode("utf-8"),
+            })
+            page.locator('[data-testid="rtu-controls-huawei"]').get_by_text(
+                "COM4 · 19200 baud · Desired ON"
+            ).wait_for(timeout=10000)
+            assert rtu_state["huawei"]["settings"]["path"] == "COM4"
+            assert rtu_state["solis"]["settings"]["unitIds"] == [42]
+
             # Verify no horizontal overflow and that cards remain inside the
             # viewport at phone, tablet and desktop widths.
             for viewport in VIEWPORTS:
@@ -384,6 +485,8 @@ def main() -> None:
             print("PASS Active Slave IDs and configured/selected IDs are distinguished.")
             print("PASS Start/Stop transitions add and clear active Slave IDs.")
             print("PASS Search by a secondary Slave ID finds the correct device card.")
+            print("PASS Schema-v2 configuration export/import includes RTU serial settings and preserves destination ON/OFF intent.")
+            print("PASS Legacy schema-v1 TCP-only backups remain importable without changing RTU settings.")
             print("PASS Mobile (390px), tablet (768px), and desktop (1440px) have no horizontal overflow.")
             print("PASS No uncaught page errors or browser console errors.")
             browser.close()

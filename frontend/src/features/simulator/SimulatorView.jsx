@@ -788,39 +788,70 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
     }
   };
 
-  const exportConfiguration = () => {
-    const exportedDevices = Object.fromEntries(
-      deviceEntries.map(([key, device]) => {
-        const maxReadQuantity = Number(
-          device.options?.maxReadQuantity
-            ?? device.capabilities?.profile?.maxReadQuantity
-            ?? 125,
-        );
-        return [key, {
-          configured: device.configured === true,
-          host: device.host,
-          port: device.port,
-          unitId: device.unitId,
-          unitIds: device.unitIds || [device.unitId],
-          updateIntervalMs: device.updateIntervalMs,
-          options: { ...(device.options || {}), maxReadQuantity },
-          // Desired power state is informational; importing never changes ON/OFF.
-          desiredEnabled: device.enabled === true,
-        }];
-      }),
-    );
-    const backup = {
-      application: "Automatrix Simulator",
-      schemaVersion: 1,
-      exportedAt: new Date().toISOString(),
-      devices: exportedDevices,
-    };
-    downloadFile(
-      `automatrix-simulator-config-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
-      JSON.stringify(backup, null, 2),
-      "application/json;charset=utf-8",
-    );
-    notify("Simulator configuration exported. Device ON/OFF states are not changed by restore.");
+  const exportConfiguration = async () => {
+    setWorking((current) => ({ ...current, fleet: "export" }));
+    try {
+      const rtuResponse = await api.getSimulatorRtu();
+      const exportedDevices = Object.fromEntries(
+        deviceEntries.map(([key, device]) => {
+          const maxReadQuantity = Number(
+            device.options?.maxReadQuantity
+              ?? device.capabilities?.profile?.maxReadQuantity
+              ?? 125,
+          );
+          return [key, {
+            configured: device.configured === true,
+            host: device.host,
+            port: device.port,
+            unitId: device.unitId,
+            unitIds: device.unitIds || [device.unitId],
+            updateIntervalMs: device.updateIntervalMs,
+            options: { ...(device.options || {}), maxReadQuantity },
+            // Desired power state is informational; restore never imports it.
+            desiredEnabled: device.enabled === true,
+          }];
+        }),
+      );
+      const exportedRtu = Object.fromEntries(
+        Object.entries(rtuResponse.data || {})
+          .filter(([, state]) => state?.configured === true && state.settings)
+          .map(([key, state]) => {
+            const settings = state.settings;
+            return [key, {
+              path: settings.path,
+              baudRate: Number(settings.baudRate),
+              parity: settings.parity,
+              stopBits: Number(settings.stopBits),
+              maxReadQuantity: Number(settings.maxReadQuantity ?? 125),
+              unitIds: [...(settings.unitIds || [])],
+              // Informational only. Restore preserves the destination's RTU ON/OFF state.
+              desiredEnabled: state.enabled === true,
+            }];
+          }),
+      );
+      const backup = {
+        application: "Automatrix Simulator",
+        schemaVersion: 2,
+        exportedAt: new Date().toISOString(),
+        devices: exportedDevices,
+        rtu: exportedRtu,
+      };
+      downloadFile(
+        `automatrix-simulator-config-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+        JSON.stringify(backup, null, 2),
+        "application/json;charset=utf-8",
+      );
+      const tcpCount = Object.values(exportedDevices).filter((device) => device.configured).length;
+      notify(`Exported ${tcpCount} TCP and ${Object.keys(exportedRtu).length} RTU configurations. Restore preserves this PC's existing ON/OFF states.`);
+    } catch (exportError) {
+      notify(exportError?.message || "Unable to export simulator configuration.", "error");
+    } finally {
+      setWorking((current) => {
+        const next = { ...current };
+        delete next.fleet;
+        return next;
+      });
+    }
   };
 
   const importConfiguration = async (event) => {
@@ -833,14 +864,21 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
       "ratingKw", "availabilityPct", "loadKw", "mpptCount", "stringCount",
       "ratedCurrentA", "ratedVoltageV", "ratedFrequencyHz", "zeroFillGaps", "maxReadQuantity",
     ];
-    const currentByKey = status?.devices || {};
     let planned = [];
+    let plannedRtu = [];
     try {
       const backup = JSON.parse(await file.text());
-      if (backup?.schemaVersion !== 1 || !backup.devices || typeof backup.devices !== "object" || Array.isArray(backup.devices)) {
-        throw new Error("Unsupported simulator backup format. Expected schemaVersion 1.");
+      const schemaVersion = Number(backup?.schemaVersion);
+      if (![1, 2].includes(schemaVersion) || !backup.devices || typeof backup.devices !== "object" || Array.isArray(backup.devices)) {
+        throw new Error("Unsupported simulator backup format. Expected schemaVersion 1 or 2.");
+      }
+      if (schemaVersion === 2 && backup.rtu !== undefined
+        && (!backup.rtu || typeof backup.rtu !== "object" || Array.isArray(backup.rtu))) {
+        throw new Error("Invalid RTU configuration section in simulator backup.");
       }
 
+      const currentResponse = await api.getSimulator();
+      const currentByKey = currentResponse.data?.devices || {};
       planned = Object.entries(backup.devices)
         .filter(([, config]) => config?.configured === true)
         .map(([key, config]) => {
@@ -886,7 +924,83 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           };
         });
 
-      if (planned.length === 0) throw new Error("The backup contains no configured devices to restore.");
+      if (schemaVersion === 2 && backup.rtu && Object.keys(backup.rtu).length > 0) {
+        const currentRtuResponse = await api.getSimulatorRtu();
+        const currentRtuByKey = currentRtuResponse.data || {};
+        plannedRtu = Object.entries(backup.rtu).map(([key, config]) => {
+          if (!currentByKey[key] || !Object.prototype.hasOwnProperty.call(currentRtuByKey, key)) {
+            throw new Error(`Unknown RTU simulator profile: ${key}.`);
+          }
+          if (!config || typeof config !== "object" || Array.isArray(config)) {
+            throw new Error(`${key}: RTU backup settings must be an object.`);
+          }
+          const path = String(config.path || "").trim();
+          const unixPortName = path.startsWith("/dev/") ? path.slice(5) : "";
+          const validUnixPort = /^(ttyUSB[0-9]+|ttyACM[0-9]+|cu[.][A-Za-z0-9_.-]+|tty[.][A-Za-z0-9_.-]+)$/i.test(unixPortName);
+          if (!/^COM[1-9][0-9]*$/i.test(path) && !validUnixPort) {
+            throw new Error(`${key}: unsupported RTU serial port path.`);
+          }
+          const baudRate = Number(config.baudRate);
+          const parity = config.parity;
+          const stopBits = Number(config.stopBits);
+          const maxReadQuantity = Number(config.maxReadQuantity ?? 125);
+          const unitIds = Array.isArray(config.unitIds) ? config.unitIds.map(Number).sort((a, b) => a - b) : [];
+          if (![1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].includes(baudRate)
+            || !["none", "even", "odd"].includes(parity)
+            || ![1, 2].includes(stopBits)) {
+            throw new Error(`${key}: invalid RTU baud rate, parity or stop bits.`);
+          }
+          if (!Number.isInteger(maxReadQuantity) || maxReadQuantity < 1 || maxReadQuantity > 125) {
+            throw new Error(`${key}: RTU max read quantity must be 1–125.`);
+          }
+          if (!unitIds.length || unitIds.length > 247
+            || unitIds.some((id) => !Number.isInteger(id) || id < 1 || id > 247)
+            || new Set(unitIds).size !== unitIds.length) {
+            throw new Error(`${key}: RTU Slave IDs must be unique integers from 1 to 247.`);
+          }
+          return {
+            key,
+            payload: {
+              path: /^com/i.test(path) ? path.toUpperCase() : path,
+              baudRate,
+              parity,
+              stopBits,
+              maxReadQuantity,
+              unitIds,
+            },
+          };
+        });
+
+        // Validate imported settings together with destination settings that are
+        // not included in the backup. IDs are unique per physical serial bus.
+        const effectiveRtu = new Map(
+          Object.entries(currentRtuByKey)
+            .filter(([, state]) => state?.configured === true && state.settings)
+            .map(([key, state]) => [key, state.settings]),
+        );
+        for (const { key, payload } of plannedRtu) effectiveRtu.set(key, payload);
+        const buses = new Map();
+        for (const [key, settings] of effectiveRtu) {
+          const busKey = /^com/i.test(settings.path) ? settings.path.toUpperCase() : settings.path;
+          let bus = buses.get(busKey);
+          if (!bus) {
+            bus = { baudRate: settings.baudRate, parity: settings.parity, stopBits: settings.stopBits, owners: new Map() };
+            buses.set(busKey, bus);
+          } else if (bus.baudRate !== settings.baudRate || bus.parity !== settings.parity || bus.stopBits !== settings.stopBits) {
+            throw new Error(`RTU profiles sharing ${settings.path} must use identical baud rate, parity and stop bits.`);
+          }
+          for (const unitId of settings.unitIds || []) {
+            if (bus.owners.has(unitId)) {
+              throw new Error(`RTU Slave ID ${unitId} is assigned to both ${bus.owners.get(unitId)} and ${key} on ${settings.path}.`);
+            }
+            bus.owners.set(unitId, key);
+          }
+        }
+      }
+
+      if (planned.length === 0 && plannedRtu.length === 0) {
+        throw new Error("The backup contains no configured TCP or RTU devices to restore.");
+      }
 
       const plannedByKey = new Map(planned.map((entry) => [entry.key, entry.payload]));
       const owners = new Map();
@@ -930,6 +1044,11 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           await api.updateSimulatorDevice(key, payload);
           applied.push(key);
         }
+        if (plannedRtu.length > 0) {
+          const rtuPayload = Object.fromEntries(plannedRtu.map(({ key, payload }) => [key, payload]));
+          const rtuResult = await api.importSimulatorRtuConfiguration(rtuPayload);
+          setRtuStatus(rtuResult.data || {});
+        }
       } catch (restoreError) {
         const rollbackFailures = [];
         for (const key of applied.reverse()) {
@@ -940,13 +1059,17 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
           }
         }
         const rollbackMessage = rollbackFailures.length
-          ? ` Rollback also failed for ${rollbackFailures.join("; ")}.`
-          : " Previous configurations were restored.";
-        throw new Error(`Restore stopped at the first failed device: ${restoreError?.message || "unknown error"}.${rollbackMessage}`);
+          ? ` TCP rollback also failed for ${rollbackFailures.join("; ")}.`
+          : " Previously applied TCP configurations were restored.";
+        throw new Error(`Restore stopped: ${restoreError?.message || "unknown error"}.${rollbackMessage}`);
       }
 
       await load();
-      notify(`Restored configuration for ${planned.length} device(s). Existing ON/OFF states were preserved.`);
+      const restoredParts = [];
+      if (planned.length > 0) restoredParts.push(`${planned.length} TCP device(s)`);
+      if (plannedRtu.length > 0) restoredParts.push(`${plannedRtu.length} RTU serial profile(s)`);
+      const legacyNote = schemaVersion === 1 ? " Legacy TCP-only backup; existing RTU settings were left unchanged." : "";
+      notify(`Restored ${restoredParts.join(" and ")}. Existing TCP and RTU ON/OFF states were preserved.${legacyNote}`);
     } catch (restoreError) {
       notify(restoreError?.message || "Unable to restore simulator configuration.", "error");
     } finally {
@@ -1265,7 +1388,7 @@ export function SimulatorView({ devices, profiles, notify, onForwardProfile, onR
                 <Button size="sm" variant="destructive" onClick={() => void bulkPower("stop")} disabled={!selectedDeviceKeys.length || Boolean(working.fleet)}>
                   {working.fleet === "stop" ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}Stop selected
                 </Button>
-                <Button size="sm" variant="outline" onClick={exportConfiguration}>
+                <Button size="sm" variant="outline" onClick={exportConfiguration} disabled={Boolean(working.fleet)}>
                   <Download className="h-4 w-4" />Export config
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()} disabled={Boolean(working.fleet)}>

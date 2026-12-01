@@ -35,18 +35,21 @@ The preview is derived from each profile's served register blocks. It splits wor
 
 ## Configuration export and restore
 
-Export produces a versioned JSON configuration file for all profiles. It is a configuration backup, not a copy of the SQLite database.
+Export produces a versioned JSON configuration file for all TCP profiles and every configured RTU serial profile. Schema version 2 includes the serial port path, baud rate, parity, stop bits, maximum RTU read quantity and selected RTU Slave IDs. It is a configuration backup, not a copy of the SQLite database.
 
 Restore behavior:
 
-1. Only profiles marked configured in the backup are applied.
-2. The shared bind address and TCP port are not changed by import.
-3. Slave IDs, duplicate assignments and setting ranges are checked before writes begin.
-4. Device ON/OFF intent is never imported or changed.
-5. Updates are applied sequentially. If an update fails, already-applied profiles are rolled back to their previous settings where possible.
-6. A restore that would require temporarily taking a Slave ID away from another profile is blocked before changes are made; reassign that profile first and retry.
+1. Only configured TCP profiles and RTU profiles with saved serial settings are applied. Unconfigured profiles are left unchanged.
+2. The shared TCP bind address and port are never changed by import.
+3. TCP and RTU Slave IDs, duplicate assignments, shared-bus line settings, serial paths and setting ranges are validated before writes begin. RTU IDs must be unique on each serial bus; profiles sharing an adapter must use the same baud rate, parity and stop bits.
+4. Desired ON/OFF state is informational in the JSON file and is never imported. Each destination profile keeps its current TCP and RTU ON/OFF intent.
+5. RTU settings are applied as one validated batch. Profiles that were running before the import are reopened with the imported settings; stopped profiles remain stopped. If the RTU batch or its restart fails, its previous in-memory settings and running profiles are restored.
+6. TCP updates are applied sequentially. If a later TCP or RTU update fails, already-applied TCP profiles are rolled back to their previous settings where possible.
+7. A restore that would require temporarily taking a Slave ID away from another profile is blocked before changes are made; reassign that profile first and retry.
+8. Schema version 1 TCP-only backups remain supported. Importing one leaves all existing RTU settings unchanged.
 
-The JSON backup does not contain passwords, credentials, communication history, runtime counters or a database snapshot.
+The JSON backup does not contain passwords, credentials, communication history, runtime counters or a database snapshot. Full SQLite backups retain the complete persisted application state, including RTU desired ON/OFF settings.
+
 
 ## Live register export
 

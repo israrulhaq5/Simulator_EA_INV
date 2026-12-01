@@ -23,6 +23,7 @@ const guarded = operation => asyncHandler(async (req, res) => {
 router.get('/', guarded(() => rtuFarm.getStatus()));
 router.get('/ports', guarded(() => rtuFarm.listPorts()));
 router.get('/devices/:key/values', guarded(req => rtuFarm.values(req.params.key)));
+router.put('/configuration', guarded(req => rtuFarm.importConfiguration(req.body?.devices)));
 router.put('/devices/:key', guarded(req => rtuFarm.configure(req.params.key, req.body || {})));
 router.post('/devices/:key/start', guarded(req => rtuFarm.start(req.params.key)));
 router.post('/devices/:key/stop', guarded(req => rtuFarm.stop(req.params.key)));

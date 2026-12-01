@@ -83,7 +83,8 @@ The script performs these steps:
 7. Starts the existing service and verifies API readiness, the actual API loopback listener, the dashboard listener and HTTP 200, all 32 profiles, and every saved device setting.
 8. Restarts the Windows service and repeats the readiness, listener, dashboard, and saved-state checks.
 9. Runs the Modbus farm verifier on shared TCP port 502. Every configured/enabled profile and each selected Slave ID is read. If all profiles are OFF, the verifier confirms that no Modbus listener is expected; it does not turn devices ON.
-10. Runs the final SQLite integrity check and writes `deployment-result.json` into the timestamped backup directory.
+10. Enumerates Windows serial ports through the installed serialport runtime after installation and after service restart. The detected COM port names are recorded in `deployment-result.json`; an empty list does not block a TCP-only upgrade.
+11. Runs the final SQLite integrity check and writes `deployment-result.json` into the timestamped backup directory.
 
 The upgrade script also restores the calling PowerShell session's environment variables when it exits.
 
@@ -98,6 +99,21 @@ For each run, the script creates:
 The backup contains the SQLite database plus any `-wal`/`-shm` files, the original `service.env`, WinSW XML, and `windows-host.js`. If startup, readiness, listener binding, UI, saved-state recovery, Modbus acceptance, or SQLite integrity fails, the script stops the new service, restores the previous application and database backup, and starts the original service again. It retains the backup and failed application for diagnosis.
 
 Do not delete the timestamped backup or rollback directories after a failed upgrade.
+
+## USB-to-RS485 / Modbus RTU acceptance
+
+The upgrade verifies that the Windows serialport runtime loads and that the RTU API can enumerate COM ports. This is a driver/port-discovery check, not proof of Modbus wire communication.
+
+After deployment, connect the normal USB-to-RS485 adapter and:
+
+1. Open the simulator dashboard and select a device card's **RTU setup / live** control.
+2. Scan ports and select the detected COM port. If the list is empty, check Windows Device Manager and the adapter driver; do not guess a COM number.
+3. Set baud rate, parity and stop bits to match the external Modbus RTU master (8 data bits). Configure unique Slave IDs on the shared adapter.
+4. Save the RTU settings and explicitly start RTU for each profile that should respond.
+5. From a second independent Modbus RTU master, poll FC03/FC04 on at least two assigned Slave IDs, then test an allowed FC06/FC16 write and read-back.
+6. Verify TCP and RTU can run simultaneously, stop/restart recovery preserves saved settings, and unplug/replug produces a recoverable RTU error without stopping TCP.
+
+The simulator is a Modbus slave responder: the external master initiates requests; the simulator does not transmit unsolicited register frames. Physical acceptance must be recorded separately from the Windows software-upgrade result.
 
 ## Network and final acceptance
 

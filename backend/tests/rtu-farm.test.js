@@ -24,7 +24,17 @@ class FakePort extends EventEmitter {
 function setup(profiles = { huawei: simulatorDevices.huawei, solis: simulatorDevices.solis }) {
   FakePort.instances = [];
   const store = new Map();
-  const repository = { get: async key => store.get(key), save: async (key, data) => store.set(key, structuredClone(data)) };
+  const repository = {
+    get: async key => store.get(key),
+    save: async (key, data) => store.set(key, structuredClone(data)),
+    saveMany: async entries => {
+      const next = new Map(store);
+      for (const [key, data] of entries) next.set(key, structuredClone(data));
+      store.clear();
+      for (const [key, data] of next) store.set(key, data);
+      return { acknowledged: true, matchedCount: entries.length };
+    },
+  };
   const farm = new RtuFarm({ profiles, repository, getSerial: () => FakePort });
   return { farm, store, repository };
 }
@@ -101,4 +111,73 @@ test('all 32 registered simulator profiles have independent RTU settings', async
     assert.equal(farm.status(keys[index]).settings.maxReadQuantity, 125);
   }
   assert.equal(FakePort.instances.length, 0, 'configuration does not open a serial port');
+});
+
+test('RTU configuration import updates a shared bus and preserves destination ON/OFF intent', async () => {
+  const { farm, store } = setup();
+  try {
+    await farm.configure('huawei', settings([2, 32]));
+    await farm.configure('solis', settings([3]));
+    await farm.start('huawei');
+
+    const imported = await farm.importConfiguration({
+      huawei: { ...settings([10, 11], 'COM4'), baudRate: 19200, parity: 'none', stopBits: 2, maxReadQuantity: 64, desiredEnabled: false },
+      solis: { ...settings([12], 'COM4'), baudRate: 19200, parity: 'none', stopBits: 2, maxReadQuantity: 125, desiredEnabled: true },
+    });
+
+    assert.equal(imported.huawei.state, 'RUNNING');
+    assert.equal(imported.huawei.enabled, true);
+    assert.deepEqual(imported.huawei.activeUnitIds, [10, 11]);
+    assert.equal(imported.huawei.settings.path, 'COM4');
+    assert.equal(imported.huawei.settings.baudRate, 19200);
+    assert.equal(imported.huawei.settings.parity, 'none');
+    assert.equal(imported.huawei.settings.stopBits, 2);
+    assert.equal(imported.huawei.settings.maxReadQuantity, 64);
+    assert.equal(imported.solis.state, 'STOPPED');
+    assert.equal(imported.solis.enabled, false);
+    assert.deepEqual(imported.solis.activeUnitIds, []);
+    assert.deepEqual(imported.solis.settings.unitIds, [12]);
+    assert.equal(store.get('huawei').enabled, true);
+    assert.equal(store.get('solis').enabled, false);
+    assert.equal(FakePort.instances.length, 2);
+    assert.equal(FakePort.instances[0].isOpen, false);
+    assert.equal(FakePort.instances[1].options.path, 'COM4');
+    assert.equal(FakePort.instances[1].isOpen, true);
+  } finally { await farm.shutdown(); }
+});
+
+test('RTU configuration import rejects duplicate IDs before changing saved or active state', async () => {
+  const { farm, store } = setup();
+  try {
+    await farm.configure('huawei', settings([2]));
+    await farm.configure('solis', settings([3]));
+    await farm.start('huawei');
+    await assert.rejects(farm.importConfiguration({
+      huawei: settings([7]),
+      solis: settings([7]),
+    }), /Duplicate RTU Slave ID/);
+    assert.equal(farm.status('huawei').state, 'RUNNING');
+    assert.deepEqual(farm.status('huawei').activeUnitIds, [2]);
+    assert.deepEqual(store.get('huawei').unitIds, [2]);
+    assert.deepEqual(store.get('solis').unitIds, [3]);
+  } finally { await farm.shutdown(); }
+});
+
+test('RTU configuration import rolls back runtime and memory when atomic persistence fails', async () => {
+  const { farm, store, repository } = setup();
+  try {
+    await farm.configure('huawei', settings([2]));
+    await farm.start('huawei');
+    repository.saveMany = async () => { throw new Error('simulated SQLite write failure'); };
+    await assert.rejects(
+      farm.importConfiguration({ huawei: settings([7], 'COM4') }),
+      /simulated SQLite write failure/,
+    );
+    assert.equal(farm.status('huawei').state, 'RUNNING');
+    assert.deepEqual(farm.status('huawei').activeUnitIds, [2]);
+    assert.equal(farm.status('huawei').settings.path, 'COM3');
+    assert.deepEqual(store.get('huawei').unitIds, [2]);
+    assert.equal(FakePort.instances.at(-1).options.path, 'COM3');
+    assert.equal(FakePort.instances.at(-1).isOpen, true);
+  } finally { await farm.shutdown(); }
 });
