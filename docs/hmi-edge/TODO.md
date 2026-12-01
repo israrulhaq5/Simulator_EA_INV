@@ -45,3 +45,26 @@ This checklist is committed with the source branch documentation and is the dura
 - Do not change or replace the existing Simulator_EA_INV app/database while working on HMI Edge.
 - Do not claim hardware deployment or HMI tag acceptance without direct evidence.
 - Keep all real meter register maps evidence-based; never reuse the demo register map on real meters without manual confirmation.
+
+
+## 2026-12-01 — source recovery and owner sequencing
+
+- [x] Keep Pi HMI Edge isolated in `Simulator_EA_INV` / `orange-pi/sqlite`; native Haiwell Historian scripts remain in `PV-DG-Haiwell-HMI-only` / `feat/universal-sqlite-historian-integration`.
+- [x] Add Mac-only recovery workflow: `.github/workflows/hmi-edge-source-recovery.yml` (commit `b5b3bf8370c249cd88ca5e6a8f564a630bcb50b2`).
+- [x] Identify the pre-cleanup archive in Git history: `hmi-edge/source-v2.0.1.tar.xz` at the parent of removal commit `b71a1e9e386aa73d676d809973724ffd5c42bea4`; blob SHA `bfbfb4fc8f1de22e4cbf793555dcc42739b3c05c`.
+- [ ] Run the recovery workflow on the self-hosted Mac and inspect the recovered artifact/file manifest.
+- [ ] Salvage/repair the v2.0.1 source tree without replacing it with the older v1.0 pilot.
+- [ ] Commit the verified `hmi-edge/` source tree on this same branch and run exact-head Mac tests.
+- [ ] Complete browser UI acceptance (responsive dashboard, gauges, power balance, trend ranges, analytics, CSV, stale/error states) against Demo and simulated HMI Push.
+- [ ] Verify Haiwell `Common.Ajax(options)` callback, mapping, units, timestamp, quality and token handling in a disposable native project.
+- [ ] Only after native HMI release, continue Pi board/OS/static-IP/service and physical acceptance.
+
+### Recovery evidence
+
+The prior exact-head Mac run `46492135131` passed simulator backend tests (189/189) and frontend production build, then failed at “Extract and test HMI Edge source bundle” because the XZ archive was corrupt while reading `hmi-edge/tests/test_frontend_contract.py`. The archive was removed from the branch head, but its Git object remains in the parent of `b71a1e9`.
+
+An older Library file named `automatrix-hmi-edge-pilot.zip` was inspected and is the 2026-11-30 12:01 pilot (v1.0-era tree). Do not use it as a replacement for the v2.0.1 source package; it does not contain the newer 18-test HMI Push/analytics/security package.
+
+### Release sequencing
+
+Both lanes may develop and test in parallel. Native Haiwell compile, acceptance and deployment are the first release priority. Pi Edge remains an independent Web UI/historian product and must not share the native HMI database, tasks or source files.
