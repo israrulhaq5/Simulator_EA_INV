@@ -55,6 +55,9 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
+        acl_command = '& icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C'
+        self.assertIn(acl_command, installer)
+        self.assertLess(installer.index(acl_command), installer.index('[System.IO.File]::WriteAllText($configTemp'))
 
 
     def test_windows_python_probe_falls_through_when_launcher_has_no_runtime(self):
