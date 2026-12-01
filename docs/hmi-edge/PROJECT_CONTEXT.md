@@ -70,3 +70,14 @@ The v2.0.1 source package is delivered as `automatrix-hmi-edge-v2.0.1.zip` in th
 - Software/target acceptance: [`hmi-edge/docs/ACCEPTANCE.md`](../../hmi-edge/docs/ACCEPTANCE.md)
 - Implementation plan: [`PLAN.md`](PLAN.md)
 - Current task checklist: [`TODO.md`](TODO.md)
+
+
+## 2026-12-01 — separate native and Pi execution lanes
+
+The native Haiwell project is maintained independently in `israrulhaq5/PV-DG-Haiwell-HMI-only`, including `feat/universal-sqlite-historian-integration`. That branch owns native Haiwell Script Tasks and its native SQLite Historian. This HMI Edge module owns only the separate Pi Web UI and its independent local SQLite historian. Do not mix repositories, task exports, databases or deployment steps.
+
+Both lanes continue in parallel. Native Haiwell Compile/F6, acceptance and deployment have first release priority; Pi software work continues on this branch in parallel, with physical Pi hardware commissioning after native release.
+
+### Source package recovery status
+
+The v2.0.1 archive was removed from the branch head as corrupt, but its Git object is still available at the parent of removal commit `b71a1e9e386aa73d676d809973724ffd5c42bea4` (blob `bfbfb4fc8f1de22e4cbf793555dcc42739b3c05c`). The Mac-only recovery workflow is `.github/workflows/hmi-edge-source-recovery.yml`; run and inspect its artifact before committing any recovered source. Do not substitute the older v1.0 pilot ZIP.
