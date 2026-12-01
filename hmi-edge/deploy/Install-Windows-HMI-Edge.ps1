@@ -162,6 +162,61 @@ function New-StrongToken {
     return [Convert]::ToBase64String($bytes).TrimEnd("=").Replace("+", "-").Replace("/", "_")
 }
 
+function Repair-ExistingDataFileAccess([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
+
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw "Refusing to change permissions on a reparse-point data file: $Path"
+    }
+    if (($item.Attributes -band [System.IO.FileAttributes]::Encrypted) -ne 0) {
+        throw "Existing data file is EFS-encrypted. Preserve its encryption certificate before continuing: $Path"
+    }
+
+    Write-Step ("Repairing direct read access to " + (Split-Path -Leaf $Path) + "...")
+    $takeownOutput = @(& takeown.exe /F $Path /A 2>&1)
+    $takeownExit = $LASTEXITCODE
+    if ($takeownExit -ne 0) {
+        $detail = ($takeownOutput | ForEach-Object { [string]$_ }) -join " "
+        throw "Could not take ownership of existing data file '$Path' (exit $takeownExit): $detail"
+    }
+
+    $resetOutput = @(& icacls.exe $Path /reset /C 2>&1)
+    $resetExit = $LASTEXITCODE
+    if ($resetExit -ne 0) {
+        $detail = ($resetOutput | ForEach-Object { [string]$_ }) -join " "
+        throw "Could not reset the direct ACL on '$Path' (exit $resetExit): $detail. File contents were not changed."
+    }
+
+    $grantOutput = @(& icacls.exe $Path /inheritance:r /grant:r "*S-1-5-18:F" "*S-1-5-32-544:F" /C 2>&1)
+    $grantExit = $LASTEXITCODE
+    if ($grantExit -ne 0) {
+        $detail = ($grantOutput | ForEach-Object { [string]$_ }) -join " "
+        throw "Could not grant SYSTEM and Administrators access to '$Path' (exit $grantExit): $detail. File contents were not changed."
+    }
+
+    $stream = $null
+    try {
+        $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+        $null = $stream.ReadByte()
+    }
+    catch {
+        $readError = $_.Exception.Message
+        $aclText = "unavailable"
+        try { $aclText = (Get-Acl -LiteralPath $Path -ErrorAction Stop).AccessToString } catch {}
+        $takeownDetail = ($takeownOutput | ForEach-Object { [string]$_ }) -join " "
+        $resetDetail = ($resetOutput | ForEach-Object { [string]$_ }) -join " "
+        $grantDetail = ($grantOutput | ForEach-Object { [string]$_ }) -join " "
+        throw ("Direct read verification failed for '$Path'. File contents were not changed. Reason: " + $readError +
+            " ACL: " + $aclText + " takeown: " + $takeownDetail + " icacls reset: " + $resetDetail +
+            " icacls grant: " + $grantDetail)
+    }
+    finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+}
+
 function Get-HttpStatus {
     param(
         [string]$Uri,
@@ -330,6 +385,13 @@ try {
 
     $configPath = Join-Path $DataRoot "config.json"
     $tokenPath = Join-Path $DataRoot "hmi-ingest-token.txt"
+
+    # Folder-level ACL repair is not sufficient when an earlier run left an
+    # individual file with a protected or empty DACL. Repair and prove read
+    # access on each existing file before parsing or preserving its contents.
+    Repair-ExistingDataFileAccess -Path $configPath
+    Repair-ExistingDataFileAccess -Path $tokenPath
+
     if (Test-Path -LiteralPath $configPath) {
         try {
             $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json -ErrorAction Stop
@@ -364,7 +426,6 @@ try {
                     "Reason: " + $preserveError + " Attributes: " + $attributeText + " ACL: " + $aclText)
             }
             Write-Step ("Invalid config preserved and SHA-256 verified as " + (Split-Path -Leaf $quarantinePath) + "; original left intact until replacement.")
-            $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
             $config = Get-Content -LiteralPath (Join-Path $StagingRoot "config.example.json") -Raw | ConvertFrom-Json -ErrorAction Stop
         }
     }
