@@ -449,7 +449,7 @@ def demo_values():
     load = 23.0 + 4.2 * math.sin(t / 71.0) + 2.5 * math.sin(t / 19.0)
     generator = 0.0 if solar > 3 else max(0.0, 5.5 + 1.5 * math.sin(t / 53.0))
     grid = max(-8.0, load - solar - generator)
-    voltage = 230.0 + 2.6 * math.sin(t / 17.0) + 0.6 * math.sin(t / 5.0)
+    voltage = 400.0 + 3.0 * math.sin(t / 17.0) + 0.8 * math.sin(t / 5.0)
     current = max(0.0, load * 1000 / max(1, voltage * 1.732 * 0.92))
     power_factor = min(0.999, max(0.82, 0.94 + 0.025 * math.sin(t / 29.0)))
     frequency = 50.0 + 0.035 * math.sin(t / 23.0)
@@ -458,7 +458,7 @@ def demo_values():
     energy_import = 1250.0 + elapsed * 0.0018
     energy_export = 382.0 + elapsed * 0.00045
     values = {
-        "voltage": (voltage, "V", "Grid Voltage"),
+        "voltage": (voltage, "V", "Average Grid Line Voltage (L-L)"),
         "current": (current, "A", "Grid Current"),
         "active_power": (load, "kW", "Load Power"),
         "frequency": (frequency, "Hz", "Frequency"),

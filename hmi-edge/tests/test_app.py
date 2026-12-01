@@ -278,6 +278,8 @@ class EdgeTests(unittest.TestCase):
                     "generator_power", "load_power", "energy_import", "energy_export"):
             self.assertIn(key, values)
             self.assertTrue(math.isfinite(values[key]["value"]))
+        self.assertGreaterEqual(values["voltage"]["value"], 360.0)
+        self.assertLessEqual(values["voltage"]["value"], 460.0)
 
 
     def test_hmi_ingest_listener_requires_allowlisted_source_and_limits_routes(self):

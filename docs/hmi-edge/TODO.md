@@ -115,3 +115,5 @@ After the push, inspect the Actions run named **HMI Edge source recovery (self-h
 - Existing HMI tags are documented in `hmi-edge/docs/HAIWELL-TAG-MAPPING.md`. The transport script reads `GRID`, `GEN1`, `GEN2`, `INV1`, and `INV2`, but remains disabled until live values/units are verified.
 - Known current HMI address: `192.168.100.139`; Pi currently uses DHCP `192.168.100.152`. Configure a DHCP reservation for the Pi before relying on the endpoint address.
 - Remaining: exact-head Mac CI and browser acceptance; deploy restricted listener; set HMI Push mode/token; verify source values and communication flags; enable 5-second HMI task; verify SQLite, trend/history, stale/partial quality, restart/reboot; final LAN/thermal/power acceptance.
+
+- UI review: corrected demo voltage to 400 V-class three-phase line-to-line values and changed gauge scale to 360–460 V, matching GRID.V12/V23/V31 semantics. Added regression assertions for this range.
