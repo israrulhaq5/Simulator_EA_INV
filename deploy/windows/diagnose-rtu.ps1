@@ -68,6 +68,28 @@ if ($pnpPorts.Count -gt 0) {
     Write-Warning 'No matching COM-port Plug and Play entries were returned.'
 }
 
+$pnpByPort = @{}
+foreach ($pnp in $pnpPorts) {
+    foreach ($portName in $Ports) {
+        if ($pnp.Name -match ('\\(' + [regex]::Escape($portName) + '\\)')) {
+            $pnpByPort[$portName] = $pnp
+        }
+    }
+}
+if ($pnpByPort.ContainsKey('COM3') -and $pnpByPort.ContainsKey('COM4')) {
+    $id3 = [string]$pnpByPort['COM3'].PNPDeviceID
+    $id4 = [string]$pnpByPort['COM4'].PNPDeviceID
+    if ($id3 -and $id4 -and $id3 -ne $id4) {
+        Write-Host 'COM3 and COM4 resolve to different Plug and Play device identities.' -ForegroundColor Green
+    } elseif ($id3 -and $id4) {
+        Write-Warning 'COM3 and COM4 report the same Plug and Play identity; verify whether this is a multi-port/virtual adapter.'
+    } else {
+        Write-Warning 'Both COM ports are listed, but Windows did not expose enough PnP identity data to prove they are separate adapters.'
+    }
+} else {
+    Write-Warning 'Could not compare COM3 and COM4 identities because one or both ports were not found in Plug and Play.'
+}
+
 Write-Host ''
 Write-Host '===== 2. SERIALPORT RUNTIME ENUMERATION =====' -ForegroundColor Cyan
 $portResponse = Invoke-RestMethod -Uri "$BaseUrl/api/v1/simulator/rtu/ports" -Method Get -TimeoutSec 5
