@@ -16,7 +16,7 @@ $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $App = Join-Path $Root 'app'
 $Runtime = Join-Path $Root 'runtime'
 $Node = Join-Path $Runtime 'node.exe'
-$Npm = Join-Path $Runtime 'npm.cmd'
+$NpmCli = Join-Path $Runtime 'node_modules\npm\bin\npm-cli.js'
 $ServiceEnv = Join-Path $Root 'service.env'
 $WrapperExe = Join-Path $Root 'AutomatrixSimulator.exe'
 $WrapperXml = Join-Path $Root 'AutomatrixSimulator.xml'
@@ -50,16 +50,99 @@ $OriginalEnvironment = @{
     SIMULATOR_HOST = [System.Environment]::GetEnvironmentVariable('SIMULATOR_HOST', 'Process')
 }
 
+function ConvertTo-WindowsCommandLineArgument {
+    param([AllowEmptyString()][string]$Value)
+
+    if ($null -eq $Value) {
+        $Value = ''
+    }
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') {
+        return $Value
+    }
+
+    $builder = New-Object System.Text.StringBuilder
+    [void]$builder.Append('"')
+    $backslashes = 0
+
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq [char]92) {
+            $backslashes++
+            continue
+        }
+        if ($character -eq [char]34) {
+            if ($backslashes -gt 0) {
+                [void]$builder.Append(('\' * ($backslashes * 2)))
+            }
+            [void]$builder.Append('\"')
+            $backslashes = 0
+            continue
+        }
+        if ($backslashes -gt 0) {
+            [void]$builder.Append(('\' * $backslashes))
+            $backslashes = 0
+        }
+        [void]$builder.Append($character)
+    }
+
+    if ($backslashes -gt 0) {
+        [void]$builder.Append(('\' * ($backslashes * 2)))
+    }
+    [void]$builder.Append('"')
+    return $builder.ToString()
+}
+
 function Invoke-Native {
     param(
         [string]$Executable,
         [string[]]$Arguments,
-        [string]$Label
+        [string]$Label,
+        [switch]$CaptureOutput
     )
 
-    & $Executable @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Label failed with exit code $LASTEXITCODE."
+    $quotedArguments = @($Arguments | ForEach-Object {
+        ConvertTo-WindowsCommandLineArgument -Value $_
+    })
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $Executable
+    $startInfo.Arguments = [string]::Join(' ', [string[]]$quotedArguments)
+    $startInfo.WorkingDirectory = (Get-Location).Path
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+
+    try {
+        if (-not $process.Start()) {
+            throw "$Label could not be started."
+        }
+
+        # Drain both streams asynchronously so verbose npm/git output cannot deadlock
+        # and native stderr is not converted into terminating NativeCommandError records
+        # by Windows PowerShell 5.1 when ErrorActionPreference is Stop.
+        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+        $stderrTask = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+
+        if (-not $CaptureOutput -and $stdout.Length -gt 0) {
+            Write-Host $stdout -NoNewline
+        }
+        if ($stderr.Length -gt 0) {
+            Write-Host $stderr -ForegroundColor DarkYellow -NoNewline
+        }
+        if ($process.ExitCode -ne 0) {
+            throw ("$Label failed with exit code $($process.ExitCode)." + [Environment]::NewLine + $stderr)
+        }
+
+        if ($CaptureOutput) {
+            return $stdout.TrimEnd([char]13, [char]10)
+        }
+    } finally {
+        $process.Dispose()
     }
 }
 
@@ -559,15 +642,15 @@ try {
     $ApiUrl = "http://127.0.0.1:$ApiPort"
     $UiUrl = 'http://{0}:{1}/simulator' -f $UiHost, $UiPort
 
-    $NodeVersion = (& $Node --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $NodeVersion -ne $RequiredNodeVersion) {
+    $NodeVersion = Invoke-Native -Executable $Node -Arguments @('--version') -Label 'Node.js version check' -CaptureOutput
+    if ($NodeVersion -ne $RequiredNodeVersion) {
         throw "Expected bundled Node.js $RequiredNodeVersion; found $NodeVersion."
     }
 
-    $NpmVersion = (& $Npm --version).Trim()
-    if ($LASTEXITCODE -ne 0) {
-        throw "Unable to read bundled npm version: $NpmVersion."
+    if (-not (Test-Path -LiteralPath $NpmCli -PathType Leaf)) {
+        throw "Bundled npm CLI is missing: $NpmCli."
     }
+    $NpmVersion = Invoke-Native -Executable $Node -Arguments @($NpmCli, '--version') -Label 'npm version check' -CaptureOutput
     $npmMajor = [int]($NpmVersion.Split('.')[0])
     if ($npmMajor -lt $RequiredNpmMajor) {
         throw "Expected npm $RequiredNpmMajor or later; found $NpmVersion."
@@ -588,8 +671,8 @@ try {
     Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'remote', 'add', 'origin', $Repository) -Label 'Git remote setup'
     Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'fetch', '--depth', '1', '--no-tags', 'origin', "refs/heads/$ReleaseBranch") -Label 'Fetch pinned release branch'
 
-    $TargetCommit = (& $git.Source -C $Stage rev-parse FETCH_HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $TargetCommit -notmatch '^[0-9a-f]{40}$') {
+    $TargetCommit = Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'rev-parse', 'FETCH_HEAD') -Label 'Read fetched release commit' -CaptureOutput
+    if ($TargetCommit -notmatch '^[0-9a-f]{40}$') {
         throw 'Unable to resolve the exact deployment commit.'
     }
     if ($TargetCommit -ne $PinnedCommit) {
@@ -597,8 +680,8 @@ try {
     }
 
     Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'checkout', '--detach', $PinnedCommit) -Label 'Checkout pinned release commit'
-    $actualCommit = (& $git.Source -C $Stage rev-parse HEAD).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $PinnedCommit) {
+    $actualCommit = Invoke-Native -Executable $git.Source -Arguments @('-C', $Stage, 'rev-parse', 'HEAD') -Label 'Read checked-out release commit' -CaptureOutput
+    if ($actualCommit -ne $PinnedCommit) {
         throw "Staged source SHA mismatch. Expected $PinnedCommit; got $actualCommit."
     }
 
@@ -615,7 +698,7 @@ try {
     Write-Host 'Installing production backend dependencies...' -ForegroundColor Cyan
     Push-Location (Join-Path $Stage 'backend')
     try {
-        Invoke-Native -Executable $Npm -Arguments @('ci', '--omit=dev', '--no-audit', '--no-fund') -Label 'Backend npm ci'
+        Invoke-Native -Executable $Node -Arguments @($NpmCli, 'ci', '--omit=dev', '--no-audit', '--no-fund') -Label 'Backend npm ci'
     } finally {
         Pop-Location
     }
@@ -632,7 +715,7 @@ try {
     Write-Host 'Building the React production UI...' -ForegroundColor Cyan
     Push-Location (Join-Path $Stage 'frontend')
     try {
-        Invoke-Native -Executable $Npm -Arguments @('ci', '--no-audit', '--no-fund') -Label 'Frontend npm ci'
+        Invoke-Native -Executable $Node -Arguments @($NpmCli, 'ci', '--no-audit', '--no-fund') -Label 'Frontend npm install'
         Invoke-Native -Executable $Npm -Arguments @('run', 'build') -Label 'Frontend production build'
     } finally {
         Pop-Location

@@ -104,6 +104,20 @@ test('invalid simulator TCP ports and bind addresses fail configuration validati
 const windowsUpgradeScript = path.join(repositoryRoot, 'deploy', 'windows', 'upgrade.ps1');
 const windowsDeploymentReadme = path.join(repositoryRoot, 'deploy', 'windows', 'README.md');
 
+test('Windows upgrade safely captures native stdout and stderr under Windows PowerShell 5.1', () => {
+  const source = readFileSync(windowsUpgradeScript, 'utf8');
+  assert.ok(source.includes('function ConvertTo-WindowsCommandLineArgument'));
+  assert.ok(source.includes('$startInfo.RedirectStandardOutput = $true'));
+  assert.ok(source.includes('$startInfo.RedirectStandardError = $true'));
+  assert.ok(source.includes('ReadToEndAsync()'));
+  assert.ok(source.includes('$process.WaitForExit()'));
+  assert.ok(source.includes('native stderr is not converted into terminating NativeCommandError'));
+  assert.ok(source.includes("$NpmCli = Join-Path $Runtime 'node_modules\\npm\\bin\\npm-cli.js'"));
+  assert.ok(source.includes("Invoke-Native -Executable $Node -Arguments @($NpmCli, 'ci'"));
+  assert.ok(!source.includes('& $Executable @Arguments'));
+  assert.ok(!source.includes("$Npm = Join-Path $Runtime 'npm.cmd'"));
+});
+
 test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.equal(existsSync(windowsUpgradeScript), true);
   const source = readFileSync(windowsUpgradeScript, 'utf8');
