@@ -97,9 +97,11 @@ PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. T
 
 ## Haiwell tag context
 
-The integration template references the existing groups GRID, GEN1, GEN2, INV1, and INV2, including _commStatus. It mirrors the existing TotalLoadCalculation formula and does not write to meters, inverters or HMI variables.
+The native project exports were reconciled against the integration template. Actual groups are CONFIG, external Wapda and Gen, internal GRID and GEN, external INV1–INV6, and internal INV_DATA. One-analyzer routing uses Wapda.TARIFF_STATUS to select GRID or GEN; two-analyzer routing maps Wapda to GRID and Gen to GEN. The native TotalLoadCalculation sums GRID.PT + GEN.PT + INV_DATA.INV1_P…INV6_P.
 
-The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md). Verify live values and engineering units before enabling the script.
+The template now follows those group names and does not use the obsolete GEN1/GEN2 external-group assumption. Meter engineering values are read from GRID/GEN without a second scale. Inverter values remain blocked by INVERTER_MAPPING_CONFIRMED=false because the current Inv_Mov scale profiles are explicitly provisional. HMI_MAPPING_CONFIRMED also remains false until live meter units and firmware callback behavior are checked.
+
+The full source table, routing logic, metric mapping and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md).
 
 ## Native Haiwell work is a separate lane
 
@@ -130,4 +132,4 @@ The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MA
 
 ## Documentation contract-test follow-up — 2026-12-01
 
-A regression test was added to keep the root README, project context, plan, TODO and Drive inventory linked and aligned. The first run exposed only a wording mismatch in the new assertion; the assertion was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. The exact-head HMI Edge workflow for that test-fix commit is queued on the self-hosted Mac: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). The current branch has only subsequent documentation updates after that test-fix commit; do not mark the new documentation contract as CI-accepted until the run passes.
+The earlier documentation-only exact-head runs were cancelled by newer pushes. The current integration correction adds an ES3 syntax check and a Node runtime matrix for one/two analyzer routing, six inverters, provisional-scale gating, offline quality and no-zero substitution. Do not mark this change accepted until its exact-head self-hosted Mac checks pass.
