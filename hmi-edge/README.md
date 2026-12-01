@@ -59,6 +59,8 @@ Requirements: Python 3.9+; the application uses the Python standard library.
 
     cd hmi-edge
     bash test.sh
+    node --check web/HAIWELL_AJAX_INTEGRATION.js
+    node tests/haiwell_integration.test.cjs
     bash run_local.sh
 
 Local demo defaults to loopback port 8080. The Modbus bench uses its own local simulator/port. Do not run the local default listener on the Windows Simulator host where port 8080 is already occupied; use an isolated machine or set the local admin port explicitly.
@@ -88,4 +90,4 @@ The live Windows installation was verified on 2026-12-01. The actual Haiwell HMI
 - Never commit or log the HMI API token.
 
 
-A new repository README/context/plan/TODO contract test was added after that baseline. Its first run failed only on assertion wording; the fix is queued for self-hosted Mac verification in [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765).
+The earlier documentation-only run 46671416765 was cancelled by newer pushes. The current native-tag correction adds exact source mapping plus an ES3 syntax and runtime matrix. Treat it as software-verified only after its exact-head self-hosted Mac CI passes; field acceptance still requires the real Haiwell panel.
