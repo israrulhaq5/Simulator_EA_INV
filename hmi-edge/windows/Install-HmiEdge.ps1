@@ -25,6 +25,7 @@ $LegacyTokenExisted = $false
 $LegacyTokenBytes = $null
 $PreviousConfigMode = 'demo'
 $PreviousConfigTokenLength = 0
+$InvalidConfigPath = $null
 $OldConfigExisted = $false
 $OldConfigBytes = $null
 $OldEnvironmentExisted = $false
@@ -215,15 +216,234 @@ try {
     }
 
     if ($OldConfigExisted) {
-        $Config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        try {
+            $Config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if (-not $Config) { throw 'Existing HMI Edge configuration is empty.' }
+        }
+        catch {
+            $InvalidConfigPath = Join-Path $DataDirectory ('config.json.invalid.' + (Get-Date -Format 'yyyyMMddHHmmssfff'))
+            Copy-Item -LiteralPath $ConfigPath -Destination $InvalidConfigPath
+            Write-Warning ('Existing HMI Edge config was malformed and copied to ' + $InvalidConfigPath + '; the original will be replaced only after the old service is stopped.')
+            $Config = Get-Content -LiteralPath (Join-Path $SourceRoot 'config.example.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+        }
     }
     else {
-        $Config = Get-Content -LiteralPath (Join-Path $SourceRoot 'config.example.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $Config = Get-Content -LiteralPath (Join-Path $SourceRoot 'config.example.json') -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
     }
     if (-not $Config) { throw 'HMI Edge configuration could not be parsed.' }
     $PreviousConfigMode = [string]$Config.mode
     $PreviousConfigTokenLength = ([string]$Config.ingest_token).Length
     $Token = [string]$Config.ingest_token
+    if (($Token.Length -lt 43 -or $Token.Length -gt 128) -and $LegacyTokenExisted) {
+        $LegacyToken = [System.Text.Encoding]::UTF8.GetString($LegacyTokenBytes).Trim()
+        if ($LegacyToken -match '^[A-Za-z0-9_-]{43,128}
+    $Config.mode = 'hmi_push'
+    $Config.ingest_token = $Token
+    $ConfigJson = $Config | ConvertTo-Json -Depth 30
+    $EnvironmentLines = @(
+        'AUTOMATRIX_BIND=127.0.0.1',
+        'AUTOMATRIX_PORT=18080',
+        'AUTOMATRIX_HMI_INGEST_BIND=0.0.0.0',
+        'AUTOMATRIX_HMI_INGEST_PORT=8081',
+        'AUTOMATRIX_HMI_INGEST_ALLOWED_IPS=127.0.0.1,192.168.100.139',
+        'AUTOMATRIX_HMI_VIEW_BIND=0.0.0.0',
+        'AUTOMATRIX_HMI_VIEW_PORT=8082',
+        'AUTOMATRIX_HMI_VIEW_ALLOWED_IPS=127.0.0.1,192.168.100.139',
+        'AUTOMATRIX_HMI_VIEW_FRAME_ANCESTORS=http://192.168.100.139',
+        ('AUTOMATRIX_DATA_DIR=' + $DataDirectory),
+        'AUTOMATRIX_REQUIRE_CONFIG=1',
+        'PYTHONUNBUFFERED=1',
+        'PYTHONDONTWRITEBYTECODE=1'
+    )
+    Write-Host '[5/9] Backing up current application code and stopping only the HMI Edge service...'
+    if (Test-Path -LiteralPath $BackupRoot) { Remove-Item -LiteralPath $BackupRoot -Recurse -Force }
+    New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
+    if (Test-Path -LiteralPath $InstallRoot) {
+        Get-ChildItem -LiteralPath $InstallRoot -Force | Where-Object { $_.Name -ne 'Data' } | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $BackupRoot -Recurse -Force
+        }
+    }
+    if ($LegacyTaskExisted) {
+        Write-Host 'Disabling the previous Task Scheduler supervisor; the native Windows service will own startup.'
+        if ($LegacyTaskWasRunning) {
+            Stop-ScheduledTask -TaskName $LegacyTaskName -ErrorAction SilentlyContinue
+        }
+        if ($LegacyTaskWasEnabled) {
+            Disable-ScheduledTask -TaskName $LegacyTaskName | Out-Null
+        }
+        $legacyDeadline = (Get-Date).AddSeconds(30)
+        while ((Get-Date) -lt $legacyDeadline) {
+            $legacyPorts = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in @(18080, 8081, 8082) })
+            if ($legacyPorts.Count -eq 0) { break }
+            Start-Sleep -Seconds 1
+        }
+    }
+    if ($HadService -and $OldServiceWasRunning) {
+        Stop-Service -Name $ServiceName -Force
+        (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    }
+
+    $Occupied = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in @(18080, 8081, 8082) })
+    if ($Occupied.Count -gt 0) {
+        $summary = ($Occupied | ForEach-Object { '{0}:{1} PID {2}' -f $_.LocalAddress, $_.LocalPort, $_.OwningProcess }) -join '; '
+        throw ('A required Historian port is already occupied by another process: ' + $summary)
+    }
+
+    # The old HMI Edge service is stopped before switching away from DEMO.
+    if ($InvalidConfigPath -and (Test-Path -LiteralPath $ConfigPath)) {
+        # The old service is stopped now. Keep the quarantined original in Data,
+        # then replace only the malformed active config with the clean HMI Push config.
+        Remove-Item -LiteralPath $ConfigPath -Force
+    }
+    [System.IO.File]::WriteAllText($ConfigPath, $ConfigJson, ([System.Text.UTF8Encoding]::new($false)))
+    [System.IO.File]::WriteAllLines($EnvironmentPath, [string[]]$EnvironmentLines, [System.Text.Encoding]::ASCII)
+
+    Write-Host '[6/9] Installing application files without replacing the persistent Data directory...'
+    if (-not (Test-Path -LiteralPath $InstallRoot)) { New-Item -ItemType Directory -Path $InstallRoot -Force | Out-Null }
+    $CodeSwapped = $true
+    Get-ChildItem -LiteralPath $InstallRoot -Force | Where-Object { $_.Name -ne 'Data' } | ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName -Recurse -Force
+    }
+    Copy-Item -Path (Join-Path $StageRoot '*') -Destination $InstallRoot -Recurse -Force
+
+    $InstalledServiceExe = Join-Path $InstallRoot 'windows\service-host.exe'
+    $InstalledApp = Join-Path $InstallRoot 'app.py'
+    $InstalledEnvironment = Join-Path $DataDirectory 'service.env'
+    $LogDirectory = Join-Path $DataDirectory 'Logs'
+    $BinaryPath = '"' + $InstalledServiceExe + '" "' + $PythonExe + '" "' + $InstalledApp + '" "' + $InstalledEnvironment + '" "' + $LogDirectory + '"'
+
+    if ($HadService) {
+        Invoke-Sc @('config', $ServiceName, ('binPath= ' + $BinaryPath), 'start= auto', ('obj= ' + $ServiceSid), 'password= ""')
+    }
+    else {
+        Invoke-Sc @('create', $ServiceName, ('binPath= ' + $BinaryPath), 'start= auto', ('obj= ' + $ServiceSid), 'password= ""')
+        $ServiceCreated = $true
+    }
+    Invoke-Sc @('sidtype', $ServiceName, 'unrestricted')
+    Invoke-Sc @('failure', $ServiceName, 'reset= 86400', 'actions= restart/5000/restart/10000/restart/30000')
+    Invoke-Sc @('failureflag', $ServiceName, '1')
+    Invoke-Sc @('description', $ServiceName, 'Automatrix HMI Edge historian with isolated HMI Push and read-only WebView listeners.')
+
+    Write-Host '[7/9] Applying least-privilege filesystem permissions and scoped firewall rules...'
+    Invoke-Icacls @($InstallRoot, '/inheritance:r')
+    $ReadAce = $ServiceSid + ':(OI)(CI)(RX)'
+    Invoke-Icacls @($InstallRoot, '/grant:r', '*S-1-5-18:(OI)(CI)(F)', '*S-1-5-32-544:(OI)(CI)(F)', $ReadAce, '/T', '/C')
+    Invoke-Icacls @($DataDirectory, '/inheritance:r')
+    $ModifyAce = $ServiceSid + ':(OI)(CI)(M)'
+    Invoke-Icacls @($DataDirectory, '/grant:r', '*S-1-5-18:(OI)(CI)(F)', '*S-1-5-32-544:(OI)(CI)(F)', $ModifyAce, '/T', '/C')
+
+    $PythonHome = Split-Path -Parent $PythonExe
+    if ($PythonHome -notlike ($env:WINDIR + '*')) {
+        # A per-user Python install may sit below a profile path. Grant only
+        # traverse rights on its ancestors and read/execute on the Python tree.
+        $PythonAncestor = Split-Path -Parent $PythonHome
+        while ($PythonAncestor -and $PythonAncestor -ne [System.IO.Path]::GetPathRoot($PythonAncestor)) {
+            Invoke-Icacls @($PythonAncestor, '/grant', ($ServiceSid + ':(X)'))
+            $PythonAncestor = Split-Path -Parent $PythonAncestor
+        }
+        $PythonAce = $ServiceSid + ':(OI)(CI)(RX)'
+        Invoke-Icacls @($PythonHome, '/grant', $PythonAce, '/T', '/C')
+    }
+
+    if (-not (Get-Command 'New-NetFirewallRule' -ErrorAction SilentlyContinue)) {
+        throw 'Windows Firewall PowerShell cmdlets are unavailable; refusing to expose the HMI listeners without scoped rules.'
+    }
+    Get-NetFirewallRule -Group $FirewallGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName 'Automatrix HMI Edge - HMI Push 8081' -Group $FirewallGroup -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8081 -RemoteAddress '192.168.100.139' -Profile Any | Out-Null
+    New-NetFirewallRule -DisplayName 'Automatrix HMI Edge - Read-only WebView 8082' -Group $FirewallGroup -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8082 -RemoteAddress '192.168.100.139' -Profile Any | Out-Null
+
+    Write-Host '[8/9] Enabling and starting the automatic Windows service...'
+    Set-Service -Name $ServiceName -StartupType Automatic
+    Start-Service -Name $ServiceName
+    (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+    Wait-ForHmiHealth
+
+    Write-Host '[9/9] Running live listener, firewall, SQLite and Simulator-preservation acceptance...'
+    # Remove the legacy duplicate before acceptance; the catch path restores it if any check fails.
+    if (Test-Path -LiteralPath $LegacyTokenPath) { Remove-Item -LiteralPath $LegacyTokenPath -Force }
+    & (Join-Path $PSScriptRoot 'Test-WindowsDeployment.ps1') -PythonExe $PythonExe -DataDirectory $DataDirectory -ServiceName $ServiceName
+
+    if (Test-Path -LiteralPath $StageRoot) { Remove-Item -LiteralPath $StageRoot -Recurse -Force }
+    Write-Host 'Legacy Task Scheduler supervisor is disabled; AutomatrixHmiEdge Windows service owns startup.'
+    Write-Host ''
+    Write-Host 'WINDOWS_HMI_EDGE_INSTALL=PASS'
+    Write-Host ('INSTALL_PATH=' + $InstallRoot)
+    Write-Host ('DATA_PATH=' + $DataDirectory)
+    Write-Host ('SERVICE=' + $ServiceName + ' (Automatic, NT SERVICE virtual account)')
+    Write-Host 'HMI_WEBVIEW_URL=http://192.168.100.189:8082/'
+    Write-Host ('HMI_PUSH_TOKEN=' + $Token)
+    Write-Host 'The token is printed only to this interactive deployment output; it is not written to service logs or Git.'
+    Write-Host 'The actual Haiwell WebView must still be opened on the HMI for final panel acceptance.'
+}
+catch {
+    $Failure = $_
+    Write-Warning ('Installation failed; attempting rollback: ' + $Failure.Exception.Message)
+    try {
+        if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
+            Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
+        }
+        if ($HadService) {
+            if ($CodeSwapped) { Restore-PreviousCode }
+            Restore-Bytes -Path (Join-Path $DataDirectory 'config.json') -Bytes $OldConfigBytes -Existed $OldConfigExisted
+            Restore-Bytes -Path (Join-Path $DataDirectory 'service.env') -Bytes $OldEnvironmentBytes -Existed $OldEnvironmentExisted
+            Restore-Bytes -Path $LegacyTokenPath -Bytes $LegacyTokenBytes -Existed $LegacyTokenExisted
+            $OldStartArg = switch ($OldService.StartMode) {
+                'Auto' { 'auto' }
+                'Manual' { 'demand' }
+                'Disabled' { 'disabled' }
+                default { 'auto' }
+            }
+            Invoke-Sc @('config', $ServiceName, ('binPath= ' + $OldService.PathName), ('start= ' + $OldStartArg), ('obj= ' + $OldService.StartName), 'password= ""')
+            if ($OldServiceWasRunning) {
+                Start-Service -Name $ServiceName
+                (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+            }
+        }
+        else {
+            if ($ServiceCreated) {
+                Invoke-Sc @('delete', $ServiceName)
+            }
+            if ($CodeSwapped) {
+                $PreviousFiles = @(Get-ChildItem -LiteralPath $BackupRoot -Force -ErrorAction SilentlyContinue)
+                if ($PreviousFiles.Count -gt 0) {
+                    Restore-PreviousCode
+                }
+                else {
+                    Get-ChildItem -LiteralPath $InstallRoot -Force | Where-Object { $_.Name -ne 'Data' } | ForEach-Object {
+                        Remove-Item -LiteralPath $_.FullName -Recurse -Force
+                    }
+                }
+            }
+            Restore-Bytes -Path (Join-Path $DataDirectory 'config.json') -Bytes $OldConfigBytes -Existed $OldConfigExisted
+            Restore-Bytes -Path (Join-Path $DataDirectory 'service.env') -Bytes $OldEnvironmentBytes -Existed $OldEnvironmentExisted
+            Restore-Bytes -Path $LegacyTokenPath -Bytes $LegacyTokenBytes -Existed $LegacyTokenExisted
+            Get-NetFirewallRule -Group $FirewallGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+        }
+        if ($LegacyTaskExisted) {
+            $restoredPorts = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in @(18080, 8081, 8082) })
+            if (-not $HadService -and $restoredPorts.Count -eq 0 -and $PreviousConfigMode -eq 'hmi_push' -and $PreviousConfigTokenLength -ge 43) {
+                if ($LegacyTaskWasEnabled) { Enable-ScheduledTask -TaskName $LegacyTaskName | Out-Null }
+                if ($LegacyTaskWasRunning) {
+                    $restoredTask = Get-ScheduledTask -TaskName $LegacyTaskName -ErrorAction SilentlyContinue
+                    if ($restoredTask -and $restoredTask.State -ne 'Running') {
+                        Start-ScheduledTask -TaskName $LegacyTaskName
+                    }
+                }
+            }
+            else {
+                Disable-ScheduledTask -TaskName $LegacyTaskName -ErrorAction SilentlyContinue | Out-Null
+                Write-Warning 'The previous task was left disabled because rollback would risk duplicate listeners or DEMO samples; the native service or a manual safe recovery must be used.'
+            }
+        }
+    }
+    catch {
+        Write-Warning ('Automatic rollback encountered an additional error: ' + $_.Exception.Message)
+    }
+    if (Test-Path -LiteralPath $StageRoot) { Remove-Item -LiteralPath $StageRoot -Recurse -Force -ErrorAction SilentlyContinue }
+    throw $Failure
+}
+) { $Token = $LegacyToken }
+    }
     if ($Token.Length -lt 43 -or $Token.Length -gt 128) { $Token = New-HmiToken }
     $Config.mode = 'hmi_push'
     $Config.ingest_token = $Token

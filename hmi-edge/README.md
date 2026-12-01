@@ -76,7 +76,7 @@ The service environment uses the required `AUTOMATRIX_*` values, including `AUTO
 
 ### Token, database and acceptance
 
-The installer sets `mode=hmi_push`, preserves any existing valid HMI token, or generates a new 48-byte cryptographically random token. It stores the token only in `Data\config.json`, never in Git, the service environment file, or service logs. The token is printed once in the interactive SSH deployment output for the owner to configure in the native Haiwell script; keep that output private. A legacy duplicate token file is removed after successful migration.
+The installer sets `mode=hmi_push`, preserves any existing valid HMI token (including the legacy token file when the JSON config is malformed), or generates a new 48-byte cryptographically random token. A malformed existing config is copied to `Data\config.json.invalid.<timestamp>` and replaced only after the previous service is stopped; rollback restores the original bytes. The active token is stored only in `Data\config.json`, never in Git, the service environment file, or service logs. The token is printed once in the interactive SSH deployment output for the owner to configure in the native Haiwell script; keep that output private. A legacy duplicate token file is removed after successful migration.
 
 No synthetic DEMO samples are written to the production historian. A fresh database reports that it is waiting for the first HMI payload. The old Pi database is not copied or migrated, and the existing Windows Data directory is never replaced during upgrade.
 
