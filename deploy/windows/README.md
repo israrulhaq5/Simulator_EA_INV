@@ -25,7 +25,7 @@ The deployment branch contains the upgrade script. It fetches the dedicated rele
 - Service entry point: `windows-host.js`
 - Application directory: `C:\ProgramData\Automatrix\Simulator\app`
 - Bundled runtime: `runtime\node.exe` — Node.js `v22.23.5`
-- Bundled npm: `runtime\npm.cmd` — npm 10+
+- Bundled npm CLI: `runtime\node_modules\npm\bin\npm-cli.js` — npm 10+
 - Persistent SQLite database: `data\zero-export.sqlite`
 - Dashboard: `http://192.168.100.189:8080/simulator`
 - Backend API: `127.0.0.1:3001` only
