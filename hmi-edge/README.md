@@ -33,6 +33,7 @@ Browser access:
 
       $u='https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/6f1e81fdd775f32227f08713ad679d07581bc6a6/hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1'
       $p=Join-Path $env:TEMP 'Authorize-HMI-WebView-Client.ps1'
+      [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
       Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
       & $p -ClientIP 192.168.100.75
 
