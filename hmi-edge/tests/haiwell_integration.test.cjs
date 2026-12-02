@@ -190,6 +190,16 @@ test('meter engineering values pass through without a second scale', () => {
   assert.equal(result.payload.values.grid_power.value, 123.456);
 });
 
+test('production push sends explicit UTF-8 Content-Length and raw JSON body', () => {
+  const input = fixture();
+  const result = run(input, false, false);
+  assert.equal(result.request.headers['Content-Length'], String(Buffer.byteLength(result.request.data, 'utf8')));
+  assert.equal(result.request.headers['Content-Type'], 'application/json; charset=UTF-8');
+  assert.equal(result.request.headers.Connection, 'close');
+  assert.equal(result.request.headers['X-API-Key'], 'unit-test-token-0123456789');
+  assert.equal(result.payload.values.grid_power.value, 120);
+});
+
 test('source contract uses native groups and contains no stale GEN1/GEN2 group references', () => {
   assert.match(source, /\$Wapda\._commStatus/);
   assert.match(source, /\$Gen\._commStatus/);
