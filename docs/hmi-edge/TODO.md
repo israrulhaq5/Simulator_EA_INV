@@ -1,6 +1,6 @@
 # Automatrix HMI Edge — Live TODO and Acceptance Checklist
 
-Last updated: 2026-12-01  
+Last updated: 2026-12-02  
 Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 
 ## Completed — source, application and CI
@@ -16,6 +16,8 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Current PR browser acceptance PASS on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140); the run also identified Mac browser source IP 192.168.100.75 and reproduced the expected 403 allowlist denial.
 - [x] Exact-head Simulator Backend CI PASS: [run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 - [x] PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
+- [x] PR #46 merged to orange-pi/sqlite at da35ce735069eae01e4797d92cbe405314807b06.
+- [x] PR #46 exact-head backend/browser CI and post-merge backend/browser CI passed: runs 46814192633, 46814192599, 46814409523 and 46814409578.
 
 ## Completed — Windows host deployment
 
