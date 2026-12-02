@@ -31,7 +31,7 @@ Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2
 - [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully; changing values appeared in adapter logs and JSON payload generation (262–263 bytes). This is a test probe, not a production map.
 - [ ] Obtain explicit native HMI AIO compile result/log for the current Drive project revision. `.hwdev` and `.hwrun` files exist, but their presence alone does not prove compile success.
 - [ ] Confirm the actual production HMI AIO variable names, types and engineering units; bind only those in `HMI_AIO_NATIVE_ADAPTER.readSnapshot()`.
-- [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears in SQLite/dashboard.
+- [ ] Verify the first real HMI Push payload is authenticated, accepted by Edge and visible in SQLite/dashboard.
 - [ ] Enable the 5-second cyclic task only after the first real payload is verified and owner approves.
 
 ## Deferred — Historian phase
