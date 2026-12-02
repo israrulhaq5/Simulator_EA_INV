@@ -213,43 +213,36 @@ class FrontendContractTests(unittest.TestCase):
         self.assertNotIn("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS =", helper)
         self.assertNotIn("Enable-NetFirewallProfile", helper)
 
-    def test_haiwell_push_template_matches_native_pv_dg_tag_contract(self):
+    def test_haiwell_push_template_matches_generic_hmi_aio_contract(self):
         script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
         documented = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
         mapping = (ROOT / "docs" / "HAIWELL-TAG-MAPPING.md").read_text(encoding="utf-8")
         module_readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        contract = (ROOT / "docs" / "HMI-AIO-EDGE-CONTRACT.md").read_text(encoding="utf-8")
         self.assertEqual(script, documented)
         self.assertIn("127.0.0.1:8082", module_readme)
         self.assertIn("192.168.100.139", module_readme)
+        self.assertIn("HMI AIO integration (contract v1.0)", module_readme)
         for required in (
-            "var HMI_MAPPING_CONFIRMED = false;",
-            "var INVERTER_MAPPING_CONFIRMED = false;",
-            "var ENERGY_MAPPING_CONFIRMED = false;",
-            "ENERGY_MAPPING_CONFIRMED === true",
-            "$CONFIG.ANALYZER",
-            "$Wapda.TARIFF_STATUS",
-            "$Wapda._commStatus",
-            "$Gen._commStatus",
-            "$GRID.PT",
-            "$GEN.PT",
-            "$INV_DATA.INV1_P",
-            "$INV_DATA.INV6_P",
-            "INV_DATA.INV1_Data_Valid",
-            "Grid_IMP",
-            "Grid_EXP",
+            "var EDGE_PUSH_ENABLED = false;",
+            "var EDGE_MAPPING_CONFIRMED = false;",
+            'payload.schema_version = "1.0";',
+            "var HMI_AIO_NATIVE_ADAPTER = {",
+            "readSnapshot: function ()",
+            "return null;",
+            "EDGE_MAX_RETRIES = 2",
+            "payload.values = values;",
             "Common.Ajax(options)",
-            '"Content-Length": String(jsonBytes)',
-            "function utf8ByteLength(value)",
-            "options.data = jsonBody",
+            '"Content-Length": String(edgeUtf8ByteLength(body))',
+            "options.data = body",
         ):
             self.assertIn(required, script)
-        self.assertNotRegex(script, r"\$GEN1\.")
-        self.assertNotRegex(script, r"\$GEN2\.")
-        self.assertNotIn("$GRID.E_IMP", script)
-        self.assertNotIn("$GRID.E_EXP", script)
-        self.assertIn("initial provisional scales", mapping)
-        self.assertIn("TARIFF_STATUS", mapping)
-        self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
+        self.assertNotRegex(script, r"\\$(?:CONFIG|Wapda|Gen|GRID|GEN|INV\\d|INV_DATA)")
+        self.assertNotRegex(script, r"\\b(?:TARIFF_STATUS|GEN1_STS|GRID_STS)\\b")
+        self.assertIn("LEGACY REFERENCE ONLY", mapping)
+        self.assertIn("Do not use this mapping in the blank HMI AIO project", mapping)
+        self.assertIn("schema_version", contract)
+        self.assertIn("HMI_AIO_NATIVE_ADAPTER.readSnapshot()", contract)
 
     def test_haiwell_combined_diagnostic_posts_raw_json_with_explicit_content_length(self):
         diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
