@@ -3,7 +3,7 @@
 Last updated: 2026-12-02  
 Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite  
 Current handoff: [WORKING-STATE.md](WORKING-STATE.md)  
-Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`
+Latest backend-verified branch head: `15d6956d902770702c96cad51f5c43af89d58243`; latest HMI Edge subtree head: `a35a6d3059bd14d2acf51aefd4963520afcd76f1`
 
 ## OWNER SCOPE LOCK — 2026-12-02
 
@@ -26,7 +26,7 @@ Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2
 - [x] Parse HTTP status codes returned in Haiwell error-string and error-object callbacks; HTTP 400/401 are terminal, while 408/429/503 remain retryable within the bounded retry policy.
 - [x] Add terminal rejection logging without exposing token, payload or raw response.
 - [x] Keep the downloadable docs script byte-identical to the active web script and enforce this with a regression test.
-- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`: [Backend CI 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371); [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302); [browser artifact 15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
+- [x] Latest exact-head self-hosted Mac Backend CI PASS on branch head `15d6956d902770702c96cad51f5c43af89d58243`: [Backend 46864973555](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864973555). Latest Chromium browser acceptance PASS on HMI Edge subtree head `a35a6d3059bd14d2acf51aefd4963520afcd76f1`: [Browser 46864861557](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557), artifact [15594348776](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557/artifacts/15594348776).
 - [x] Provide the exact [HMI AIO script](../../hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js), [contract and local import/compile steps](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
 - [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully; changing values appeared in adapter logs and JSON payload generation (262–263 bytes). This is a test probe, not a production map.
 - [ ] Obtain explicit native HMI AIO compile result/log for the current Drive project revision. `.hwdev` and `.hwrun` files exist, but their presence alone does not prove compile success.
@@ -49,7 +49,7 @@ Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2
 - [x] Dedicated HMI ingest-only and read-only WebView listeners.
 - [x] Token authentication, source-IP allowlists, read-only WebView and browser security headers.
 - [x] Generic HMI AIO integration uses Common.Ajax(options), EDGE_PUSH_ENABLED=false and EDGE_MAPPING_CONFIRMED=false; native adapter is unbound by design.
-- [x] Latest exact-head self-hosted Mac Backend CI and Chromium browser acceptance PASS on commit 36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2: [Backend 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371), [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302), artifact [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
+- [x] Latest exact-head self-hosted Mac Backend CI PASS on branch head `15d6956d902770702c96cad51f5c43af89d58243`: [Backend 46864973555](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864973555). Latest Chromium browser acceptance PASS on HMI Edge subtree head `a35a6d3059bd14d2acf51aefd4963520afcd76f1`: [Browser 46864861557](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557), artifact [15594348776](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557/artifacts/15594348776).
 - [x] Backend verification: HMI Edge Python tests 33/33 PASS; 21-case Haiwell ES3/runtime matrix PASS; frontend production build PASS.
 - [x] Chromium verification: dashboard navigation, charts, trends, analytics, CSV, mobile viewport and browser-error checks PASS.
 - [x] PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201.

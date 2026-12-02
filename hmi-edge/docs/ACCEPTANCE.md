@@ -9,10 +9,10 @@ Current handoff: [WORKING-STATE.md](../../docs/hmi-edge/WORKING-STATE.md)
 - [x] Python compilation and HMI Edge unit/API tests passed on the PR #44 merge baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 - [x] Disposable HMI Push authentication, duplicate protection and SQLite integrity smoke tests pass.
 - [x] Chromium browser acceptance passes for dashboard navigation, charts, trends and analytics.
-- [x] Latest exact-head self-hosted Mac Backend CI: [46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371) on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`.
-- [x] Latest exact-head Chromium browser acceptance: [46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302) on the same SHA.
+- [x] Latest self-hosted Mac Backend CI: [46864973555](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864973555) PASS on branch head `15d6956d902770702c96cad51f5c43af89d58243`.
+- [x] Latest HMI Edge Chromium browser acceptance: [46864861557](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557) PASS on HMI Edge subtree head `a35a6d3059bd14d2acf51aefd4963520afcd76f1`.
 - [x] HMI Edge Python suite 33/33 PASS; 21-case Haiwell ES3/runtime matrix PASS; frontend production build PASS.
-- [x] Browser evidence artifact: [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
+- [x] Browser evidence artifact: [15594348776](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46864861557/artifacts/15594348776).
 
 ## Windows host acceptance — reported PASS
 
