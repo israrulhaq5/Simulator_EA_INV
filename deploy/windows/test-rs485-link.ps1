@@ -95,26 +95,48 @@ function Invoke-ReadTest {
     $readQuantity = if ($Fc -eq 3) { $HoldingQuantity } else { $Quantity }
     $request = New-ReadFrame -Unit $SlaveId -Fc $Fc -Start $readAddress -Count $readQuantity
     $attempts = @()
-    foreach ($mode in @('AUTO_LOW','AUTO_HIGH','MANUAL_HIGH','MANUAL_LOW')) {
-        $txRts = $mode -in @('AUTO_HIGH','MANUAL_HIGH')
+    $directionModes = @(
+        [pscustomobject]@{ Name = 'AUTO_DIRECTION'; Rts = $false; Dtr = $false; Release = 'NONE' },
+        [pscustomobject]@{ Name = 'RTS_ACTIVE_HIGH'; Rts = $true; Dtr = $false; Release = 'RTS' },
+        [pscustomobject]@{ Name = 'RTS_ACTIVE_LOW'; Rts = $false; Dtr = $false; Release = 'RTS' },
+        [pscustomobject]@{ Name = 'DTR_ACTIVE_HIGH'; Rts = $false; Dtr = $true; Release = 'DTR' },
+        [pscustomobject]@{ Name = 'DTR_ACTIVE_LOW'; Rts = $false; Dtr = $false; Release = 'DTR' },
+        [pscustomobject]@{ Name = 'RTS_DTR_ACTIVE_HIGH'; Rts = $true; Dtr = $true; Release = 'BOTH' },
+        [pscustomobject]@{ Name = 'RTS_DTR_ACTIVE_LOW'; Rts = $false; Dtr = $false; Release = 'BOTH' }
+    )
+    foreach ($mode in $directionModes) {
         $before = Get-ProfileState -Base $BaseUrl -Name $Profile
         $bd = $before.busDiagnostics
         $response = [byte[]]@()
         $err = $null
+        $writeCallSucceeded = $false
+        $transmitQueueDrained = $false
         try {
             $Port.DiscardInBuffer()
             $Port.DiscardOutBuffer()
-            $Port.RtsEnable = [bool]$txRts
+            $Port.RtsEnable = [bool]$mode.Rts
+            $Port.DtrEnable = [bool]$mode.Dtr
+            Start-Sleep -Milliseconds 10
             $Port.Write($request,0,$request.Length)
+            $writeCallSucceeded = $true
             $drainEnd = [DateTime]::UtcNow.AddSeconds(2)
             while ($Port.BytesToWrite -gt 0 -and [DateTime]::UtcNow -lt $drainEnd) { Start-Sleep -Milliseconds 5 }
             if ($Port.BytesToWrite -gt 0) { throw 'COM4 transmit buffer did not drain.' }
+            $transmitQueueDrained = $true
             Start-Sleep -Milliseconds 5
-            if ($mode -like 'MANUAL_*') { $Port.RtsEnable = -not [bool]$txRts }
+            switch ($mode.Release) {
+                'RTS' { $Port.RtsEnable = -not [bool]$mode.Rts }
+                'DTR' { $Port.DtrEnable = -not [bool]$mode.Dtr }
+                'BOTH' {
+                    $Port.RtsEnable = -not [bool]$mode.Rts
+                    $Port.DtrEnable = -not [bool]$mode.Dtr
+                }
+            }
             $response = Read-Response -Port $Port -Timeout $ResponseTimeoutMs
         } catch {
             $err = $_.Exception.Message
             try { $Port.RtsEnable = $false } catch { }
+            try { $Port.DtrEnable = $false } catch { }
         }
         Start-Sleep -Milliseconds 50
         $after = Get-ProfileState -Base $BaseUrl -Name $Profile
@@ -129,8 +151,11 @@ function Invoke-ReadTest {
         $last = $null
         if ($null -ne $ad) { $last = $ad.lastFrame }
         $attempts += [pscustomobject]@{
-            Mode = $mode
-            RtsTransmitLevel = if ($txRts) { 'HIGH' } else { 'LOW' }
+            Mode = $mode.Name
+            RtsTransmitLevel = if ($mode.Rts) { 'HIGH' } else { 'LOW' }
+            DtrTransmitLevel = if ($mode.Dtr) { 'HIGH' } else { 'LOW' }
+            WriteCallSucceeded = $writeCallSucceeded
+            TransmitQueueDrained = $transmitQueueDrained
             RequestHex = Format-Hex $request
             ResponseHex = Format-Hex $response
             CrcValid = $crcOk
@@ -162,7 +187,7 @@ function Invoke-ReadTest {
 
 Write-Host ''
 Write-Host '===== DIRECT COM4 -> SIMULATOR COM3 RTU TEST =====' -ForegroundColor Cyan
-Write-Host 'Read-only FC04 and FC03 tests. No COM3 handle, service restart, config change or SQLite write.'
+Write-Host 'Read-only FC04 and FC03 tests; tests auto-direction plus RTS/DTR active-high and active-low. No COM3 handle, service restart, config change or SQLite write.'
 $initial = Get-ProfileState -Base $BaseUrl -Name $Profile
 if ($initial.state -ne 'RUNNING') { throw "RTU profile '$Profile' is not RUNNING." }
 if ($null -eq $initial.settings) { throw "RTU profile '$Profile' has no saved settings." }
@@ -213,7 +238,7 @@ try {
         } else {
             Write-Host "FC$fc NO VALID RESPONSE" -ForegroundColor Red
             foreach ($a in $r.Attempts) {
-                Write-Host "  $($a.Mode): RX +$($a.RXBytesDelta), valid +$($a.ValidFramesDelta), CRC +$($a.InvalidCrcDelta), replies +$($a.RepliesSentDelta), RX [$($a.ResponseHex)]"
+                Write-Host "  $($a.Mode): Write=$($a.WriteCallSucceeded), queueDrained=$($a.TransmitQueueDrained), COM3 RX +$($a.RXBytesDelta), valid +$($a.ValidFramesDelta), CRC +$($a.InvalidCrcDelta), replies +$($a.RepliesSentDelta), response [$($a.ResponseHex)]"
                 if ($a.LastFrame) { Write-Host "  Last frame: $($a.LastFrame.outcome)" }
                 if ($a.Error) { Write-Host "  Error: $($a.Error)" }
             }
@@ -222,6 +247,7 @@ try {
 } finally {
     if ($serial.IsOpen) {
         try { $serial.RtsEnable = $false } catch { }
+        try { $serial.DtrEnable = $false } catch { }
         $serial.Close()
     }
     $serial.Dispose()
