@@ -1,12 +1,40 @@
 # Windows deployment preparation report
 
-**Report date:** 2026-12-01  
+**Report date:** 2026-12-02  
 **Repository:** `israrulhaq5/Simulator_EA_INV`  
 **Deployment branch:** `deploy/simulator-page-20261130`  
-**Pinned application release branch:** `release/windows-simulator-20261201`  
-**Pinned application commit:** `4f1ba7c36c667aad931676672f619519bcb14947`
+**Pinned application release branch:** `release/windows-simulator-20261202`  
+**Pinned application commit:** `8e467e6d427cc39b52868e6bf299aea1ab45b3c3`
 
 ## Verified application source and CI
+
+## Latest RTU diagnostics release — 2026-12-02
+
+PR #45 ([merged](https://github.com/israrulhaq5/Simulator_EA_INV/pull/45)) adds the missing live-wire evidence needed to isolate the Solis FC03/FC04 timeout:
+
+- Exact merge commit: `8e467e6d427cc39b52868e6bf299aea1ab45b3c3`.
+- Exact-head self-hosted Mac CI: [run 46833125366 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46833125366).
+- Backend lint/regression tests, PowerShell AST validation, frontend build and Chromium/Playwright acceptance: PASS.
+- RTU diagnostics now report RX/TX bytes, frames, CRC failures, unknown Slave IDs, replies, Modbus exceptions and serial write errors.
+- Solis fresh RTU setup defaults to 9600 8N1 (Parity None); existing saved settings are preserved.
+- Windows diagnostic script targets the actual loopback API port 3001 (dashboard remains 8080).
+- Immutable release branch: `release/windows-simulator-20261202`, pointing to the exact merge commit above.
+
+The current Windows installation has not yet been upgraded to this diagnostics-enabled release. Its existing request counters cannot distinguish a silent physical link from bytes rejected by CRC; the new release adds the required raw RX and frame counters.
+
+## 2026-12-02 Windows RTU evidence
+
+The owner-provided PowerShell output confirms:
+
+- `AutomatrixSimulator` is Running and Automatic.
+- Backend API `127.0.0.1:3001` is healthy; dashboard listens on 8080 and Modbus TCP on 502.
+- COM3 and COM4 both enumerate through the Windows Plug-and-Play inventory and the application's serialport runtime as FTDI adapters.
+- Solis RTU is Running on COM3 at 9600 8N1 (Parity None), with active Slave IDs 3, 6 and 9.
+- While Modbus Poll was polling COM4, the installed release recorded zero valid RTU requests. The current build does not expose raw RX-byte counters, so this alone cannot prove whether COM3 received bytes that failed framing/CRC.
+- Previous A/B polarity swapping did not resolve the timeout; do not repeat that as the only diagnostic.
+
+Next acceptance after installing the pinned diagnostics release: run `deploy/windows/diagnose-rtu.ps1` with Modbus Poll continuously polling COM4, first FC04 address 2999 quantity 3, then FC03. RX=0 isolates the physical transmit/link path; RX>0 with CRC errors isolates serial framing/signal quality; valid frames and replies move the remaining check to COM4 receive/direction.
+
 
 PR #33 completed the RTU configuration backup/recovery work and was merged. The immutable Windows release branch `release/windows-simulator-20261201` now points to the exact tested merge commit `4f1ba7c36c667aad931676672f619519bcb14947`. The deployment script on `deploy/simulator-page-20261130` pins both this branch and the full SHA, so a moved ref cannot silently change the installed application.
 
@@ -40,7 +68,7 @@ Additional safeguards now include:
 - A `deployment-result.json` written to the timestamped backup directory after successful local Windows acceptance.
 - Caller PowerShell environment variables restored when the upgrade script exits.
 
-The application release is now pinned at `4f1ba7c36c667aad931676672f619519bcb14947` on `release/windows-simulator-20261201`. The deployment script has been updated to fetch this exact branch and reject any SHA mismatch before touching the Windows service or database. The exact merge-commit CI above is green.
+The application release is now pinned at `8e467e6d427cc39b52868e6bf299aea1ab45b3c3` on `release/windows-simulator-20261202`. The deployment script has been updated to fetch this exact branch and reject any SHA mismatch before touching the Windows service or database. The exact merge-commit CI above is green.
 
 ## Current deployment-tooling CI
 
