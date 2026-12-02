@@ -34,7 +34,7 @@ The .hwdev and .hwrun files are proprietary opaque binaries in the available env
 
 The owner-side EDGE_TEST.TestValue probe is a separate confirmed runtime read and local JSON-construction test. It does not establish the final production tag map.
 
-The companion [PROJECT-BASELINE.md](https://docs.google.com/document/d/1DrNccOpt2kixPPyC4Z2X7F0gqJq3P8s3w/edit) from 2026-12-01 records the observed starting shell (Main_display, Web Display object and temporary variable table), states that permanent variable mapping and native compile/download/runtime acceptance were not yet completed, and records the Haiwell warning `LAN access password is empty`. Re-verify the current native project state with the owner; do not infer that warning has been corrected from the later binary modification timestamps.
+The companion [PROJECT-BASELINE.md](https://docs.google.com/document/d/1DrNccOpt2kixPPoDnjGbs_HKvv63E137b/edit) from 2026-12-01 records the observed starting shell (Main_display, Web Display object and temporary variable table), states that permanent variable mapping and native compile/download/runtime acceptance were not yet completed, and records the Haiwell warning `LAN access password is empty`. Re-verify the current native project state with the owner; do not infer that warning has been corrected from the later binary modification timestamps.
 ## Cleanup performed — metadata moves/renames only
 
 1. Moved the loose root test.html into 99_Archive - Scratch Files; the runtime attachment copy and newer WebDisplay test fixture remain in place.
