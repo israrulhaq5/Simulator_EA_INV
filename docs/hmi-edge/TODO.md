@@ -72,6 +72,8 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Add explicit UTF-8 Content-Length and raw JSON string to the POST probe after auditing Edge `_read_json()`; actual Haiwell execution PASS.
 - [x] Harden Edge `_read_json()` to decode bounded chunked POST bodies safely and reject ambiguous framing; regression test verifies token rejection with zero historian writes.
 - [x] Run combined diagnostic on actual Haiwell: GET HTTP 200; tokenless JSON POST HTTP 401; Edge confirmed JSON parsed and missing token rejected; no historian sample accepted.
+- [x] Align the authenticated production HMI push template with the tested transport: raw JSON string, UTF-8 Content-Length, and Connection: close; keep token header separate.
+- [x] Exact-head self-hosted Mac verification for this production framing update: backend tests + frontend build PASS [run 46835217845](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46835217845); browser acceptance PASS [run 46835217377](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46835217377).
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
@@ -113,3 +115,6 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [ ] Next: verify actual EM500 live tags/units, then configure the private token in the native HMI project.
 - [ ] Keep HMI_MAPPING_CONFIRMED false until live meter mapping is verified and owner approves.
 - [ ] Keep inverter and energy gates false until their model scales and energy routing/64-bit counter corrections are accepted.
+
+
+Current field gate: transport/body parsing is accepted, but no authenticated production sample has been accepted. The next work is to import/verify the native tag groups used by the template (CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6, INV_DATA), inspect live EM500 values/units and communication state, configure the private token only in the native HMI project, then obtain owner approval before enabling HMI_MAPPING_CONFIRMED. Keep inverter and energy mapping gates false until their separate scale/routing fixes are accepted.
