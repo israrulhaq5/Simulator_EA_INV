@@ -7,8 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $ServiceName = 'AutomatrixSimulator'
-$ReleaseBranch = 'release/windows-simulator-20261201'
-$PinnedCommit = '4f1ba7c36c667aad931676672f619519bcb14947'
+$ReleaseBranch = 'release/windows-simulator-20261202'
+$PinnedCommit = '8e467e6d427cc39b52868e6bf299aea1ab45b3c3'
 $RequiredNodeVersion = 'v22.23.5'
 $RequiredNpmMajor = 10
 $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
