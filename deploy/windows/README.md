@@ -167,7 +167,7 @@ The output includes COM3/COM4 PnP IDs and adapter VID/PID/serial numbers where a
 
 ## Direct COM4-to-COM3 Modbus master acceptance (preferred)
 
-The passive diagnostic above only observes counters. When RX remains zero, use this active master test instead. It opens COM4 itself, sends real read-only Modbus RTU frames to the simulator on COM3, tries both transient RTS transmit levels (and switches RTS to receive after each write), validates the response CRC, and reads the simulator's RX/frame/CRC/Slave-ID/reply counters.
+The passive diagnostic above only observes counters. When RX remains zero, use this active master test instead. It opens COM4 itself, sends real read-only Modbus RTU frames to the simulator on COM3, tests automatic direction, RTS active-high/active-low, DTR active-high/active-low, and combined RTS+DTR direction-control modes, returning the direction lines to receive after each write, validates the response CRC, and reads the simulator's RX/frame/CRC/Slave-ID/reply counters.
 
 It deliberately does **not** open COM3, stop or restart `AutomatrixSimulator`, change saved serial settings, or write to SQLite. Only FC04 and FC03 read requests are sent; no register writes are performed.
 
@@ -181,7 +181,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force
 & $script -Profile solis -MasterPort COM4 -SlaveId 3 -Address 2999 -Quantity 3
 ~~~
 
-The test reads the actual baud/parity/stop-bit settings from the running Solis RTU profile rather than assuming them. It attempts both RTS transmit levels to cover auto-direction and RTS-controlled USB-RS485 adapters. The JSON evidence is saved under the current user's temporary directory.
+The test reads the actual baud/parity/stop-bit settings from the running Solis RTU profile rather than assuming them. It tries automatic direction plus RTS, DTR, and combined RTS+DTR active-high/active-low transmit modes. This covers common auto-direction and hardware direction-enable wiring without changing saved Windows or simulator settings. The JSON evidence is saved under the current user's temporary directory.
 
 Interpret the result:
 
