@@ -242,14 +242,15 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("TARIFF_STATUS", mapping)
         self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
 
-    def test_haiwell_combined_diagnostic_checks_health_and_posts_object_data(self):
+    def test_haiwell_combined_diagnostic_posts_raw_json_with_explicit_content_length(self):
         diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
         self.assertIn("http://192.168.100.189:8082/api/health", diagnostic)
         self.assertIn("http://192.168.100.189:8081/api/ingest", diagnostic)
         self.assertIn('options.method = "get"', diagnostic)
-        self.assertIn('options.method = "post"', diagnostic)
-        self.assertIn("options.data = payload", diagnostic)
-        self.assertNotIn("options.data = JSON.stringify(payload)", diagnostic)
+        self.assertIn('options.method = "POST"', diagnostic)
+        self.assertIn("options.data = jsonCheck", diagnostic)
+        self.assertIn('"Content-Length": String(jsonBytes)', diagnostic)
+        self.assertIn("jsonBytes = edgeDiagUtf8Length(jsonCheck)", diagnostic)
         self.assertIn('"Content-Type": "application/json; charset=UTF-8"', diagnostic)
         self.assertIn("payload.values = {};", diagnostic)
         self.assertIn('status === "401"', diagnostic)
