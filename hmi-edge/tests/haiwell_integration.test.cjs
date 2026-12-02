@@ -9,6 +9,10 @@ const source = fs.readFileSync(
   path.join(__dirname, '..', 'web', 'HAIWELL_AJAX_INTEGRATION.js'),
   'utf8'
 );
+const downloadCopy = fs.readFileSync(
+  path.join(__dirname, '..', 'docs', 'HAIWELL_AJAX_INTEGRATION.js'),
+  'utf8'
+);
 
 function makeRuntime(options = {}) {
   const requests = [];
@@ -67,6 +71,10 @@ function pass(name, fn) {
   fn();
   process.stdout.write('PASS ' + name + '\n');
 }
+
+pass('dashboard download copy matches the active integration script', () => {
+  assert.equal(downloadCopy, source);
+});
 
 pass('ES3 syntax profile and no legacy PV-DG/native tag references', () => {
   assert.doesNotMatch(source, /\b(?:const|let|class)\b|=>/);
