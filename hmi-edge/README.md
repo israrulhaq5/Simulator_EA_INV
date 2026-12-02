@@ -135,3 +135,11 @@ HMI AIO generic integration v1.0 and callback hardening are committed on `orange
 ### Actual Haiwell transport test — 2026-12-02
 
 Owner executed `web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js` on the native Haiwell panel. GET health returned HTTP 200 (Edge 2.0.1); tokenless JSON POST returned HTTP 401, and the Edge log explicitly confirmed successful JSON parsing followed by missing-token rejection. The transport test is PASS. Live tag mapping, authenticated push, and historian/dashboard verification remain pending.
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](../docs/hmi-edge/LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
