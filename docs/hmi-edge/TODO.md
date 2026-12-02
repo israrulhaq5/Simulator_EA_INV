@@ -11,7 +11,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Assign HMI Edge code and automated tests to a separate coding worker; PMO manages delivery and acceptance.
 - [x] Lock order: Edge first; native Historian phase later.
 - [x] Mark PR #46's CONFIG/Wapda/Gen/GRID/GEN/INV_DATA adapter as legacy PV-DG-specific, not valid for blank HMI AIO.
-- [ ] Replace active HMI AIO integration script with a project-neutral transport and payload contract; do not ask the owner to create legacy PV-DG tags.
+- [x] Replace the active HMI AIO integration script with a project-neutral transport and payload contract; do not ask the owner to create legacy PV-DG tags.
 - [x] Keep existing deployed Edge data/configuration/token and Simulator listeners unchanged; no Windows production state or Simulator service was modified.
 
 ## P0 — ACTIVE: HMI AIO Edge integration
@@ -21,9 +21,12 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Isolate native reads in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default returns null and binds no undefined variables.
 - [x] Preserve verified Common.Ajax(options), explicit UTF-8 Content-Length, token header, 64 KiB payload limit, bounded retry/deduplication and safe error handling.
 - [x] Add deterministic tests for ES3 profile, callbacks, missing/partial values, explicit zero, payload framing, retry bounds, duplicates and legacy-tag absence.
+- [x] Parse HTTP status codes returned in Haiwell error-string callbacks; HTTP 401 is terminal and HTTP 503 remains retryable.
+- [x] Keep the downloadable docs script byte-identical to the active web script and enforce this with a regression test.
 - [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: [Backend CI 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433); [Browser 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430).
 - [x] Provide the exact [HMI AIO script](../../hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js), [contract and local import/compile steps](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
-- [ ] Owner imports the new script into HMI AIO and compiles it locally.
+- [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully on the Haiwell runtime; changing values were reflected in adapter logs and JSON payload generation.
+- [ ] Confirm full native HMI AIO project compile and bind the actual production variable map (the test variable is not a production mapping).
 - [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears on the dashboard.
 - [ ] Enable the 5-second cyclic task only after the first real payload is verified and owner approves.
 
