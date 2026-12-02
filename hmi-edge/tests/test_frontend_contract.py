@@ -232,6 +232,9 @@ class FrontendContractTests(unittest.TestCase):
             "Grid_IMP",
             "Grid_EXP",
             "Common.Ajax(options)",
+            '"Content-Length": String(jsonBytes)',
+            "function utf8ByteLength(value)",
+            "options.data = jsonBody",
         ):
             self.assertIn(required, script)
         self.assertNotRegex(script, r"\$GEN1\.")
