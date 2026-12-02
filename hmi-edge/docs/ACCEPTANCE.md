@@ -1,15 +1,18 @@
 # HMI Edge Acceptance Record
 
-Last reconciled: 2026-12-02  
-Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
+Last reconciled: 2026-12-02 15:09 PKT  
+Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139  
+Current handoff: [WORKING-STATE.md](../../docs/hmi-edge/WORKING-STATE.md)
 
 ## Software and CI
 
 - [x] Python compilation and HMI Edge unit/API tests passed on the PR #44 merge baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 - [x] Disposable HMI Push authentication, duplicate protection and SQLite integrity smoke tests pass.
 - [x] Chromium browser acceptance passes for dashboard navigation, charts, trends and analytics.
-- [x] Exact-head self-hosted Mac workflow: [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
-- [x] Exact-head Simulator Backend CI: [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
+- [x] Latest exact-head self-hosted Mac Backend CI: [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) on `a587b113559f21203ada0f8ae01328ff1e2969c8`.
+- [x] Latest exact-head Chromium browser acceptance: [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) on the same SHA.
+- [x] HMI Edge Python suite 33/33 PASS; Haiwell ES3/runtime matrix PASS; frontend production build PASS.
+- [x] Browser evidence artifact: [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
 
 ## Windows host acceptance — reported PASS
 
@@ -26,25 +29,33 @@ Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
 - [x] Existing Simulator HTTP 8080 and Modbus TCP 502 remained available and untouched.
 - [x] Disposable acceptance samples IDs 1 and 2 plus ten measurement rows were removed with guarded checks.
 
-## Outstanding — not accepted yet
+## Field acceptance — partially verified; production gate remains open
 
-- [ ] Windows Firewall is reported disabled. Enable it and verify effective inbound rules allow TCP 8081/8082 only from 192.168.100.139.
+- [x] Actual Haiwell HMI WebView at 192.168.100.139 renders the read-only dashboard (owner screenshot).
+- [x] Mac Chrome at 192.168.100.189:8082 renders after the exact-IP WebView helper authorized 192.168.100.75 (owner screenshot).
+- [x] Actual Haiwell Common.Ajax GET `/api/health` on 8082 returned HTTP 200.
+- [x] Actual Haiwell tokenless raw-JSON POST `/api/ingest` on 8081 returned HTTP 401 after Edge parsed the body and rejected the missing token; no sample was accepted.
+- [x] Owner-side `EDGE_TEST.TestValue` was read and changing values appeared in adapter logs and JSON payload construction (262–263 bytes). This is a test variable only.
+- [ ] Obtain owner-confirmed successful native HMI AIO compile result/log. Drive currently contains updated `.hwdev` and `.hwrun` binary artifacts, but their presence is not compiler evidence by itself.
+- [ ] Confirm and bind actual production HMI AIO variable names, data types and engineering units. Do not infer them from the legacy PV-DG map.
+- [ ] Configure the existing private token locally in Haiwell; never commit, share or log it.
+- [ ] Manually send one authenticated real sample and verify HTTP acceptance, exactly one genuine SQLite sample, expected metric values/units/timestamp/quality, dashboard, trends and CSV.
+- [ ] Verify retry/deduplication, partial/offline and stale-data behavior using safe controlled tests.
+- [ ] Keep `EDGE_PUSH_ENABLED=false` and `EDGE_MAPPING_CONFIRMED=false` until the owner approves enabling both after acceptance.
+
+## Host security hardening — still open
+
+- [ ] Windows Firewall profile is reported disabled. Enable only with owner approval and verify effective inbound rules for TCP 8081/8082; keep HMI ingest peer `.139` only and WebView peers `.139` + authorized Mac `.75` + loopback as intended.
 - [ ] Verify admin port 18080 is not reachable from the LAN.
 - [ ] Review the SYSTEM Scheduled Task and qualify a least-privilege runtime identity.
-- [ ] Open http://192.168.100.189:8082/ on the actual Haiwell HMI at 192.168.100.139.
-- [ ] Verify actual Common.Ajax(options) callback behavior on the installed Haiwell firmware.
-- [ ] Confirm live tag mapping/units for GRID, GEN1, GEN2, INV1, INV2 and _commStatus.
-- [ ] Configure the private token in the native HMI environment; keep the repository template secret-free.
-- [ ] Keep HMI_MAPPING_CONFIRMED=false until mapping is verified and owner approves enabling it.
-- [ ] Confirm the first real HMI payload, expected metrics, timestamps, quality and duplicate retry handling.
-- [ ] Verify live readings in dashboard, trends, analytics and CSV export.
+- [ ] Verify task recovery without reboot; reboot requires explicit owner approval.
 
-A host-side installer PASS or browser CI PASS is not proof of physical Haiwell panel acceptance. Do not claim field acceptance until the HMI opens the WebView and the first real payload is visible in SQLite.
+A host-side installer PASS, owner WebView screenshot or browser CI PASS is not proof of authenticated production ingestion. Do not claim field acceptance until the native HMI AIO project compile is confirmed and the first authenticated real sample is visible in SQLite and the dashboard.
 
 
 ## Documentation regression follow-up
 
-The root README/context/plan/TODO linkage test was added after the merge baseline. Its initial assertion wording was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. Exact-head self-hosted Mac verification is queued: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). Do not mark that follow-up test as passed until the run concludes successfully.
+Documentation and script-copy parity are included in the current exact-head tests. The latest verified source SHA and CI evidence are recorded at the top of this acceptance record and in [WORKING-STATE.md](../../docs/hmi-edge/WORKING-STATE.md).
 
 
 ## Actual Haiwell transport acceptance — PASS — 2026-12-02
@@ -56,4 +67,4 @@ The root README/context/plan/TODO linkage test was added after the merge baselin
 - [x] Edge confirmed JSON body parsed and missing API token correctly rejected.
 - [x] Probe contained no API token and no measurement values; no historian sample accepted.
 
-This is transport and request-body acceptance only. It is not authenticated production-ingestion acceptance. Outstanding field acceptance remains: verify live EM500 tags/units and `_commStatus`, configure the private token only in the native HMI project, owner-approve `HMI_MAPPING_CONFIRMED=true`, correct/verify inverter scales and Energy64Bit routing before enabling their gates, then verify a genuine sample through SQLite, dashboard, trends, analytics and CSV. Keep cyclic production push disabled until those gates pass.
+This is transport and request-body acceptance only. It is not authenticated production-ingestion acceptance. The legacy EM500/GRID/GEN/inverter mapping checklist belongs to the previous PV-DG project and must not be used to infer HMI AIO variable names. For HMI AIO, confirm its own native compile, actual tag map and units, configure the private token locally, then verify one genuine authenticated sample through SQLite, dashboard, trends, analytics and CSV. Keep cyclic production push disabled until those gates pass.
