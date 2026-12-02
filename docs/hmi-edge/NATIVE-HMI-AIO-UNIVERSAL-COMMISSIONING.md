@@ -137,7 +137,7 @@ References:
 - Haiwell Cloud SCADA capabilities: https://haiwell.com/products/SCADA-en.html
 - Haiwell FAQ on PLC communication-port baud/data format: https://en.haiwell.com/faq/553.html (PLC port configuration, not proof of HMI runtime-driver reconfiguration).
 
-**Documentation conclusion:** engineering-time device configuration is documented. Runtime mutation of the active HMI driver configuration through JavaScript is not established by the reviewed public documentation. This is an experiment, not a confirmed capability.
+**Documentation conclusion:** engineering-time device configuration is documented. Runtime mutation of the active HMI driver configuration through JavaScript is not established by the reviewed public documentation. This is an experiment, not a confirmed capability. The reviewed PDF is the D-Series SmartLink HMI manual; it must not be treated as proof for a different HMI product family or firmware build. The project baseline identifies Haiwell Cloud SCADA 3.51.0.15, but the exact physical HMI model and runtime firmware still need confirmation.
 
 The owner-shared variable names (_commBaudRate, _commDatabit, _commParityCheck, _commStopbit, _commPort, _commAddress, _commType, _commIP1..4, _commModify, _commOperation, _commStatus) are recorded as candidate runtime-configuration controls. Their owner, address space, semantics, valid values and effect on the HMI driver are not yet verified. Read/write metadata alone does not prove that a tag changes the HMI's active driver object.
 
