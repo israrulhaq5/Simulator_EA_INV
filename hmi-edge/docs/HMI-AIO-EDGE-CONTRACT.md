@@ -1,7 +1,7 @@
 # HMI AIO → Automatrix HMI Edge integration contract
 
 **Contract version:** 1.0  
-**Status:** transport/template ready; native variable binding intentionally pending  
+**Status:** generic script, contract and exact-head software CI PASS; native production mapping and authenticated real sample pending  
 **Target:** blank native HMI AIO.hwdev  
 **Edge endpoint:** http://192.168.100.189:8081/api/ingest
 
@@ -82,6 +82,15 @@ After the owner supplies the actual HMI AIO variable map, edit only this adapter
 
 Do not add old PV-DG variables to HMI AIO. Do not enable the push/mapping flags until the adapter uses real local tags, the project compiles and a one-shot authenticated sample is verified.
 
+## Current owner-side acceptance evidence — 2026-12-02
+
+- The actual Haiwell runtime has read the test variable EDGE_TEST.TestValue; changing test values appeared in the adapter log and local JSON payload construction (262–263 bytes). This is a test probe, not the production variable map.
+- Actual Haiwell GET /api/health on port 8082 returned HTTP 200.
+- The one-shot tokenless JSON POST to port 8081 returned HTTP 401 after Edge parsed the JSON body and rejected the missing API token. It contained no measurements and created no sample.
+- Exact-head self-hosted Mac Backend CI [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and Chromium browser acceptance [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) PASS on a587b113559f21203ada0f8ae01328ff1e2969c8.
+- The native Drive folder now contains updated .hwdev and .hwrun artifacts, but their presence is not accepted as compiler evidence without the Haiwell compile result/log.
+
+No authenticated production POST has been accepted. Keep both production gates false until native compile, actual production tag binding and a manually triggered authenticated real sample are verified and the owner approves.
 ## Local HMI import and compile
 
 1. Open the blank HMI AIO.hwdev project in Haiwell.
