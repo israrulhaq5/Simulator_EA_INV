@@ -66,7 +66,7 @@ Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)
 One-shot no-token connectivity probe: [web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js)  
 Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
 
-The connectivity probe is run once from Haiwell Script Editor (never cyclically). It sends an intentionally unauthenticated, empty diagnostic payload to TCP/8081; expected HTTP 401 confirms the source IP, endpoint, JSON serialization and callback path while token enforcement prevents any historian sample from being stored.
+The connectivity probe is run once from Haiwell Script Editor (never cyclically). The current version sends a body-free GET to TCP/8081 `/api/health`; expected HTTP 200 confirms the source IP, endpoint and callback path without a token, native tags or historian writes. A separate POST body-format test must pass before production ingestion is enabled.
 
 The template uses the Haiwell Common.Ajax(options) signature and matches the native PV-DG groups CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA. It handles one- and two-analyzer routing, gates each source by communication/validity state, and keeps inverter values disabled until provisional scale factors are verified. It performs no meter writes, inverter control or HMI variable writes.
 
