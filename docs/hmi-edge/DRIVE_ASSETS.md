@@ -33,6 +33,8 @@ The owner-controlled [HMI AIO project folder](https://drive.google.com/drive/fol
 The .hwdev and .hwrun files are proprietary opaque binaries in the available environment. File metadata and existence do not prove compiler success, correct native variable binding, panel download or live runtime acceptance. Obtain the Haiwell compiler result/log or screenshot from the owner. Never overwrite, delete, rename or regenerate these files from the HMI Edge coding lane.
 
 The owner-side EDGE_TEST.TestValue probe is a separate confirmed runtime read and local JSON-construction test. It does not establish the final production tag map.
+
+The companion [PROJECT-BASELINE.md](https://docs.google.com/document/d/1DrNccOpt2kixPPyC4Z2X7F0gqJq3P8s3w/edit) from 2026-12-01 records the observed starting shell (Main_display, Web Display object and temporary variable table), states that permanent variable mapping and native compile/download/runtime acceptance were not yet completed, and records the Haiwell warning `LAN access password is empty`. Re-verify the current native project state with the owner; do not infer that warning has been corrected from the later binary modification timestamps.
 ## Cleanup performed — metadata moves/renames only
 
 1. Moved the loose root test.html into 99_Archive - Scratch Files; the runtime attachment copy and newer WebDisplay test fixture remain in place.
