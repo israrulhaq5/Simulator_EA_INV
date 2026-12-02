@@ -237,8 +237,9 @@ class FrontendContractTests(unittest.TestCase):
             "options.data = body",
         ):
             self.assertIn(required, script)
-        self.assertNotRegex(script, r"\\$(?:CONFIG|Wapda|Gen|GRID|GEN|INV\\d|INV_DATA)")
-        self.assertNotRegex(script, r"\\b(?:TARIFF_STATUS|GEN1_STS|GRID_STS)\\b")
+        for forbidden in ("$CONFIG", "$Wapda", "$Gen", "$GRID", "$GEN", "$INV1", "$INV_DATA",
+                          "TARIFF_STATUS", "GEN1_STS", "GRID_STS"):
+            self.assertNotIn(forbidden, script)
         self.assertIn("LEGACY REFERENCE ONLY", mapping)
         self.assertIn("Do not use this mapping in the blank HMI AIO project", mapping)
         self.assertIn("schema_version", contract)
