@@ -247,6 +247,20 @@ pass('HTTP 400 error-string validation failures are not retried', () => {
   assert.equal(runtime.requests.length, 1);
 });
 
+pass('HTTP status fields on Haiwell error objects are parsed without retrying 401', () => {
+  const auth = makeRuntime({ enabled: true, snapshot: sample() });
+  const error = new Error('unauthorized');
+  error.status = 401;
+  auth.requests[0].success(error, null, null);
+  assert.equal(auth.requests.length, 1);
+
+  const retry = makeRuntime({ enabled: true, snapshot: sample() });
+  const unavailable = new Error('service unavailable');
+  unavailable.statusCode = 503;
+  retry.requests[0].success(unavailable, null, null);
+  assert.equal(retry.requests.length, 2);
+});
+
 pass('retry limit is initial request plus two retries', () => {
   const runtime = makeRuntime({ enabled: true, snapshot: sample() });
   runtime.requests[0].success(new Error('offline'), null, null);
