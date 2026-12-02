@@ -739,7 +739,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             trailer_bytes = 0
             while True:
                 size_line = self.rfile.readline(128)
-                if not size_line or not size_line.endswith(b"\\r\\n"):
+                if not size_line or not size_line.endswith(b"\r\n"):
                     raise ValueError("Invalid or incomplete chunk size line.")
                 size_text = size_line[:-2].split(b";", 1)[0].strip()
                 if not size_text:
@@ -756,7 +756,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                         trailer = self.rfile.readline(8193)
                         if not trailer:
                             raise ValueError("Incomplete chunked request trailers.")
-                        if trailer in (b"\\r\\n", b"\\n"):
+                        if trailer in (b"\r\n", b"\n"):
                             break
                         trailer_bytes += len(trailer)
                         if trailer_bytes > 8192:
@@ -768,7 +768,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 chunk = self.rfile.read(chunk_size)
                 if len(chunk) != chunk_size:
                     raise ValueError("Incomplete chunk data.")
-                if self.rfile.read(2) != b"\\r\\n":
+                if self.rfile.read(2) != b"\r\n":
                     raise ValueError("Invalid chunk terminator.")
                 body.extend(chunk)
 
