@@ -69,6 +69,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Parse the HTTP status code from Haiwell Common.Ajax error strings.
 - [ ] Run the corrected body-free GET on port 8082 and verify the Edge health JSON / HTTP 200 in Haiwell logs.
 - [x] Consolidate GET health + unauthenticated JSON POST checks into one one-shot Haiwell Script Editor diagnostic.
+- [x] Add explicit UTF-8 Content-Length and raw JSON string to the POST probe after auditing Edge `_read_json()`; HMI execution remains pending.
 - [ ] Run combined diagnostic; expect GET HTTP 200 then POST HTTP 401 (or 403/409 configuration state). HTTP 400 means requestUtil still did not serialize options.data object into JSON body.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
