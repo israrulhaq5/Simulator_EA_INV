@@ -110,3 +110,11 @@ The files were inspected only as opaque binary artifacts; their internal project
 - Synchronized active and downloadable integration scripts byte-for-byte and enforced parity in tests.
 - Updated the project plan/context/TODO and acceptance evidence to use exact-head CI runs.
 - Confirmed both exact-head workflows PASS and recorded their links/artifact.
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
