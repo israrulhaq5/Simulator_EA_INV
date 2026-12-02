@@ -65,7 +65,9 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Confirm dashboard rendering from the actual HMI 192.168.100.139; screenshot received 2026-12-02.
 - [x] Add a tag-independent Haiwell HTTP health diagnostic using body-free GET `/api/health`; no token or native variables required.
 - [x] Retire the earlier empty-body POST probe after it returned HTTP 400 before token validation.
-- [ ] Run the body-free GET diagnostic once and verify the Edge health JSON / HTTP 200 in Haiwell logs.
+- [x] Confirm port 8081 is intentionally POST-only and returns 404 for GET; move health diagnostic to read-only WebView port 8082.
+- [x] Parse the HTTP status code from Haiwell Common.Ajax error strings.
+- [ ] Run the corrected body-free GET on port 8082 and verify the Edge health JSON / HTTP 200 in Haiwell logs.
 - [ ] After GET passes, isolate the POST request-body serialization with a valid JSON body and confirm expected HTTP 401 before enabling production push.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
