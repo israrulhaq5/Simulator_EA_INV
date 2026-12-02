@@ -1,6 +1,6 @@
 # Automatrix HMI Edge — Project Context and Source of Truth
 
-**Last reconciled:** 2026-12-01  
+**Last reconciled:** 2026-12-02  
 **Status:** Windows deployment installed and host-side acceptance verified; actual Haiwell panel ingestion and firewall enforcement remain pending.
 
 ## Canonical source
@@ -11,6 +11,7 @@
 - Current application version: 2.0.1
 - Windows installer release pin: b05b6c785782f62761be97d76509882364ba9ca9
 - Documentation baseline: PR #44 merge commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201
+- Native tag reconciliation and browser authorization helper: PR #46 merged at da35ce735069eae01e4797d92cbe405314807b06
 - Exact-head self-hosted Mac checks: [HMI Edge browser acceptance run 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798), [Simulator Backend CI run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
 Do not create another repository or branch for this module. Keep its code, context, plan and TODO in this repository.
@@ -87,7 +88,13 @@ Host-side checks reported:
 
 ### CI
 
-PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 passed the self-hosted Mac HMI Edge browser workflow and Simulator Backend CI:
+PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. PR #46 (native tag reconciliation, ES3/runtime coverage and scoped Mac browser authorization helper) merged at da35ce735069eae01e4797d92cbe405314807b06. The exact-head PR checks and post-merge checks passed on the self-hosted Mac:
+- [PR #46 backend CI — 46814192633](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814192633)
+- [PR #46 browser acceptance — 46814192599](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814192599)
+- [Post-merge backend CI — 46814409523](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409523)
+- [Post-merge browser acceptance — 46814409578](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409578)
+
+The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also passed the self-hosted Mac HMI Edge browser workflow and Simulator Backend CI:
 - [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
 - [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
