@@ -13,7 +13,7 @@
 
 
 **Last reconciled:** 2026-12-02  
-**Status:** Windows deployment installed and host-side acceptance verified; actual Haiwell panel ingestion and firewall enforcement remain pending.
+**Status:** Windows deployment installed and host-side acceptance verified. HMI AIO test-variable reading and local payload generation are verified; authenticated field ingestion and firewall enforcement remain pending.
 
 ## Canonical source
 
@@ -62,7 +62,8 @@ Active script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js. Its dashboard download 
 - The deployed Edge v2 endpoint expects the field name values; this is the keyed metrics map and preserves compatibility without backend/database migration.
 - Native mapping is isolated in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); it returns null until the actual HMI AIO variable map is supplied.
 - Push and mapping gates default false. Missing values are omitted; missing metrics downgrade good to partial; explicit numeric zero remains valid.
-- Common.Ajax uses raw JSON, UTF-8 byte Content-Length, Connection close and X-API-Key. Bounded retries reuse the same event ID/body.
+- Owner-side runtime probe confirmed reads of `EDGE_TEST.TestValue` (65.76, 369.25 and 7452.55) and local JSON payload generation (262–263 bytes). This is a test probe, not the final production variable map; no POST was sent.
+- Common.Ajax uses raw JSON, UTF-8 byte Content-Length, Connection close and X-API-Key. Bounded retries reuse the same event ID/body; HTTP status parsing also handles Haiwell error-string callbacks.
 - PR #44 Windows installer/ACL/HTTP fixes are preserved. PR #46's PV-DG adapter is historical only.
 - No Windows runtime/config/token/database, Simulator listener, native project or Historian feature was changed.
 
