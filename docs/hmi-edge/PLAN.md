@@ -3,7 +3,8 @@
 Repository: israrulhaq5/Simulator_EA_INV  
 Branch: orange-pi/sqlite  
 Source: hmi-edge/  
-Last reconciled: 2026-12-02
+Last reconciled: 2026-12-02 15:09 PKT  
+Current working state: [WORKING-STATE.md](WORKING-STATE.md)
 
 ## Owner-approved project scope and phase order — 2026-12-02
 
@@ -27,12 +28,14 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] Isolate native binding in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default adapter returns null and references no undefined native variables.
 - [x] Preserve private token handling, 64 KiB payload cap, UTF-8 byte Content-Length, event dedupe/retry and partial/no-zero safeguards.
 - [x] Add deterministic ES3/runtime tests for payload shape, callbacks, missing/partial values, explicit zero, retry bounds, duplicate acknowledgement, request framing and legacy-tag absence.
-- [x] Correct HTTP status extraction for Haiwell error-string callbacks so 401 authentication failures are not retried and 503 responses remain retryable.
-- [x] Synchronize the downloadable docs script with the active web script and add a byte-for-byte regression assertion.
-- [x] Run exact-head self-hosted Mac tests and Chromium browser acceptance; publish the updated script and local import/compile instructions. Backend CI [46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433) and browser acceptance [46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430) PASS on commit f8f13f70e338746df03f3e8a45644e678a8d559c.
-- [x] Owner-side test binding `EDGE_TEST.TestValue` was read on the Haiwell runtime; manual value changes were reflected in adapter logs and JSON payload generation.
-- [ ] Confirm full native HMI AIO project compile and bind the actual production variable map; `EDGE_TEST.TestValue` is only a test probe.
-- [ ] Verify one authenticated real HMI AIO sample reaches Edge and appears on the live dashboard. Keep cyclic production push disabled until this passes.
+- [x] Correct HTTP status extraction for Haiwell error-string callbacks; HTTP 400/401 are terminal, while 408/429/5xx remain retryable within the bound.
+- [x] Log terminal HTTP rejection outcomes without logging the token, payload or raw response.
+- [x] Synchronize the downloadable docs script with the active web script and enforce byte-for-byte equality in regression tests.
+- [x] Run exact-head self-hosted Mac tests and Chromium browser acceptance on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), both PASS. Browser evidence artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+- [x] Owner-side test binding `EDGE_TEST.TestValue` was read on the Haiwell runtime; manual value changes were reflected in adapter logs and JSON payload generation (262–263 bytes). This is not a production mapping.
+- [ ] Obtain owner-confirmed native HMI AIO compile result/log for the current project revision. Drive metadata shows `.hwdev` and `.hwrun` artifacts modified at 14:29 PKT, but artifact presence alone is not accepted as compiler proof.
+- [ ] Confirm the actual production variable map and bind only those real tags in `HMI_AIO_NATIVE_ADAPTER.readSnapshot()`.
+- [ ] Verify one authenticated real HMI AIO sample reaches Edge and appears in the dashboard/database. Keep cyclic production push disabled until this passes and the owner approves.
 
 ## Phase 0 — source and project documentation
 - [x] Keep HMI Edge in the existing Simulator_EA_INV repository and orange-pi/sqlite branch.
@@ -71,7 +74,7 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] HMI Edge browser run [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
 - [x] Merge PR #46 to orange-pi/sqlite at da35ce735069eae01e4797d92cbe405314807b06 after exact-head backend and browser checks passed.
 - [x] Post-merge self-hosted Mac backend CI [46814409523](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409523) and browser acceptance [46814409578](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409578) passed.
-- [x] Updated exact-head browser acceptance plus live LAN diagnostic on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140): dashboard, charts, trends, CSV, analytics, historian, simulated push, stale-data behavior, mobile layout and JS error checks passed; live .189 WebView returned expected 403 from .75 before authorization.
+- [x] Updated exact-head browser acceptance plus live LAN diagnostic on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140): dashboard, charts, trends, CSV, analytics, historian, simulated push, stale-data behavior, mobile layout and JS error checks passed; live .189 WebView initially returned expected 403 from .75 before the exact-IP authorization helper was applied.
 - [x] Simulator Backend CI run [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
 ## Phase 4 — Windows LAN deployment
@@ -85,6 +88,7 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] Diagnose Mac browser access from the self-hosted runner: source IP 192.168.100.75 receives HTTP 403 because it is not yet in the deployed WebView allowlist.
 - [x] Apply the exact-IP WebView authorization helper for 192.168.100.75; Windows output `HMI EDGE WEBVIEW ACCESS: PASS` and owner screenshots confirm Mac Chrome dashboard rendering.
 - [x] Verify actual Haiwell HMI WebView rendering from .139; owner screenshot confirms dashboard rendering.
+- [x] Confirm WebView allowlist now includes loopback, Haiwell .139 and Mac browser .75; the ingest allowlist remains loopback + Haiwell .139 only.
 - [x] Verify ingest token rejection and protected configuration.
 - [x] Verify SQLite PRAGMA quick_check and persistence.
 - [x] Confirm Simulator HTTP 8080 and Modbus TCP 502 remained available.
@@ -122,12 +126,13 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 
 ## Release gate
 
-Host-side software and Windows deployment are complete only to the level of the verified checks above. The Haiwell WebView is reachable; HMI AIO field acceptance is not complete until the owner compiles the blank project, binds its actual variables and sends a verified first authenticated payload. Firewall enforcement and runtime-identity hardening remain explicit security gates.
+Host-side software, WebView reachability and exact-head Mac CI/browser acceptance are complete to the level of the evidence above. HMI AIO field acceptance is not complete until the owner confirms native compile, binds the actual production variables and sends a verified first authenticated payload. Windows Firewall enforcement and runtime-identity hardening remain explicit security gates.
 
 ## HMI AIO coding delivery — 2026-12-02
 
-- Active generic script and dashboard download copy are byte-identical.
+- Active generic script and dashboard download copy are byte-identical; regression test enforces parity.
 - Contract documentation: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
 - Automated implementation checks: hmi-edge/tests/haiwell_integration.test.cjs and frontend contract tests.
-- Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: backend run 46844027433 and browser run 46844027430 on implementation commit f8f13f70e338746df03f3e8a45644e678a8d559c.
-- Owner-side Haiwell compile, actual native variable binding, first authenticated real payload and cyclic-task approval remain open acceptance gates.
+- Exact-head self-hosted Mac CI and Chromium browser acceptance PASS on `a587b113559f21203ada0f8ae01328ff1e2969c8`: backend run [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044), browser run [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
+- Owner-side test variable read and JSON payload construction are verified; this is not production tag mapping.
+- Native compile confirmation, production tag binding, first authenticated real payload and cyclic-task approval remain open acceptance gates.
