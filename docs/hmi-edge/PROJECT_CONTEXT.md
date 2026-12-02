@@ -104,7 +104,7 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 - **WebView field access verified 2026-12-02:** the Windows authorization helper completed with `HMI EDGE WEBVIEW ACCESS: PASS`, authorizing only MacBook browser IP `192.168.100.75` while preserving Haiwell `.139` and loopback. The owner then supplied screenshots showing the dashboard loading in Mac Chrome at `http://192.168.100.189:8082/` and inside the Haiwell HMI WebView at `.139`.
 - Both screenshots show HMI PUSH status `waiting`, zero historian samples, and “Waiting for the first Haiwell HMI payload.” This proves dashboard reachability/rendering, **not** successful ingestion.
 - The current Haiwell project is a fresh project and its native variable table has not yet been imported. The first diagnostic revision attempted to inspect project-specific native tags; this was inappropriate before import and has been removed.
-- The revised diagnostic no longer POSTs an empty `values` object. The owner screenshot showed `Common.Ajax` reached the Edge ingest listener but received HTTP 400 before token validation. Backend order is `_read_json()` first, then token validation; the empty-values normalizer is later and cannot explain this 400. The exact 400 parse/body reason is not yet exposed by Haiwell's callback.
+- The earlier diagnostic reached the Edge ingest listener but received HTTP 400 before token validation. Backend order is `_read_json()` first, then token validation; the empty-values normalizer is later and cannot explain that 400. This issue is now resolved for the one-shot probe: see the 2026-12-02 actual Haiwell POST acceptance below.
 - The latest Haiwell screenshot showed HTTP 404 for `GET /api/health` on TCP/8081. This is expected by architecture: port 8081 is deliberately an ingest-only listener whose GET handler always returns 404; the health route is served on the read-only WebView listener TCP/8082, where `.139` is already allowlisted.
 - The corrected diagnostic now sends body-free `GET http://192.168.100.189:8082/api/health`, uses only the `Common.Ajax` success callback, parses the status code from Haiwell's error string, and references no native HMI variables. Expected HTTP 200 confirms the health JSON without writing a sample or requiring a token.
 - First real HMI Push payload has not yet been confirmed.
@@ -166,7 +166,7 @@ Diagnostic source: [HAIWELL_INGEST_AUTH_DIAGNOSTIC.js](../../hmi-edge/web/HAIWEL
 
 The owner ran the initial unauthenticated POST probe twice. Both attempts returned HTTP 400; the GET health endpoint remains HTTP 200. The captured Haiwell runtime source shows `Common.Ajax(options)` forwards `options.data` to its internal `requestUtil` as the `data` property. The first probe passed a pre-serialized JSON string. The consolidated diagnostic therefore passes the plain JavaScript payload object as `options.data`, retains the JSON content-type header, and runs only after the health GET succeeds.
 
-Use only [HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](../../hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js). It performs GET health followed by one tokenless POST with empty values. Expected POST HTTP 401 proves the JSON body reached parsing and the token gate rejected it. HTTP 403/409 identify server configuration; HTTP 400 means requestUtil still did not serialize the object as JSON. The separate HAIWELL_INGEST_AUTH_DIAGNOSTIC.js has been retired. No real tags, token, or measurements are included.
+Use only [HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](../../hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js). It performs GET health followed by one tokenless POST with empty values. The owner executed it on the actual Haiwell panel and confirmed GET HTTP 200 followed by POST HTTP 401. This proves JSON body parsing succeeded and the token gate rejected the missing credential. The separate HAIWELL_INGEST_AUTH_DIAGNOSTIC.js has been retired. No real tags, token, or measurements are included.
 
 
 ### HMI POST body-length finding — 2026-12-02
@@ -179,3 +179,16 @@ The single combined diagnostic has been updated to send a raw JSON string and ex
 ### Chunked POST framing hardening — 2026-12-02
 
 The HMI probe's HTTP 400 persisted for both string and object `options.data`. The Edge request parser was confirmed to read only `Content-Length`; Python's `BaseHTTPRequestHandler` does not decode chunked request bodies. Edge now explicitly supports bounded `Transfer-Encoding: chunked` bodies (max 64 KiB), rejects ambiguous Content-Length + Transfer-Encoding framing, validates chunk delimiters/trailers, and continues to require valid JSON before authentication. The HMI one-shot diagnostic sends a raw JSON string with explicit UTF-8 Content-Length. Backend regression coverage sends a chunked unauthenticated probe and expects HTTP 401 with zero historian writes.
+
+
+### Actual Haiwell POST acceptance — PASS — 2026-12-02 12:41
+
+Owner-provided Haiwell Script Editor log `2026-12-02 12-41-33.txt` confirms the full combined diagnostic ran on the physical/native Haiwell runtime:
+
+- GET `http://192.168.100.189:8082/api/health`: HTTP 200; Edge version 2.0.1.
+- Local JSON serialization: PASS; UTF-8 Content-Length 169 bytes.
+- POST `http://192.168.100.189:8081/api/ingest`: HTTP 401.
+- Haiwell callback received the HTTP 401 error; Edge response classified it as `JSON body parsed; missing API token correctly rejected`.
+- No token or measurements were sent; payload values were empty. No historian sample was accepted.
+
+This closes the transport/body-format diagnostic. It does NOT yet prove authenticated production ingestion or correct live tag scaling. The next gates remain: inspect/verify actual live EM500 tags and units, configure the private token only inside the native HMI project, then owner-authorize `HMI_MAPPING_CONFIRMED=true`. Keep inverter and energy gates false until their independent model/scale/routing defects are resolved. Do not enable the 5-second cyclic production task until those checks pass.
