@@ -20,6 +20,19 @@
   - A 58-byte README.txt that contained only a ChatGPT conversation URL.
 - [Fonts/99_Archive - Verified Duplicate Font Package](https://drive.google.com/drive/folders/1M-N9swSxDW-wvSR7LNRg3P6t2CS4vkdn) contains the older duplicate font ZIP archive. It was not deleted.
 
+## HMI AIO native project — current Drive metadata snapshot (2026-12-02 15:09 PKT)
+
+The owner-controlled [HMI AIO project folder](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf) was re-listed on 2026-12-02. These are metadata observations only; the proprietary binary contents were not changed.
+
+| Artifact | Drive item | Size | Last modified (PKT) | Notes |
+|---|---|---:|---|---|
+| HMI AIO.hwdev | [Open](https://drive.google.com/file/d/1QwLnmXfqwIs5muqs8KIPWkh_xta3QMlu/view) | 12,905,472 bytes | 2026-12-02 14:29 | Native project file |
+| Runtime/HMI AIO.hwrun | [Open](https://drive.google.com/file/d/1sKpRL15GQnpro-LgUjQBupES9Ga-R6ui/view) | 15,490,048 bytes | 2026-12-02 14:29 | Runtime artifact present; not independently validated as a successful compile |
+| TempRuntime/HMI AIO.hwdev | [Open](https://drive.google.com/file/d/1f2yjGGhptHcNUBGbgcRXgZyvIpdRdd7G/view) | 13,643,776 bytes | 2026-12-02 14:27 | Temporary project copy |
+
+The .hwdev and .hwrun files are proprietary opaque binaries in the available environment. File metadata and existence do not prove compiler success, correct native variable binding, panel download or live runtime acceptance. Obtain the Haiwell compiler result/log or screenshot from the owner. Never overwrite, delete, rename or regenerate these files from the HMI Edge coding lane.
+
+The owner-side EDGE_TEST.TestValue probe is a separate confirmed runtime read and local JSON-construction test. It does not establish the final production tag map.
 ## Cleanup performed — metadata moves/renames only
 
 1. Moved the loose root test.html into 99_Archive - Scratch Files; the runtime attachment copy and newer WebDisplay test fixture remain in place.
