@@ -6,6 +6,8 @@ param(
     [ValidateRange(1,247)][int]$SlaveId = 3,
     [ValidateRange(0,65535)][int]$Address = 2999,
     [ValidateRange(1,125)][int]$Quantity = 3,
+    [ValidateRange(0,65535)][int]$HoldingAddress = 3051,
+    [ValidateRange(1,125)][int]$HoldingQuantity = 1,
     [ValidateRange(250,5000)][int]$ResponseTimeoutMs = 1500,
     [string]$OutputPath = ''
 )
@@ -89,9 +91,12 @@ function Format-Hex {
 }
 function Invoke-ReadTest {
     param([System.IO.Ports.SerialPort]$Port,[int]$Fc)
-    $request = New-ReadFrame -Unit $SlaveId -Fc $Fc -Start $Address -Count $Quantity
-    $attempts = New-Object 'System.Collections.Generic.List[object]'
-    foreach ($txRts in @($false,$true)) {
+    $readAddress = if ($Fc -eq 3) { $HoldingAddress } else { $Address }
+    $readQuantity = if ($Fc -eq 3) { $HoldingQuantity } else { $Quantity }
+    $request = New-ReadFrame -Unit $SlaveId -Fc $Fc -Start $readAddress -Count $readQuantity
+    $attempts = @()
+    foreach ($mode in @('AUTO_LOW','AUTO_HIGH','MANUAL_HIGH','MANUAL_LOW')) {
+        $txRts = $mode -in @('AUTO_HIGH','MANUAL_HIGH')
         $before = Get-ProfileState -Base $BaseUrl -Name $Profile
         $bd = $before.busDiagnostics
         $response = [byte[]]@()
@@ -105,7 +110,7 @@ function Invoke-ReadTest {
             while ($Port.BytesToWrite -gt 0 -and [DateTime]::UtcNow -lt $drainEnd) { Start-Sleep -Milliseconds 5 }
             if ($Port.BytesToWrite -gt 0) { throw 'COM4 transmit buffer did not drain.' }
             Start-Sleep -Milliseconds 5
-            $Port.RtsEnable = -not [bool]$txRts
+            if ($mode -like 'MANUAL_*') { $Port.RtsEnable = -not [bool]$txRts }
             $response = Read-Response -Port $Port -Timeout $ResponseTimeoutMs
         } catch {
             $err = $_.Exception.Message
@@ -118,10 +123,13 @@ function Invoke-ReadTest {
         $unitOk = $response.Length -ge 2 -and [int]$response[0] -eq $SlaveId
         $fcOk = $response.Length -ge 2 -and ([int]$response[1] -eq $Fc -or [int]$response[1] -eq ($Fc -bor 128))
         $exception = $response.Length -ge 5 -and [int]$response[1] -eq ($Fc -bor 128)
-        $pass = $response.Length -ge 5 -and $crcOk -and $unitOk -and $fcOk
+        $shapeOk = ($exception -and $response.Length -eq 5) -or (-not $exception -and $response.Length -eq (5 + 2 * $readQuantity) -and [int]$response[2] -eq (2 * $readQuantity))
+        $replyDelta = (Get-Count $ad 'responses') - (Get-Count $bd 'responses')
+        $pass = $shapeOk -and $crcOk -and $unitOk -and $fcOk -and $replyDelta -gt 0
         $last = $null
         if ($null -ne $ad) { $last = $ad.lastFrame }
-        $attempts.Add([pscustomobject]@{
+        $attempts += [pscustomobject]@{
+            Mode = $mode
             RtsTransmitLevel = if ($txRts) { 'HIGH' } else { 'LOW' }
             RequestHex = Format-Hex $request
             ResponseHex = Format-Hex $response
@@ -136,13 +144,15 @@ function Invoke-ReadTest {
             RepliesSentDelta = (Get-Count $ad 'responses') - (Get-Count $bd 'responses')
             LastFrame = $last
             Error = $err
-        }) | Out-Null
+        }
         if ($pass) { break }
     }
     $good = @($attempts | Where-Object { $_.TransportPass }).Count -gt 0
     $selected = $attempts | Where-Object { $_.TransportPass } | Select-Object -First 1
     return [pscustomobject]@{
         FunctionCode = $Fc
+        Address = $readAddress
+        Quantity = $readQuantity
         TransportPass = $good
         Result = if (-not $good) { 'NO_VALID_RESPONSE' } elseif ($selected.ModbusException) { 'TRANSPORT_PASS_MODBUS_EXCEPTION' } else { 'PASS' }
         RtsTransmitLevel = if ($good) { $selected.RtsTransmitLevel } else { $null }
@@ -186,7 +196,7 @@ $serial.ReadTimeout = 100
 $serial.WriteTimeout = 2000
 $serial.DtrEnable = $false
 $serial.RtsEnable = $false
-$results = New-Object 'System.Collections.Generic.List[object]'
+$results = @()
 try {
     try { $serial.Open() }
     catch { throw "Cannot open $MasterPort. Close Modbus Poll/serial terminals. $($_.Exception.Message)" }
@@ -194,7 +204,7 @@ try {
 
     foreach ($fc in @(4,3)) {
         $r = Invoke-ReadTest -Port $serial -Fc $fc
-        $results.Add($r) | Out-Null
+        $results += $r
         if ($r.TransportPass) {
             Write-Host "FC$fc TRANSPORT PASS (RTS TX $($r.RtsTransmitLevel))" -ForegroundColor Green
             $a = $r.Attempts | Where-Object { $_.TransportPass } | Select-Object -First 1
@@ -203,7 +213,7 @@ try {
         } else {
             Write-Host "FC$fc NO VALID RESPONSE" -ForegroundColor Red
             foreach ($a in $r.Attempts) {
-                Write-Host "  RTS $($a.RtsTransmitLevel): RX +$($a.RXBytesDelta), valid +$($a.ValidFramesDelta), CRC +$($a.InvalidCrcDelta), replies +$($a.RepliesSentDelta), RX [$($a.ResponseHex)]"
+                Write-Host "  $($a.Mode): RX +$($a.RXBytesDelta), valid +$($a.ValidFramesDelta), CRC +$($a.InvalidCrcDelta), replies +$($a.RepliesSentDelta), RX [$($a.ResponseHex)]"
                 if ($a.LastFrame) { Write-Host "  Last frame: $($a.LastFrame.outcome)" }
                 if ($a.Error) { Write-Host "  Error: $($a.Error)" }
             }
@@ -233,7 +243,7 @@ $summary = [ordered]@{
     fc03 = $results | Where-Object { $_.FunctionCode -eq 3 } | Select-Object -First 1
     finalBusDiagnostics = $final.busDiagnostics
     simulatorState = $final.state
-    overallPass = @($results | Where-Object { $_.TransportPass }).Count -eq 2
+    overallPass = @($results | Where-Object { $_.Result -eq 'PASS' }).Count -eq 2
     settingsChanged = $false
     serviceRestarted = $false
     databaseWritten = $false
@@ -245,8 +255,8 @@ $summary | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $OutputPath -Enco
 
 Write-Host ''
 Write-Host '===== FINAL RESULT =====' -ForegroundColor Cyan
-Write-Host "FC04: $(if (($summary.fc04).TransportPass) { 'PASS' } else { 'FAIL' })"
-Write-Host "FC03: $(if (($summary.fc03).TransportPass) { 'PASS' } else { 'FAIL' })"
+Write-Host "FC04: $($summary.fc04.Result)"
+Write-Host "FC03: $($summary.fc03.Result)"
 Write-Host "Simulator state: $($final.state)"
 Write-Host 'Saved settings changed: NO | Service restarted: NO | SQLite written: NO'
 Write-Host "Evidence: $OutputPath"
