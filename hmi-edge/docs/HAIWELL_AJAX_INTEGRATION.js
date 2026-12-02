@@ -164,6 +164,33 @@ function onEdgeResponse(err, res, data) {
     edgeLog("Accepted " + String(result.metrics) + " metrics.");
 }
 
+function utf8ByteLength(value) {
+    var bytes = 0;
+    var i = 0;
+    var code = 0;
+    var next = 0;
+
+    for (i = 0; i < value.length; i++) {
+        code = value.charCodeAt(i);
+        if (code < 128) {
+            bytes = bytes + 1;
+        } else if (code < 2048) {
+            bytes = bytes + 2;
+        } else if (code >= 55296 && code <= 56319 && i + 1 < value.length) {
+            next = value.charCodeAt(i + 1);
+            if (next >= 56320 && next <= 57343) {
+                bytes = bytes + 4;
+                i = i + 1;
+            } else {
+                bytes = bytes + 3;
+            }
+        } else {
+            bytes = bytes + 3;
+        }
+    }
+    return bytes;
+}
+
 function pushToAutomatrixEdge() {
     if (HMI_MAPPING_CONFIRMED !== true) {
         edgeLog("Push disabled. Verify live meter tag values and units, then set HMI_MAPPING_CONFIRMED=true.");
@@ -289,14 +316,22 @@ function pushToAutomatrixEdge() {
     payload.values = values;
 
     var options = {};
+    var jsonBody = JSON.stringify(payload);
+    var jsonBytes = utf8ByteLength(jsonBody);
+    if (jsonBytes < 1 || jsonBytes > 65536) {
+        edgeLog("Upload skipped. JSON body length is outside the Edge 64 KiB limit.");
+        return;
+    }
     options.method = "post";
     options.url = EDGE_URL;
     options.headers = {
         "Accept": "application/json",
-        "Content-Type": "application/json",
+        "Content-Type": "application/json; charset=UTF-8",
+        "Content-Length": String(jsonBytes),
+        "Connection": "close",
         "X-API-Key": API_TOKEN
     };
-    options.data = JSON.stringify(payload);
+    options.data = jsonBody;
     options.success = onEdgeResponse;
     try { Common.Ajax(options); }
     catch (e) { edgeLog("Ajax exception: " + String(e.message)); }
