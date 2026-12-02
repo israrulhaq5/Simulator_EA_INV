@@ -183,3 +183,5 @@ Detailed source of truth: [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI
 - [ ] No live inverter control until the selected model profile, zero command, write ordering, readback and failsafe arbitration pass isolated bench acceptance.
 - [ ] No claim of runtime device reconfiguration until every tested parameter has an evidence-backed result.
 - [ ] No native .hwdev/.hwrun edits from the HMI Edge coding lane.
+
+- [ ] Confirm the commissioning UI deployment host (dedicated Raspberry Pi versus existing Windows HMI Edge host) and document the LAN topology.
