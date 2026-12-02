@@ -63,9 +63,10 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Keep ENERGY_MAPPING_CONFIRMED=false while native Energy64Bit export and one-analyzer routing are incorrect/unverified.
 - [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
 - [x] Confirm dashboard rendering from the actual HMI 192.168.100.139; screenshot received 2026-12-02.
-- [x] Add one-shot no-token diagnostic `hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js` (expected 401, no sample write).
-- [x] Remove all native tag references from the connectivity probe because the new Haiwell project has not imported its variable table yet.
-- [ ] Run the tag-independent diagnostic once and verify JSON.stringify, Common.Ajax callbacks and expected HTTP 401 in Haiwell logs.
+- [x] Add a tag-independent Haiwell HTTP health diagnostic using body-free GET `/api/health`; no token or native variables required.
+- [x] Retire the earlier empty-body POST probe after it returned HTTP 400 before token validation.
+- [ ] Run the body-free GET diagnostic once and verify the Edge health JSON / HTTP 200 in Haiwell logs.
+- [ ] After GET passes, isolate the POST request-body serialization with a valid JSON body and confirm expected HTTP 401 before enabling production push.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
