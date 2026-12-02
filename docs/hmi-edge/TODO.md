@@ -67,11 +67,11 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Retire the earlier empty-body POST probe after it returned HTTP 400 before token validation.
 - [x] Confirm port 8081 is intentionally POST-only and returns 404 for GET; move health diagnostic to read-only WebView port 8082.
 - [x] Parse the HTTP status code from Haiwell Common.Ajax error strings.
-- [ ] Run the corrected body-free GET on port 8082 and verify the Edge health JSON / HTTP 200 in Haiwell logs.
+- [x] Run the corrected GET on port 8082 from actual Haiwell and verify health JSON / HTTP 200; Edge version 2.0.1 confirmed.
 - [x] Consolidate GET health + unauthenticated JSON POST checks into one one-shot Haiwell Script Editor diagnostic.
-- [x] Add explicit UTF-8 Content-Length and raw JSON string to the POST probe after auditing Edge `_read_json()`; HMI execution remains pending.
+- [x] Add explicit UTF-8 Content-Length and raw JSON string to the POST probe after auditing Edge `_read_json()`; actual Haiwell execution PASS.
 - [x] Harden Edge `_read_json()` to decode bounded chunked POST bodies safely and reject ambiguous framing; regression test verifies token rejection with zero historian writes.
-- [ ] Run combined diagnostic; expect GET HTTP 200 then POST HTTP 401 (or 403/409 configuration state). HTTP 400 means requestUtil still did not serialize options.data object into JSON body.
+- [x] Run combined diagnostic on actual Haiwell: GET HTTP 200; tokenless JSON POST HTTP 401; Edge confirmed JSON parsed and missing token rejected; no historian sample accepted.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
@@ -103,3 +103,13 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - Do not enable an illustrative/guessed Modbus register map for real meters.
 - Never commit or log the HMI token.
 - Keep all project context, plan and this checklist in this repository branch.
+
+
+### 2026-12-02 actual Haiwell transport result
+
+- [x] Actual panel GET health HTTP 200; Edge v2.0.1.
+- [x] Actual panel tokenless POST HTTP 401; Edge explicitly logged JSON parsed and missing API token correctly rejected.
+- [x] No production token/measurement included; no sample accepted.
+- [ ] Next: verify actual EM500 live tags/units, then configure the private token in the native HMI project.
+- [ ] Keep HMI_MAPPING_CONFIRMED false until live meter mapping is verified and owner approves.
+- [ ] Keep inverter and energy gates false until their model scales and energy routing/64-bit counter corrections are accepted.
