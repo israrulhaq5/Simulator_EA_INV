@@ -89,6 +89,7 @@ Verified source head: `a587b113559f21203ada0f8ae01328ff1e2969c8`
 - [ ] Verify effective inbound TCP 8081 and 8082 rules allow 192.168.100.139 only.
 - [ ] Verify TCP 18080 remains loopback-only and is not reachable from the LAN.
 - [ ] Review the current Automatrix HMI Edge Scheduled Task, which runs as SYSTEM; qualify a dedicated least-privilege identity/service model before treating this as least-privilege deployment.
+- [ ] Verify the Haiwell HMI LAN access password is non-empty. The 2026-12-01 Drive project baseline showed `Warning LAN access password is empty`; current setting is not re-verified. Set it locally and never commit/share it. This is separate from the HMI Edge API token.
 - [ ] Confirm automatic restart behavior by stopping/restarting only the HMI Edge task; do not reboot without owner approval.
 
 ## Legacy PV-DG-specific adapter — historical reference only (not HMI AIO)
