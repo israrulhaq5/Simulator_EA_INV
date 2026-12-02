@@ -48,6 +48,7 @@ Current handoff: [WORKING-STATE.md](../../docs/hmi-edge/WORKING-STATE.md)
 - [ ] Windows Firewall profile is reported disabled. Enable only with owner approval and verify effective inbound rules for TCP 8081/8082; keep HMI ingest peer `.139` only and WebView peers `.139` + authorized Mac `.75` + loopback as intended.
 - [ ] Verify admin port 18080 is not reachable from the LAN.
 - [ ] Review the SYSTEM Scheduled Task and qualify a least-privilege runtime identity.
+- [ ] Verify Haiwell HMI LAN access password is non-empty. The 2026-12-01 Drive project baseline showed `Warning LAN access password is empty`; current setting is not re-verified. This password is separate from the HMI Edge API token and must remain local.
 - [ ] Verify task recovery without reboot; reboot requires explicit owner approval.
 
 A host-side installer PASS, owner WebView screenshot or browser CI PASS is not proof of authenticated production ingestion. Do not claim field acceptance until the native HMI AIO project compile is confirmed and the first authenticated real sample is visible in SQLite and the dashboard.
