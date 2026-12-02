@@ -66,7 +66,7 @@ Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)
 One-shot no-token connectivity probe: [web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js)  
 Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
 
-The connectivity probe is run once from Haiwell Script Editor (never cyclically). The current version sends a body-free GET to TCP/8081 `/api/health`; expected HTTP 200 confirms the source IP, endpoint and callback path without a token, native tags or historian writes. A separate POST body-format test must pass before production ingestion is enabled.
+The combined connectivity probe is run once from Haiwell Script Editor (never cyclically). It sends GET `/api/health` to TCP/8082 and a tokenless JSON POST to TCP/8081 `/api/ingest`. Actual Haiwell acceptance on 2026-12-02 returned GET HTTP 200 and POST HTTP 401; Edge confirmed the JSON body parsed and the missing token was correctly rejected. No historian sample was accepted. This verifies transport/body parsing only; authenticated production ingestion still requires verified live tags and private token configuration.
 
 The template uses the Haiwell Common.Ajax(options) signature and matches the native PV-DG groups CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA. It handles one- and two-analyzer routing, gates each source by communication/validity state, and keeps inverter values disabled until provisional scale factors are verified. It performs no meter writes, inverter control or HMI variable writes.
 
@@ -111,3 +111,8 @@ The live Windows installation was verified on 2026-12-01. On 2026-12-02, the own
 
 
 The earlier documentation-only run 46671416765 was cancelled by newer pushes. The current native-tag correction adds exact source mapping plus an ES3 syntax and runtime matrix. Treat it as software-verified only after its exact-head self-hosted Mac CI passes; field acceptance still requires the real Haiwell panel.
+
+
+### Actual Haiwell transport test — 2026-12-02
+
+Owner executed `web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js` on the native Haiwell panel. GET health returned HTTP 200 (Edge 2.0.1); tokenless JSON POST returned HTTP 401, and the Edge log explicitly confirmed successful JSON parsing followed by missing-token rejection. The transport test is PASS. Live tag mapping, authenticated push, and historian/dashboard verification remain pending.
