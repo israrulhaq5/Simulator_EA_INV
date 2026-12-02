@@ -1,6 +1,6 @@
 # HMI Edge Acceptance Record
 
-Last reconciled: 2026-12-02 15:09 PKT  
+Last reconciled: 2026-12-02  
 Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139  
 Current handoff: [WORKING-STATE.md](../../docs/hmi-edge/WORKING-STATE.md)
 
