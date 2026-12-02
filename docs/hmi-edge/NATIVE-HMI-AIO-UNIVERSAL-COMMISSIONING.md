@@ -268,6 +268,7 @@ Do not assume all internal variables are retentive by default. Verify the exact 
 16. Alarm thresholds, fault-code catalogue, controller power-off detection limits and outage classification.
 17. Configuration user permissions, site identity, commissioning audit log and rollback policy.
 18. HMI Edge metric names, units, quality codes and historian sampling cadence for the new universal device model.
+19. Confirm where the commissioning UI will run: a dedicated Raspberry Pi or the existing Windows HMI Edge host. Keep this separate from the native HMI runtime and record the final LAN topology.
 
 ## 13. Acceptance gates before production control
 
