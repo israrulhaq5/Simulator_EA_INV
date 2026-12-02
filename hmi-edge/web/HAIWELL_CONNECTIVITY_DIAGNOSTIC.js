@@ -95,7 +95,13 @@ function edgeDiagPostCallback(err, res, data) {
     if (err) {
         edgeDiagLog("POST callback error: " + String(err));
     }
-    edgeDiagLog("POST callback received; HTTP status=" + status);
+    edgeDiagLog("POST callback received; HTTP status=" + status + "; callback args=" + String(arguments.length));
+    if (res !== null && typeof res !== "undefined") {
+        edgeDiagLog("POST response metadata=" + edgeDiagRaw(res).substring(0, 500));
+    }
+    if (data !== null && typeof data !== "undefined") {
+        edgeDiagLog("POST response data=" + edgeDiagRaw(data).substring(0, 500));
+    }
     if (raw !== "") {
         edgeDiagLog("POST response=" + raw.substring(0, 500));
     }
@@ -119,10 +125,38 @@ function edgeDiagPostCallback(err, res, data) {
     }
 }
 
+function edgeDiagUtf8Length(value) {
+    var bytes = 0;
+    var i = 0;
+    var code = 0;
+    var next = 0;
+
+    for (i = 0; i < value.length; i++) {
+        code = value.charCodeAt(i);
+        if (code < 128) {
+            bytes += 1;
+        } else if (code < 2048) {
+            bytes += 2;
+        } else if (code >= 55296 && code <= 56319 && i + 1 < value.length) {
+            next = value.charCodeAt(i + 1);
+            if (next >= 56320 && next <= 57343) {
+                bytes += 4;
+                i++;
+            } else {
+                bytes += 3;
+            }
+        } else {
+            bytes += 3;
+        }
+    }
+    return bytes;
+}
+
 function edgeDiagRunPost() {
     var payload = {};
     var options = {};
     var jsonCheck = "";
+    var jsonBytes = 0;
 
     payload.site = "HMI-EDGE-DIAGNOSTIC";
     payload.source = "Haiwell-HMI-Diagnostic";
@@ -131,8 +165,10 @@ function edgeDiagRunPost() {
     payload.quality = "partial";
     payload.values = {};
 
-    // Local JSON.stringify sanity check only. The object itself is passed
-    // to Common.Ajax because its captured wrapper forwards options.data.
+    // Build a raw JSON string. The captured Common.Ajax wrapper forwards
+    // options.data to requestUtil, but the Edge server requires Content-Length.
+    // Explicit length prevents a chunked/unknown-length request being treated
+    // as an empty body by BaseHTTPRequestHandler._read_json().
     try {
         jsonCheck = JSON.stringify(payload);
     } catch (jsonError) {
@@ -145,17 +181,25 @@ function edgeDiagRunPost() {
         return;
     }
 
-    options.method = "post";
+    jsonBytes = edgeDiagUtf8Length(jsonCheck);
+    if (jsonBytes < 1 || jsonBytes > 65536) {
+        edgeDiagLog("FAIL: JSON UTF-8 body length outside Edge limit: " + String(jsonBytes));
+        return;
+    }
+
+    options.method = "POST";
     options.url = "http://192.168.100.189:8081/api/ingest";
     options.headers = {
         "Accept": "application/json",
-        "Content-Type": "application/json; charset=UTF-8"
+        "Content-Type": "application/json; charset=UTF-8",
+        "Content-Length": String(jsonBytes),
+        "Connection": "close"
     };
-    options.data = payload;
+    options.data = jsonCheck;
     options.success = edgeDiagPostCallback;
 
-    edgeDiagLog("PASS: Local JSON.stringify check; payload length=" + String(jsonCheck.length));
-    edgeDiagLog("POST using options.data as a plain object (not a JSON string); token omitted; values empty.");
+    edgeDiagLog("PASS: Local JSON.stringify check; UTF-8 Content-Length=" + String(jsonBytes));
+    edgeDiagLog("POST sends raw JSON string with explicit Content-Length; token omitted; values empty.");
     edgeDiagLog("Sending one unauthenticated POST to 192.168.100.189:8081/api/ingest.");
 
     try {
