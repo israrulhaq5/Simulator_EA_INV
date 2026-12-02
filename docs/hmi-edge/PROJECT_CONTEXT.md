@@ -151,3 +151,12 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 ## Documentation contract-test follow-up — 2026-12-01
 
 The earlier documentation-only exact-head runs were cancelled by newer pushes. The current integration correction adds an ES3 syntax check and a Node runtime matrix for one/two analyzer routing, six inverters, provisional-scale gating, offline quality and no-zero substitution. Do not mark this change accepted until its exact-head self-hosted Mac checks pass.
+
+
+## Haiwell connectivity acceptance — 2026-12-02
+
+Owner-provided Haiwell logs confirm two successful body-free GET requests from HMI 192.168.100.139 to the read-only WebView health endpoint on Windows 192.168.100.189:8082. Both returned HTTP 200 and reported Edge version 2.0.1. This closes the HMI-to-Edge TCP/HTTP and Common.Ajax GET callback check.
+
+The next isolated check is a one-shot valid-JSON POST to the ingest-only listener 192.168.100.189:8081/api/ingest. The diagnostic intentionally sends no API token and an empty values object; the server must reject it before POLLER.ingest, so it cannot create a historian sample. Expected HTTP 401 means the JSON body parsed and the configured HMI Push token gate rejected the missing token. HTTP 403 means no ingest token is configured; HTTP 409 means the server is not in HMI Push mode; HTTP 400 means the body is still empty/invalid. Never interpret HTTP 200 as acceptable for this probe.
+
+Diagnostic source: [HAIWELL_INGEST_AUTH_DIAGNOSTIC.js](../../hmi-edge/web/HAIWELL_INGEST_AUTH_DIAGNOSTIC.js). Keep production HMI push disabled and all mapping confirmation gates false until live tag units/scales are independently verified.
