@@ -4,7 +4,7 @@
 **Repository:** https://github.com/israrulhaq5/Simulator_EA_INV  
 **Branch:** `orange-pi/sqlite`  
 **Latest code commit:** `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`  
-**Latest documentation/branch head at verification:** `ee077c1c9e6260ea8cef8a558d6da810c0107a95`  
+**Latest exact-head verification commit:** `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`  
 **Tracking issue:** [#48 — HMI AIO Edge integration](https://github.com/israrulhaq5/Simulator_EA_INV/issues/48)
 
 This is the concise current handoff. For historical design decisions, read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md); for the full checklist, read [TODO.md](TODO.md); for sequencing, read [PLAN.md](PLAN.md).
@@ -24,8 +24,8 @@ This is the concise current handoff. For historical design decisions, read [PROJ
 | Script distribution | Active web script and dashboard download copy have identical blob SHA | PASS |
 | Python HMI Edge tests | 33/33 | PASS |
 | Haiwell ES3/runtime matrix | Includes download-copy parity and status-string cases | PASS |
-| Backend/frontend Mac CI | [Run 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on documentation/branch head `ee077c1c9e6260ea8cef8a558d6da810c0107a95` | PASS |
-| Chromium browser acceptance | [Run 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; evidence artifact [15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716) | PASS |
+| Backend/frontend Mac CI | [Run 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371) on exact head `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2` | PASS |
+| Chromium browser acceptance | [Run 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302) on the same exact head; evidence artifact [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968) | PASS |
 | Windows host and dashboard | Host-side installation/persistence checks recorded; Mac Chrome and Haiwell WebView rendering reported by owner | PASS, as reported |
 | HMI AIO test variable | `EDGE_TEST.TestValue` read; changes reflected in logs and JSON generation (262–263 bytes) | TEST PROBE PASS |
 | Native HMI AIO project compile | Drive contains updated `.hwdev` and `.hwrun` artifacts; no compiler log/result independently inspected | NOT YET ACCEPTED |
@@ -44,12 +44,11 @@ This is the concise current handoff. For historical design decisions, read [PROJ
 
 ## Exact-head CI evidence
 
-Latest self-hosted macOS ARM64 verification:
+Latest self-hosted macOS ARM64 verification on the same exact commit `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`:
 
-- [Simulator Backend CI — 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053): PASS on documentation/branch head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`. Backend lint/regression tests, frontend production build, HMI Edge shell/Python checks, 33 Python tests and the generic Haiwell ES3/runtime matrix passed.
-- [HMI Edge Chromium browser acceptance — 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960): PASS on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`. LAN route diagnosis, isolated Playwright setup, Chromium acceptance, evidence upload and cleanup passed.
-- Browser evidence artifact: [hmi-edge-browser-f6b515983412f62ce8fa47abd9fa261c2ac5cf4a-1](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
-- The 21-case generic ES3/runtime matrix includes status extraction from Haiwell error objects as well as response objects/error strings.
+- [Simulator Backend CI — 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371): PASS. Backend lint/regression tests, frontend production build, HMI Edge shell/Python checks, 33 Python tests and the 21-case generic Haiwell ES3/runtime matrix passed.
+- [HMI Edge Chromium browser acceptance — 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302): PASS. LAN route diagnosis, isolated Playwright setup, Chromium acceptance, evidence upload and cleanup passed.
+- Browser evidence artifact: [hmi-edge-browser-36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2-1](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
 
 ## Windows deployment and network boundaries
 

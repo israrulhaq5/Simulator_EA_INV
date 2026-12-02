@@ -132,11 +132,11 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 
 ### HMI AIO generic integration — latest exact-head software acceptance
 
-- HMI Edge code head: `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; documentation/branch head at final backend verification: `ee077c1c9e6260ea8cef8a558d6da810c0107a95`.
-- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on the documentation/branch head.
-- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on the latest HMI Edge code head.
+- Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`.
+- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371).
+- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302).
 - Python HMI Edge suite: 33/33 tests PASS; 21-case generic Haiwell ES3/runtime matrix PASS; frontend production build PASS.
-- Browser evidence artifact: [15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
+- Browser evidence artifact: [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
 - Active web script and dashboard download copy have identical blob SHA `ad7f4379dbd5dc534b6a167a7b5e6927fc7bb700`.
 - Additional callback tests cover HTTP 401/400 terminal handling and HTTP 408/429/503 retry behavior when Haiwell returns the status in an error string or error object.
 - The blank native HMI AIO project is not compiled by Mac CI.
@@ -200,7 +200,7 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 
 ## Documentation contract-test and latest exact-head follow-up — 2026-12-02
 
-The latest exact-head self-hosted Mac verification is on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and [Chromium browser acceptance 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), both PASS. The backend workflow includes the 33-test HMI Edge Python suite and the generic Haiwell ES3/runtime matrix. The browser workflow uploaded artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+The latest exact-head self-hosted Mac verification is on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`: [Backend CI 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371) and [Chromium browser acceptance 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302), both PASS. The backend workflow includes the 33-test HMI Edge Python suite and the 21-case generic Haiwell ES3/runtime matrix. The browser workflow uploaded artifact [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
 
 
 ## Haiwell connectivity acceptance — 2026-12-02

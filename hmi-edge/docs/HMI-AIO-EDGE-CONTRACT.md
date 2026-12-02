@@ -87,7 +87,7 @@ Do not add old PV-DG variables to HMI AIO. Do not enable the push/mapping flags 
 - The actual Haiwell runtime has read the test variable EDGE_TEST.TestValue; changing test values appeared in the adapter log and local JSON payload construction (262–263 bytes). This is a test probe, not the production variable map.
 - Actual Haiwell GET /api/health on port 8082 returned HTTP 200.
 - The one-shot tokenless JSON POST to port 8081 returned HTTP 401 after Edge parsed the JSON body and rejected the missing API token. It contained no measurements and created no sample.
-- Exact-head self-hosted Mac Backend CI [46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) PASS on documentation head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`; Chromium browser acceptance [46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) PASS on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`.
+- Exact-head self-hosted Mac Backend CI [46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371) and Chromium browser acceptance [46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302) both PASS on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`.
 - The native Drive folder now contains updated .hwdev and .hwrun artifacts, but their presence is not accepted as compiler evidence without the Haiwell compile result/log.
 
 No authenticated production POST has been accepted. Keep both production gates false until native compile, actual production tag binding and a manually triggered authenticated real sample are verified and the owner approves.

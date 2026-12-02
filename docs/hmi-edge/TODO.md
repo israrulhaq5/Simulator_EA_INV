@@ -3,7 +3,7 @@
 Last updated: 2026-12-02 15:09 PKT  
 Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite  
 Current handoff: [WORKING-STATE.md](WORKING-STATE.md)  
-Latest HMI Edge code head: `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; latest docs/branch head at backend verification: `ee077c1c9e6260ea8cef8a558d6da810c0107a95`
+Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`
 
 ## OWNER SCOPE LOCK — 2026-12-02
 
@@ -26,7 +26,7 @@ Latest HMI Edge code head: `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; latest do
 - [x] Parse HTTP status codes returned in Haiwell error-string and error-object callbacks; HTTP 400/401 are terminal, while 408/429/503 remain retryable within the bounded retry policy.
 - [x] Add terminal rejection logging without exposing token, payload or raw response.
 - [x] Keep the downloadable docs script byte-identical to the active web script and enforce this with a regression test.
-- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: [Backend CI 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on docs head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`; [Browser 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; [browser artifact 15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
+- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`: [Backend CI 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371); [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302); [browser artifact 15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
 - [x] Provide the exact [HMI AIO script](../../hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js), [contract and local import/compile steps](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
 - [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully; changing values appeared in adapter logs and JSON payload generation (262–263 bytes). This is a test probe, not a production map.
 - [ ] Obtain explicit native HMI AIO compile result/log for the current Drive project revision. `.hwdev` and `.hwrun` files exist, but their presence alone does not prove compile success.
