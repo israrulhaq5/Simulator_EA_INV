@@ -9,7 +9,18 @@ const { frame, validFrame } = require('../src/simulator/rtu-protocol');
 
 class FakePort extends EventEmitter {
   static instances = [];
-  static async list() { return [{ path: 'COM3' }]; }
+  static async list() {
+    return [{
+      path: 'COM3',
+      manufacturer: 'FTDI',
+      friendlyName: 'FT232R USB UART',
+      serialNumber: 'SIM-USB-001',
+      vendorId: '0403',
+      productId: '6001',
+      pnpId: 'USB\\VID_0403&PID_6001\\SIM-USB-001',
+      locationId: 'Port_#0001.Hub_#0002',
+    }];
+  }
   constructor(options) {
     super();
     this.options = options;
@@ -20,6 +31,7 @@ class FakePort extends EventEmitter {
   open(cb) { this.isOpen = true; cb(); }
   close(cb) { this.isOpen = false; this.emit('close'); cb(); }
   write(bytes, cb) { this.writes.push(Buffer.from(bytes)); cb(); }
+  drain(cb) { cb(); }
 }
 function setup(profiles = { huawei: simulatorDevices.huawei, solis: simulatorDevices.solis }) {
   FakePort.instances = [];
@@ -179,5 +191,95 @@ test('RTU configuration import rolls back runtime and memory when atomic persist
     assert.deepEqual(store.get('huawei').unitIds, [2]);
     assert.equal(FakePort.instances.at(-1).options.path, 'COM3');
     assert.equal(FakePort.instances.at(-1).isOpen, true);
+  } finally { await farm.shutdown(); }
+});
+
+
+test('serial port enumeration exposes adapter identity fields', async () => {
+  const { farm } = setup();
+  const ports = await farm.listPorts();
+  assert.deepEqual(ports, [{
+    path: 'COM3',
+    manufacturer: 'FTDI',
+    friendlyName: 'FT232R USB UART',
+    serialNumber: 'SIM-USB-001',
+    vendorId: '0403',
+    productId: '6001',
+    pnpId: 'USB\\VID_0403&PID_6001\\SIM-USB-001',
+    locationId: 'Port_#0001.Hub_#0002',
+  }]);
+});
+
+test('Solis FC04 and FC03 RTU reads return valid frames and increment wire counters', async () => {
+  const { farm } = setup({ solis: simulatorDevices.solis });
+  try {
+    await farm.configure('solis', { ...settings([3]), parity: 'none' });
+    await farm.start('solis');
+    const port = FakePort.instances[0];
+
+    // Solis input-register read plan starts at 2999 (FC04, quantity 3).
+    const fc04 = frame(3, Buffer.from([4, 0x0B, 0xB7, 0, 3]));
+    port.emit('data', fc04);
+    assert.equal(port.writes.length, 1);
+    assert.equal(validFrame(port.writes[0]), true);
+    assert.equal(port.writes[0][0], 3);
+    assert.equal(port.writes[0][1], 4);
+    assert.equal(port.writes[0][2], 6);
+
+    // The Solis active-power-limit holding register is exposed at 3051 (FC03).
+    const fc03 = frame(3, Buffer.from([3, 0x0B, 0xEB, 0, 1]));
+    port.emit('data', fc03);
+    assert.equal(port.writes.length, 2);
+    assert.equal(validFrame(port.writes[1]), true);
+    assert.equal(port.writes[1][1], 3);
+
+    const state = farm.status('solis');
+    assert.equal(state.communication.totalRequests, 2);
+    assert.equal(state.communication.successfulRequests, 2);
+    assert.equal(state.communication.failedRequests, 0);
+    assert.equal(state.communication.perUnitId['3'].readRequests, 2);
+    assert.equal(state.busDiagnostics.rxBytes, fc04.length + fc03.length);
+    assert.equal(state.busDiagnostics.framesReceived, 2);
+    assert.equal(state.busDiagnostics.validFrames, 2);
+    assert.equal(state.busDiagnostics.invalidCrc, 0);
+    assert.equal(state.busDiagnostics.unknownSlaveIds, 0);
+    assert.equal(state.busDiagnostics.responses, 2);
+    assert.equal(state.busDiagnostics.exceptions, 0);
+    assert.equal(state.busDiagnostics.portOpen, true);
+    assert.equal(state.busDiagnostics.lastFrame.unitId, 3);
+    assert.equal(state.busDiagnostics.lastFrame.functionCode, 3);
+    assert.equal(state.busDiagnostics.lastFrame.address, 3051);
+    assert.equal(state.busDiagnostics.lastFrame.quantity, 1);
+    assert.equal(state.busDiagnostics.lastFrame.outcome, 'RESPONSE_SENT');
+
+    await farm.stop('solis');
+    assert.equal(farm.status('solis').busDiagnostics.portOpen, false);
+    assert.equal(farm.status('solis').busDiagnostics.responses, 2);
+  } finally { await farm.shutdown(); }
+});
+
+test('RTU wire diagnostics distinguish CRC failures from valid frames for unknown Slave IDs', async () => {
+  const { farm } = setup({ solis: simulatorDevices.solis });
+  try {
+    await farm.configure('solis', { ...settings([3]), parity: 'none' });
+    await farm.start('solis');
+    const port = FakePort.instances[0];
+
+    const invalid = Buffer.from(frame(3, Buffer.from([4, 0x0B, 0xB7, 0, 3])));
+    invalid[invalid.length - 1] ^= 0xFF;
+    port.emit('data', invalid);
+    port.emit('data', frame(99, Buffer.from([4, 0x0B, 0xB7, 0, 3])));
+
+    const state = farm.status('solis');
+    assert.equal(state.busDiagnostics.framesReceived, 2);
+    assert.equal(state.busDiagnostics.validFrames, 1);
+    assert.equal(state.busDiagnostics.invalidFrames, 1);
+    assert.equal(state.busDiagnostics.invalidCrc, 1);
+    assert.equal(state.busDiagnostics.unknownSlaveIds, 1);
+    assert.equal(state.busDiagnostics.responses, 0);
+    assert.equal(state.communication.totalRequests, 0);
+    assert.equal(port.writes.length, 0);
+    assert.equal(state.busDiagnostics.lastFrame.unitId, 99);
+    assert.equal(state.busDiagnostics.lastFrame.outcome, 'UNKNOWN_SLAVE_ID');
   } finally { await farm.shutdown(); }
 });

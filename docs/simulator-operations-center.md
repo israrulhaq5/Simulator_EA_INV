@@ -24,6 +24,26 @@ The dashboard exposes:
 
 The in-memory request counters describe the current simulator process and reset when the service restarts. EMS communication logs are stored separately by the EMS monitoring subsystem. The actual Test connection action requires a linked EMS device with polling enabled and an active register profile.
 
+## RTU wire diagnostics
+
+The RTU status API and live dialog expose serial-bus counters independently of per-profile Modbus request metrics:
+
+- RX/TX bytes and pending bytes.
+- Complete frames, valid frames, invalid CRCs, unknown Slave IDs and requests that produced no response.
+- Responses transmitted, Modbus exception responses and serial write errors.
+- Last received/transmitted timestamps and the last frame's Slave ID, function code, address, quantity, profile and outcome.
+- USB serial adapter path, manufacturer, friendly name, VID/PID, serial number, PnP ID and location ID where the driver supplies them.
+
+Use the counters to isolate a timeout without changing the live setup:
+
+1. **RX bytes remain zero:** no data is reaching the simulator's selected COM port. Check the master's COM port/transmit, USB adapter identity and RS485 A/B/reference wiring.
+2. **RX bytes increase but CRC errors increase:** electrical data is arriving but does not decode as valid Modbus RTU. Compare baud, parity, stop bits and signal quality at both ends.
+3. **Valid frames increase and unknown Slave IDs increase:** the master is addressing an ID that is not active on this shared RTU bus.
+4. **Replies increase:** the simulator is transmitting responses. A remaining master timeout points to the master's COM-port receive path, adapter direction or wiring.
+5. **Modbus exceptions increase:** the request reached the correct responder but the function/address/quantity was rejected; inspect the last frame and the returned exception.
+
+A new Solis RTU setup defaults to 9600 8N1 (parity None). Existing saved settings are preserved; opening the dialog or running diagnostics never rewrites them. Confirm the saved settings before making a deliberate configuration change.
+
 ## Read-plan preview and quantity limits
 
 The preview is derived from each profile's served register blocks. It splits word-register reads by the effective device limit and does not combine separate address blocks across unmapped gaps.

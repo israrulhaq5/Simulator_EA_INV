@@ -11,6 +11,7 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 - SQLite persistence using Node.js built-in `node:sqlite`; no MongoDB server is required.
 - React operations console and Express REST API.
 - Versioned JSON configuration export/restore covers TCP profiles and configured RTU serial settings while preserving destination ON/OFF intent: [Operations Center guide](docs/simulator-operations-center.md).
+- Read-only Windows COM-port and Modbus RTU wire diagnostic: [diagnose-rtu.ps1](deploy/windows/diagnose-rtu.ps1) and [Windows diagnostic guide](deploy/windows/README.md).
 - Simulator card/runtime semantics and browser UI acceptance: [Operations Center guide](docs/simulator-operations-center.md).
 - Active Slave IDs and current integration handoff: [Worker handoff](docs/WORKER_HANDOFF_ACTIVE_SLAVE_IDS_20261201.md).
 - Fresh-install Linux installer, service configuration, acceptance checks and portable deployment documentation.

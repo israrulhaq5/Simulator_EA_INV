@@ -89,3 +89,18 @@ The existing Windows dashboard was shown online in the latest owner screenshot. 
 8. Record the installed SHA, result JSON, detected COM ports, firewall scope, second-client test, Modbus results, backup, and rollback paths.
 
 **Completion boundary:** the offline source and deployment tooling can be completed and CI-verified without the Windows PC. Actual installation, service recovery, LAN access, firewall scope, and live Modbus acceptance cannot be honestly marked complete until the Windows host is reachable.
+
+
+## RTU timeout investigation — 2026-12-01
+
+The currently visible simulator dashboard reports the Solis RTU responder RUNNING on COM3 with active Slave IDs 3, 6 and 9. The external Modbus Poll master is using COM4. This confirms the configured responder state, not successful serial-wire communication.
+
+Source audit found that the generic RTU setup dialog defaulted every new profile to Even parity, while the Solis setup must use 9600 8N1 (Parity None). The UI also did not show the saved parity or distinguish no incoming bytes from CRC failures and unassigned Slave IDs. The diagnostics patch therefore:
+
+- Defaults a fresh Solis RTU setup to parity None without changing existing saved settings.
+- Displays the complete serial line format (for example 9600 8N1) and USB adapter identity.
+- Adds per-bus RX/TX byte, frame, CRC, unknown-ID, response, exception and serial-write counters.
+- Adds a read-only PowerShell diagnostic for COM3/COM4 identity and 15-second FC03/FC04 monitoring.
+- Adds regression coverage for Solis FC04 address 2999 quantity 3 and FC03 address 3051 quantity 1.
+
+**Physical acceptance remains pending:** run the diagnostic on the Windows PC while Modbus Poll sends FC04 and FC03 separately. Do not change the running COM3 configuration until the saved parity is read and the wire counters identify the failing layer.

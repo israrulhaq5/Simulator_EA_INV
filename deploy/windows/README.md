@@ -137,3 +137,29 @@ The script's UI check runs locally on the Windows host. It cannot prove access f
 ## Completion boundary
 
 A green source CI and this offline deployment package do not mean the Windows PC has been upgraded. Installation, service restart, firewall scope, second-client dashboard access, and live Modbus reads are only complete after the Windows PC is reachable and the on-host acceptance script succeeds.
+
+
+## Read-only COM3 / COM4 RTU diagnostic
+
+Use this after the simulator is running on COM3 and Modbus Poll is transmitting on COM4. The diagnostic reads Windows Plug and Play identities, the simulator's serial-port enumeration, saved RTU settings and live wire counters. It does not open COM3/COM4, change parity, stop RTU, restart the service, or write to SQLite.
+
+Open PowerShell on the Windows simulator PC and run:
+
+~~~powershell
+$script = Join-Path $env:TEMP 'automatrix-rtu-diagnostic.ps1'
+Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/deploy/simulator-page-20261130/deploy/windows/diagnose-rtu.ps1' -OutFile $script -UseBasicParsing
+Set-ExecutionPolicy -Scope Process Bypass -Force
+& $script -Profile solis -Ports COM3,COM4 -Seconds 15
+~~~
+
+Keep Modbus Poll continuously polling COM4 for the full 15-second window. Run it once with **FC04, address 2999, quantity 3**, then repeat with **FC03**. The script reports the actual saved Solis line settings; it warns if parity is not None but does not change it.
+
+Interpretation:
+
+- **RXBytes = 0:** no serial bytes reached the simulator's COM port.
+- **InvalidCRC greater than 0:** bytes arrived but the frame failed CRC validation; compare line settings and wiring.
+- **UnknownSlaveIDs greater than 0:** a valid request targeted an ID not active on the simulator bus.
+- **RepliesSent greater than 0:** the simulator transmitted replies; inspect the COM4 receive path and RS485 direction if Modbus Poll still times out.
+- **ModbusExceptions greater than 0:** the request reached the simulator, but the requested function/register range was rejected.
+
+The output includes COM3/COM4 PnP IDs and adapter VID/PID/serial numbers where available. Different unique USB serial numbers are the strongest evidence of separate adapters. PnP IDs and location IDs can be inconclusive for a multi-port adapter, so do not infer physical separation from COM numbers or different interface IDs alone. The RX/CRC/Slave-ID wire counters require the diagnostics-enabled application release; if an older pinned release is installed, the script will explicitly report that those counters are unavailable. Upgrade the application only after its exact-head Mac CI is green.
