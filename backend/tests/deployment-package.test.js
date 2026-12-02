@@ -153,6 +153,7 @@ test('Direct Windows COM4 RTU test performs CRC-valid FC03/FC04 reads without ch
   assert.ok(source.includes("DTR_ACTIVE_HIGH"));
   assert.ok(source.includes("DTR_ACTIVE_LOW"));
   assert.ok(source.includes("RTS_DTR_ACTIVE_HIGH"));
+  assert.ok(source.includes("DirectionMode = if ($good)"));
   assert.ok(source.includes("WriteCallSucceeded"));
   assert.ok(source.includes("TransmitQueueDrained"));
   assert.ok(!source.includes("System.Collections.Generic.List[object]"));
