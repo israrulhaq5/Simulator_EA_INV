@@ -35,7 +35,8 @@ Browser access:
       $p=Join-Path $env:TEMP 'Authorize-HMI-WebView-Client.ps1'
       [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
       Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
-      & $p -ClientIP 192.168.100.75
+      Unblock-File -LiteralPath $p
+      & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $p -ClientIP 192.168.100.75
 
 - The helper does not add the Mac IP to the HMI Push/ingest allowlist and does not enable Windows Firewall. Do not authorize the entire LAN subnet.
 
