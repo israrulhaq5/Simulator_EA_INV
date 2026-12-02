@@ -65,6 +65,7 @@ The owner ran `Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75`; Windo
 1. Windows Firewall profile was reported disabled. Enable it only with owner approval and verify effective inbound policy; ensure 8081 and 8082 are restricted to the required peer IPs and admin 18080 remains loopback-only.
 2. The scheduled task `Automatrix HMI Edge` currently runs as `SYSTEM`. A least-privilege identity/service model has not been qualified.
 3. Verify recovery/restart behavior without reboot. Do not reboot the Windows PC without explicit owner approval.
+4. The Drive HMI AIO project baseline from 2026-12-01 recorded Haiwell warning `LAN access password is empty`. The current setting has not been re-verified. Owner must set/verify a non-empty Haiwell LAN access password before relying on remote/LAN access; do not put that password in Git, chat or screenshots.
 
 The HMI WebView allowlist includes Mac browser IP `.75` only for read-only port 8082. The ingest allowlist remains HMI-only at `.139`. If the Mac DHCP address changes, re-authorize its exact new IP; do not widen to the whole LAN.
 
@@ -75,7 +76,7 @@ The current [HMI AIO Drive folder](https://drive.google.com/drive/folders/1i1Ehn
 - `Runtime/HMI AIO.hwrun` (15,490,048 bytes; modified 2026-12-02 14:29 PKT).
 - `TempRuntime/HMI AIO.hwdev` (13,643,776 bytes; modified 2026-12-02 14:27 PKT).
 
-The files were inspected only as opaque binary artifacts; their internal project structure and compiler diagnostics were not readable through the available tooling. The presence of a `.hwrun` file is not, by itself, accepted proof of a successful native compile or a running panel. Do not modify, replace, delete or regenerate these native files from this coding lane.
+The files were inspected only as opaque binary artifacts; their internal project structure and compiler diagnostics were not readable through the available tooling. The Drive logs directory contains only 2026-11-30 note/error logs; the error log records missing Haiwell `projectParser` / `amrwb-dec` components and a Windows attempt to run `initstat.sh`, not a 2026-12-02 compile result. The 2026-12-01 project baseline also records a Haiwell warning that the LAN access password is empty; the current setting must be re-verified and secured by the owner. The presence of a `.hwrun` file is not, by itself, accepted proof of a successful native compile or a running panel. Do not modify, replace, delete or regenerate these native files from this coding lane.
 
 ## Remaining field acceptance — ordered
 
