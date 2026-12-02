@@ -134,3 +134,23 @@ Source audit found that the generic RTU setup dialog defaulted every new profile
 - Adds regression coverage for Solis FC04 address 2999 quantity 3 and FC03 address 3051 quantity 1.
 
 **Physical acceptance remains pending:** run the diagnostic on the Windows PC while Modbus Poll sends FC04 and FC03 separately. Do not change the running COM3 configuration until the saved parity is read and the wire counters identify the failing layer.
+
+
+## Direct COM4 master result — 2026-12-02
+
+The owner ran the corrected Windows PowerShell 5.1 master script from commit `2b0b3945196675fbbf8ccfc093568a23bf73153e`.
+
+Observed result:
+
+- COM4 opened successfully.
+- FC04 (Slave 3, address 2999, quantity 3): no valid response in any of the four RTS modes.
+- FC03 (Slave 3, address 3051, quantity 1): no valid response in any of the four RTS modes.
+- COM3 RX byte delta: zero in every attempt.
+- Valid-frame, CRC-error and simulator reply deltas: zero.
+- Simulator RTU remained RUNNING; saved configuration and SQLite were untouched.
+
+The RTU farm increments `rxBytes` in its raw serial-port `data` event before Modbus frame parsing. Therefore zero RX is conclusive that no bytes reached the simulator's COM3 serial listener during this test. Register address, function-code handling and Slave-ID dispatch are downstream of this point and cannot explain zero raw RX.
+
+The test proved that Windows could open COM4 and that the serial write call completed without throwing; it did not electrically prove that the COM4 RS485 transceiver drove the bus. Previous A/B polarity swapping was already attempted and must not be repeated as the only next step.
+
+A follow-up diagnostic revision is now testing the remaining common direction-enable wiring possibilities: automatic direction, RTS active-high/active-low, DTR active-high/active-low, and combined RTS+DTR active-high/active-low. If COM3 RX remains zero through those modes, the remaining work is physical adapter/transceiver/link verification: confirm COM4 is an actual USB-to-RS485 adapter (not a TTL/RS232 FTDI UART), confirm its RS485 mode/DE-RE jumper or switch, and confirm the A/B plus signal-reference wiring and adapter TX/RX indication. No further simulator register or parity changes are justified by the current evidence.
