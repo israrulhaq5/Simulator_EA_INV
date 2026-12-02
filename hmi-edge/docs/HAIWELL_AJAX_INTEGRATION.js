@@ -238,6 +238,9 @@ function edgeHandleResponse(error, response, data, payload, body, attempt) {
     if (error) {
         edgeLog("Transport callback reported an error.");
         shouldRetry = edgeRetryable(error, response, null);
+        if (!shouldRetry) {
+            edgeLog("Edge rejected the HMI AIO sample; check status and configuration.");
+        }
     } else {
         if (typeof result === "string") {
             try {
