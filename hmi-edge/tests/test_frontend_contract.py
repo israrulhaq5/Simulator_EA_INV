@@ -242,6 +242,24 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("TARIFF_STATUS", mapping)
         self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
 
+    def test_haiwell_ingest_auth_diagnostic_sends_valid_json_without_token(self):
+        diagnostic = (ROOT / "web" / "HAIWELL_INGEST_AUTH_DIAGNOSTIC.js").read_text(encoding="utf-8")
+        self.assertIn("http://192.168.100.189:8081/api/ingest", diagnostic)
+        self.assertIn('options.method = "post"', diagnostic)
+        self.assertIn("options.data = JSON.stringify(payload)", diagnostic)
+        self.assertIn('"Content-Type": "application/json"', diagnostic)
+        self.assertIn('payload.values = {};', diagnostic)
+        self.assertIn('status === "401"', diagnostic)
+        self.assertIn('status === "403"', diagnostic)
+        self.assertIn('status === "409"', diagnostic)
+        self.assertIn('status === "400"', diagnostic)
+        self.assertNotIn("X-API-Key", diagnostic)
+        self.assertNotIn("API_TOKEN", diagnostic)
+        self.assertNotIn("$CONFIG", diagnostic)
+        self.assertNotIn("$Wapda", diagnostic)
+        self.assertNotIn("$GRID", diagnostic)
+        self.assertNotIn("setInterval", diagnostic)
+
     def test_haiwell_connectivity_diagnostic_is_body_free_get_without_native_tags(self):
         diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
         self.assertIn("Common.Ajax", diagnostic)
