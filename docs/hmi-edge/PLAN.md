@@ -92,7 +92,8 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] Verify ingest token rejection and protected configuration.
 - [x] Verify SQLite PRAGMA quick_check and persistence.
 - [x] Confirm Simulator HTTP 8080 and Modbus TCP 502 remained available.
-- [ ] Enable Windows Firewall and verify effective 8081/8082 source-IP restriction to 192.168.100.139.
+- [ ] Enable Windows Firewall and verify effective 8081/8082 source-IP restriction to the intended exact peers.
+- [ ] Verify the Haiwell HMI LAN access password is non-empty. The 2026-12-01 project baseline recorded `Warning LAN access password is empty`; current setting is not re-verified. Keep this credential local and separate from the Edge API token.
 - [ ] Review current SYSTEM Scheduled Task and implement/qualify a least-privilege runtime identity.
 - [ ] Verify task recovery behavior without reboot; reboot requires explicit owner approval.
 
