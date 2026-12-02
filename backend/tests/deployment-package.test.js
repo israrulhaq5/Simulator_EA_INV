@@ -103,6 +103,7 @@ test('invalid simulator TCP ports and bind addresses fail configuration validati
 
 const windowsUpgradeScript = path.join(repositoryRoot, 'deploy', 'windows', 'upgrade.ps1');
 const windowsDeploymentReadme = path.join(repositoryRoot, 'deploy', 'windows', 'README.md');
+const windowsRtuMasterTestScript = path.join(repositoryRoot, 'deploy', 'windows', 'test-rs485-link.ps1');
 
 test('Windows upgrade safely captures native stdout and stderr under Windows PowerShell 5.1', () => {
   const source = readFileSync(windowsUpgradeScript, 'utf8');
@@ -132,6 +133,32 @@ test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.ok(source.includes('RELEASE_COMMIT'));
   assert.ok(!source.includes('$ExpectedCommit'));
   assert.ok(!source.includes('$Branch'));
+});
+
+test('Direct Windows COM4 RTU test performs CRC-valid FC03/FC04 reads without changing simulator state', () => {
+  assert.equal(existsSync(windowsRtuMasterTestScript), true);
+  const source = readFileSync(windowsRtuMasterTestScript, 'utf8');
+  assert.ok(source.includes("http://127.0.0.1:3001"));
+  assert.ok(source.includes("COM4"));
+  assert.ok(source.includes("COM3"));
+  assert.ok(source.includes("FunctionCode"));
+  assert.ok(source.includes("foreach ($fc in @(4,3))"));
+  assert.ok(source.includes("Get-ModbusCrc"));
+  assert.ok(source.includes("Test-FrameCrc"));
+  assert.ok(source.includes("$Port.RtsEnable"));
+  assert.ok(source.includes("busDiagnostics"));
+  assert.ok(source.includes("rxBytes"));
+  assert.ok(source.includes("invalidCrc"));
+  assert.ok(source.includes("unknownSlaveIds"));
+  assert.ok(source.includes("responses"));
+  assert.ok(source.includes("settingsChanged = $false"));
+  assert.ok(source.includes("serviceRestarted = $false"));
+  assert.ok(source.includes("databaseWritten = $false"));
+  assert.ok(!source.includes("Stop-Service"));
+  assert.ok(!source.includes("Start-Service"));
+  assert.ok(!source.includes("Restart-Service"));
+  assert.ok(!source.includes("-Method Post"));
+  assert.ok(!source.includes("-Method Put"));
 });
 
 test('Windows upgrade protects the API, SQLite database, service, and rollback path', () => {
@@ -191,7 +218,7 @@ const powershellAvailable = spawnSync(
 test('Windows upgrade script passes the PowerShell AST parser when pwsh is available', {
   skip: !powershellAvailable && 'pwsh is not installed',
 }, () => {
-  const command = "$tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile('deploy/windows/upgrade.ps1', [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }";
+  const command = "$paths = @('deploy/windows/upgrade.ps1', 'deploy/windows/diagnose-rtu.ps1', 'deploy/windows/test-rs485-link.ps1'); foreach ($path in $paths) { $tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 } }";
   const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', command], {
     cwd: repositoryRoot,
     encoding: 'utf8',
