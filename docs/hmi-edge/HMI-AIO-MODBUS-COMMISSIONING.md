@@ -31,3 +31,9 @@ Maps derived from backend/src/seed/em500.profile.js, meter-profiles.js, huawei-s
 - [ ] SQLite individual-row verification, test-record cleanup (approval required), host security and native Historian deferred. Production push and multi-device cyclic execution remain OFF until accepted.
 - [ ] Exact-head self-hosted Mac CI for new driver code; documentation-only update is not proof of new runtime or CI.
 No native project, token, SQLite, Windows service, simulator configuration or inverter controls changed by this documentation update.
+
+## Architecture boundary added — 2026-12-03
+
+This document remains evidence for the current five-device Universal Modbus Reader V2.0 simulator bench only. Its current device map and successful register decoding do not prove runtime mutation of Haiwell communication-driver settings, arbitrary user commissioning, or live meter/inverter control.
+
+The separate target design is [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md). Keep simulator evidence, native-HMI runtime experiments and live-site acceptance as three distinct evidence classes.
