@@ -150,3 +150,33 @@ Host-side software, WebView reachability and exact-head Mac CI/browser acceptanc
 ## Latest PMO handoff — five-device simulator commissioning (2026-12-02)
 
 [Current commissioning evidence, device map, lessons and acceptance gates](HMI-AIO-MODBUS-COMMISSIONING.md) supersedes earlier pending test-transport status: authenticated test POSTs returned HTTP 200 for two values, Safari UI showed two samples, and EM500 V1.1 decoded 33 metrics on Haiwell. These are simulator/test results, not production meter acceptance. Owner is manually testing Universal Modbus Reader V2.0 (five devices, 149 selected metrics, 17 sequential requests). Keep cyclic multi-device polling and production Edge push disabled; prioritize saved log reconciliation, exact register validation, timeout/overlap protection and driver source/tests. SQLite row-level verification, host hardening and Historian remain deferred. No runtime changes in this documentation pass.
+
+## Phase 5 — Native HMI AIO universal commissioning architecture (2026-12-03)
+
+The detailed architecture decision record is [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md).
+
+### Decisions recorded
+- Pre-engineer generic D1...Dn slots without hardwired Grid/Generator/Inverter roles; keep the internal ceiling hidden from the customer UI.
+- Assign role and instance in the Pi commissioning UI; select meter profiles for Grid/Generator and inverter profiles for Inverter.
+- Keep transport/bus configuration separate from model register/control profiles.
+- Use explicit static HMI tag adapters; do not use dynamic tag indexing such as $D[i].P.
+- Preserve current HMI-originated AJAX transport. HMI-as-Modbus-slave is future-only.
+- Target a model-correct zero-power inverter command for the requested 10-minute failsafe cycle; activation and arbitration are still open.
+- Treat HMI retentive memory as the intended active configuration store, subject to retention and readback verification.
+
+### P0 validation before implementation
+- Verify actual HMI model/firmware and physical ports.
+- Experimentally verify whether IP, TCP port, Unit/Station ID, COM selection, baud, data bits, parity, stop bits and communication enable can be changed in the active driver at runtime.
+- Identify the semantics and ownership of the owner-shared _comm* / SOLAR_comm* variables.
+- Verify Pi-to-HMI configuration delivery and retentive-memory commit/readback.
+- Validate the internal slot count against HMI resource and polling budgets; do not expose the limit to customers.
+
+### Engineering sequence
+1. Complete isolated runtime communication-parameter experiment.
+2. Complete retentive configuration and Pi/HMI acknowledgement proof.
+3. Build static slot adapters and model-specific meter/inverter profiles.
+4. Implement source detection, dynamic TLL, available solar capacity, phase mode and alarms.
+5. Implement inverter enable, ramp, model-specific writes, readback and failsafe-zero arbitration.
+6. Run deterministic bench acceptance before any live-site control.
+
+Do not treat this architecture plan as a native HMI implementation or as approval to modify the owner-managed .hwdev/.hwrun files.
