@@ -68,7 +68,8 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Confirm port 8081 is intentionally POST-only and returns 404 for GET; move health diagnostic to read-only WebView port 8082.
 - [x] Parse the HTTP status code from Haiwell Common.Ajax error strings.
 - [ ] Run the corrected body-free GET on port 8082 and verify the Edge health JSON / HTTP 200 in Haiwell logs.
-- [ ] After GET passes, isolate the POST request-body serialization with a valid JSON body and confirm expected HTTP 401 before enabling production push.
+- [x] Add a one-shot valid-JSON POST diagnostic to ingest port 8081 with no token and no measurements; expected auth rejection, no historian write.
+- [ ] Run the one-shot JSON POST diagnostic and confirm HTTP 401 (or identify 403/409 configuration state); HTTP 400 means Common.Ajax body serialization remains broken.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
