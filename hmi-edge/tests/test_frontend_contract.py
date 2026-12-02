@@ -242,6 +242,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("TARIFF_STATUS", mapping)
         self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
 
+    def test_haiwell_connectivity_diagnostic_is_one_shot_and_never_authenticates_or_stores(self):
+        diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
+        self.assertIn("JSON.stringify", diagnostic)
+        self.assertIn("Common.Ajax(options)", diagnostic)
+        self.assertIn('http://192.168.100.189:8081/api/ingest', diagnostic)
+        self.assertIn("options.success = diagnosticResponse", diagnostic)
+        self.assertIn("options.error = diagnosticResponse", diagnostic)
+        self.assertIn("Invalid HMI API token", diagnostic)
+        self.assertIn("no sample was stored", diagnostic)
+        self.assertNotIn("X-API-Key", diagnostic)
+        self.assertNotIn("PASTE_THE_EDGE_INGEST_TOKEN_HERE", diagnostic)
+        self.assertNotIn("HMI_MAPPING_CONFIRMED = true", diagnostic)
+
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
