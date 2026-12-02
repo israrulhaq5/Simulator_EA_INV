@@ -27,7 +27,16 @@ Automatrix HMI Edge is a standalone monitoring dashboard and historian. It is se
 Browser access:
 - Windows host itself: http://127.0.0.1:8082/
 - Haiwell HMI at 192.168.100.139: http://192.168.100.189:8082/
-- The current WebView allowlist permits only 127.0.0.1 and 192.168.100.139. Other browser clients must be added by exact IP; do not open the full LAN subnet.
+- The current deployed WebView allowlist permits only 127.0.0.1 and 192.168.100.139.
+- The self-hosted Mac runner reached .189:8082 from **192.168.100.75** and reproduced HTTP 403. This is the Mac browser client's observed LAN source IP.
+- To authorize only this browser for read-only viewing, run the helper on the Windows host (it self-elevates, backs up the supervisor, updates only the WebView allowlist and port-8082 firewall rule, restarts only the HMI Edge scheduled task, and verifies localhost HTTP 200):
+
+      $u='https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/6f1e81fdd775f32227f08713ad679d07581bc6a6/hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1'
+      $p=Join-Path $env:TEMP 'Authorize-HMI-WebView-Client.ps1'
+      Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
+      & $p -ClientIP 192.168.100.75
+
+- The helper does not add the Mac IP to the HMI Push/ingest allowlist and does not enable Windows Firewall. Do not authorize the entire LAN subnet.
 
 | Listener | Bind | Port | Access |
 |---|---|---:|---|
