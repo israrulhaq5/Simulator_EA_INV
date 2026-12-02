@@ -214,6 +214,17 @@ pass('HTTP 503 retries but authentication 401 does not', () => {
   assert.equal(auth.requests.length, 1);
 });
 
+pass('Haiwell error-string HTTP status prevents retrying authentication failures', () => {
+  const auth = makeRuntime({ enabled: true, snapshot: sample() });
+  auth.requests[0].success('Status Code: 401 Unauthorized', null, null);
+  assert.equal(auth.requests.length, 1);
+  assert.ok(auth.logs.some((line) => line.includes('rejected')));
+
+  const retry = makeRuntime({ enabled: true, snapshot: sample() });
+  retry.requests[0].success('Status Code: 503 Service Unavailable', null, null);
+  assert.equal(retry.requests.length, 2);
+});
+
 pass('retry limit is initial request plus two retries', () => {
   const runtime = makeRuntime({ enabled: true, snapshot: sample() });
   runtime.requests[0].success(new Error('offline'), null, null);
