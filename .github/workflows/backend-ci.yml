@@ -60,7 +60,7 @@ jobs:
         working-directory: .
       - name: Validate Windows PowerShell syntax
         run: |
-          pwsh -NoProfile -NonInteractive -Command '$paths = @("deploy/windows/upgrade.ps1", "deploy/windows/diagnose-rtu.ps1"); foreach ($path in $paths) { $tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }; Write-Host "$path AST: PASS" }'
+          pwsh -NoProfile -NonInteractive -Command '$paths = @("deploy/windows/upgrade.ps1", "deploy/windows/diagnose-rtu.ps1", "deploy/windows/test-rs485-link.ps1"); foreach ($path in $paths) { $tokens = $null; $errors = $null; [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null; if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }; Write-Host "$path AST: PASS" }'
         working-directory: .
       - name: Verify built-in SQLite runtime
         run: node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:'); db.exec('CREATE TABLE probe (value INTEGER); INSERT INTO probe VALUES (22)'); if (db.prepare('SELECT value FROM probe').get().value !== 22) process.exit(1); db.close();"
