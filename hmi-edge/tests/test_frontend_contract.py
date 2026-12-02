@@ -242,22 +242,20 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("TARIFF_STATUS", mapping)
         self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
 
-    def test_haiwell_connectivity_diagnostic_is_one_shot_and_never_authenticates_or_stores(self):
+    def test_haiwell_connectivity_diagnostic_is_body_free_get_without_native_tags(self):
         diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
-        self.assertIn("JSON.stringify", diagnostic)
-        self.assertIn("no native tags required", diagnostic)
+        self.assertIn("Common.Ajax", diagnostic)
+        self.assertIn("options.method = \"get\"", diagnostic)
+        self.assertIn("http://192.168.100.189:8081/api/health", diagnostic)
+        self.assertIn("options.success = diagnosticHealthCallback", diagnostic)
+        self.assertIn("responseData.ok === true", diagnostic)
+        self.assertNotIn("options.data", diagnostic)
+        self.assertNotIn("options.error", diagnostic)
+        self.assertNotIn("/api/ingest", diagnostic)
         self.assertNotIn("$CONFIG", diagnostic)
         self.assertNotIn("$Wapda", diagnostic)
         self.assertNotIn("$INV_DATA", diagnostic)
-        self.assertIn("Common.Ajax(options)", diagnostic)
-        self.assertIn('http://192.168.100.189:8081/api/ingest', diagnostic)
-        self.assertIn("options.success = diagnosticResponse", diagnostic)
-        self.assertIn("options.error = diagnosticResponse", diagnostic)
-        self.assertIn("Invalid HMI API token", diagnostic)
-        self.assertIn("no sample was stored", diagnostic)
-        self.assertNotIn("X-API-Key", diagnostic)
-        self.assertNotIn("PASTE_THE_EDGE_INGEST_TOKEN_HERE", diagnostic)
-        self.assertNotIn("HMI_MAPPING_CONFIRMED = true", diagnostic)
+
 
 
 
