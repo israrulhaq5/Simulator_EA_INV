@@ -15,13 +15,14 @@ Portable EMS / Modbus simulator package built with Node.js 22, Express, React an
 
 ## Automatrix HMI Edge — separate Python + SQLite historian
 
-**Status: Windows host deployment installed; actual Haiwell panel acceptance pending.**
+**Status (2026-12-02): Edge software and exact-head Mac CI/browser acceptance PASS; Mac Chrome and Haiwell WebView rendering verified by owner; authenticated production HMI AIO sample remains pending.**
 
 Automatrix HMI Edge is a standalone monitoring, analytics and historian companion. Its code is maintained in this repository, not inside the native Haiwell project.
 
 - **GitHub source:** [israrulhaq5/Simulator_EA_INV](https://github.com/israrulhaq5/Simulator_EA_INV)
 - **Branch:** orange-pi/sqlite
 - **Code:** [hmi-edge/](hmi-edge/)
+- **Current working state / handoff:** [docs/hmi-edge/WORKING-STATE.md](docs/hmi-edge/WORKING-STATE.md)
 - **Project context:** [docs/hmi-edge/PROJECT_CONTEXT.md](docs/hmi-edge/PROJECT_CONTEXT.md)
 - **Development plan:** [docs/hmi-edge/PLAN.md](docs/hmi-edge/PLAN.md)
 - **Live TODO:** [docs/hmi-edge/TODO.md](docs/hmi-edge/TODO.md)
@@ -57,7 +58,7 @@ Windows paths:
 - Persistent configuration and SQLite: C:\ProgramData\Automatrix\HMI-Edge\Data
 - Logs: C:\ProgramData\Automatrix\HMI-Edge\Logs
 
-### Verified deployment status — 2026-12-01
+### Verified deployment and integration status — 2026-12-02
 
 - Windows PC 192.168.100.189 has HMI Edge installed; its startup task and Python worker are active.
 - The three Historian listeners, /api/health, WebView assets, HMI Push authentication rejection and SQLite integrity were checked.
@@ -66,9 +67,9 @@ Windows paths:
 - Test samples IDs 1 and 2 and their ten measurement rows were removed using guarded identity/count checks. No synthetic Demo readings are intended to remain in the production historian.
 - PR #44 is merged to orange-pi/sqlite. The PR #44 merge-baseline self-hosted Mac checks passed: [HMI Edge browser acceptance](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798) and [Simulator Backend CI](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
-**HMI AIO integration:** the active [generic ES3 script](hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js) uses a versioned project-neutral payload and an intentionally unbound native adapter. It has no legacy PV-DG tag references and remains push-disabled until the actual HMI AIO variable map is supplied, locally compiled and verified. See the [integration contract](hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md). Owner-side compile and first authenticated real sample remain pending; never commit or log the private token.
+**HMI AIO integration:** the active [generic ES3 script](hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js) uses a versioned project-neutral payload and an intentionally unbound native adapter. It has no legacy PV-DG tag references. Owner-side `EDGE_TEST.TestValue` reads and JSON payload generation have been verified; the one-shot tokenless JSON POST was correctly rejected with HTTP 401 and created no sample. The latest exact-head Mac backend CI and Chromium acceptance both PASS on commit `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044), [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018). The browser evidence artifact is [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481). Native compile result, production tag map and first authenticated sample remain pending. Keep both production gates false; never commit or log the private token.
 
-**Security follow-up:** the installer creates HMI-IP-scoped inbound rules for ports 8081/8082, but the Windows Firewall profile on the target was reported disabled. Those rules are not effective until Firewall is enabled and the effective rule scope is verified. The current startup model is a SYSTEM Scheduled Task named Automatrix HMI Edge, not a native Windows service; review a least-privilege runtime identity as a hardening task.
+**WebView access:** owner ran the exact-IP authorization helper for Mac browser `192.168.100.75`; Mac Chrome and the Haiwell HMI `.139` both rendered the read-only dashboard. This changes WebView access only; the ingest allowlist remains HMI-only. Windows Firewall was reported disabled, so effective host-firewall enforcement remains unverified. The startup model is the `Automatrix HMI Edge` SYSTEM Scheduled Task, not a native Windows service; a least-privilege runtime identity remains a hardening task.
 
 ### Operating boundaries
 
