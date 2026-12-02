@@ -187,3 +187,11 @@ The self-hosted Mac CI workflow runs the built-in SQLite runtime smoke test, bac
 The 32 profiles listed above are integrated, including the remaining Janitza and Lovato models, CHINT DTSU666, Eastron SDM630-Modbus, SDM630MCT/2T and SDM630MCT-TCP. AOTAI ASP-500/630KTL, KPM37 and Axpert VM IV remain evidence-gated because the available Library manuals do not provide a usable Modbus register map. Solis S6 Hybrid 80–125 kW remains separate from the implemented legacy Solis grid-tied protocol because its compiled reference does not establish raw data types and scales. The brand-neutral analyzer candidate map is preserved separately in [candidate-register-maps](docs/candidate-register-maps/brand-neutral-energy-analyzer.json); it is not enabled until FC03/FC04 selection and word order are verified. The INV1–INV6 aggregation map is also preserved as a candidate. The primary Library workbook is the corrected UPDATED_NO_SW_STS version (six 200-register blocks, FC03); an alternative 128-register proposed layout is not mixed into it. FLOAT32 word order is unspecified, source Unit ID 1 conflicts with EM500, and several data semantics remain unresolved. Remaining evidence gaps are recorded in [manual-device-coverage.md](docs/manual-device-coverage.md). No guessed register addresses, scales or write permissions are activated.
 
 Physical deployment, RTU commissioning and live-equipment control are intentionally separate from software build and CI verification.
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](docs/hmi-edge/LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
