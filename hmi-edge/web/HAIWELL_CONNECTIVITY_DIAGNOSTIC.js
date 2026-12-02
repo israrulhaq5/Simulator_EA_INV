@@ -2,7 +2,8 @@
 // AUTOMATRIX HMI EDGE — HAIWELL HTTP HEALTH DIAGNOSTIC
 // ES3-compatible. Run ONCE in Haiwell Script Editor, not cyclically.
 // This GET test requires no native HMI variables and sends no payload.
-// It verifies HMI -> Windows Edge TCP/8081, Common.Ajax and callback data.
+// Port 8081 is POST-only ingest. The read-only GET health route is on 8082.
+// It verifies HMI -> Windows Edge TCP/8082, Common.Ajax and callback data.
 // =====================================================================
 
 function diagnosticLog(message) {
@@ -41,6 +42,10 @@ function diagnosticHealthCallback(err, res, data) {
     if (err) {
         diagnosticLog("Common.Ajax callback error: " + String(err));
         raw = raw || String(err);
+        var statusMatch = raw.match(/Status Code:\\s*(\\d{3})/i);
+        if (statusMatch) {
+            status = statusMatch[1];
+        }
     }
 
     if (responseData !== null) {
@@ -63,9 +68,9 @@ function diagnosticHealthCallback(err, res, data) {
         diagnosticLog("PASS: Haiwell reached Automatrix HMI Edge /api/health.");
         diagnosticLog("Edge version=" + String(responseData.version));
     } else if (raw.indexOf("Status Code:403") >= 0) {
-        diagnosticLog("FAIL: HMI source IP is not authorized for the ingest listener.");
+        diagnosticLog("FAIL: HMI source IP is not authorized for the read-only WebView listener.");
     } else if (raw.indexOf("Status Code:404") >= 0) {
-        diagnosticLog("FAIL: Health route was not found on this listener.");
+        diagnosticLog("FAIL: Health route was not found on the read-only WebView listener; verify deployed release.");
     } else if (raw.indexOf("Status Code:400") >= 0) {
         diagnosticLog("FAIL: Edge returned HTTP 400 to a body-free GET; inspect URL/method.");
     } else if (err) {
@@ -87,7 +92,7 @@ function runHmiEdgeHealthDiagnostic() {
     }
 
     options.method = "get";
-    options.url = "http://192.168.100.189:8081/api/health";
+    options.url = "http://192.168.100.189:8082/api/health";
     options.headers = {
         "Accept": "application/json",
         "Accept-Encoding": "identity",
@@ -95,7 +100,7 @@ function runHmiEdgeHealthDiagnostic() {
     };
     options.success = diagnosticHealthCallback;
 
-    diagnosticLog("Sending body-free GET /api/health to 192.168.100.189:8081.");
+    diagnosticLog("Sending body-free GET /api/health to read-only HMI WebView listener 192.168.100.189:8082.");
 
     try {
         Common.Ajax(options);
