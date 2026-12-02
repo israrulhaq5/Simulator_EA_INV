@@ -154,3 +154,31 @@ The RTU farm increments `rxBytes` in its raw serial-port `data` event before Mod
 The test proved that Windows could open COM4 and that the serial write call completed without throwing; it did not electrically prove that the COM4 RS485 transceiver drove the bus. Previous A/B polarity swapping was already attempted and must not be repeated as the only next step.
 
 A follow-up diagnostic revision is now testing the remaining common direction-enable wiring possibilities: automatic direction, RTS active-high/active-low, DTR active-high/active-low, and combined RTS+DTR active-high/active-low. If COM3 RX remains zero through those modes, the remaining work is physical adapter/transceiver/link verification: confirm COM4 is an actual USB-to-RS485 adapter (not a TTL/RS232 FTDI UART), confirm its RS485 mode/DE-RE jumper or switch, and confirm the A/B plus signal-reference wiring and adapter TX/RX indication. No further simulator register or parity changes are justified by the current evidence.
+
+
+## Expanded seven-mode direct COM4 test — 2026-12-02
+
+The owner reran the merged PR #50 direct master test on Windows PowerShell 5.1. Exact release script was fetched from `deploy/simulator-page-20261130`.
+
+Test conditions: Solis RTU profile RUNNING on COM3, 9600 8N1, active Slave IDs 3/6/9; direct master opened COM4; read-only FC04 (Slave 3, address 2999, quantity 3) and FC03 (Slave 3, address 3051, quantity 1).
+
+Both function codes were attempted using all seven direction-control modes:
+
+- AUTO_DIRECTION
+- RTS_ACTIVE_HIGH / RTS_ACTIVE_LOW
+- DTR_ACTIVE_HIGH / DTR_ACTIVE_LOW
+- RTS_DTR_ACTIVE_HIGH / RTS_DTR_ACTIVE_LOW
+
+Every attempt reported `Write=True` and `queueDrained=True`, but COM3 raw RX delta remained zero. Valid frames, CRC errors, simulator replies and COM4 response bytes also remained zero for all 14 attempts. The simulator remained RUNNING; saved settings, service state and SQLite were not modified.
+
+This confirms that changing the host-side RTS/DTR line levels did not make a request reach COM3. A successful .NET SerialPort Write and drained Windows output queue confirm only that the host serial stack accepted/transmitted the buffer to its device driver; they do not prove that an RS485 differential signal was electrically driven onto the A/B pair.
+
+### Next hardware isolation — do not change simulator settings
+
+1. Identify the actual COM3 and COM4 hardware by full Windows PnP instance ID / VID / PID and manufacturer/model. An FTDI USB serial driver/chip identifier alone does not establish that the adapter has an RS485 transceiver.
+2. Confirm each device is genuinely USB-to-RS485 (not USB-TTL or USB-RS232) and record its exact model, terminal labels and any RS232/RS485 mode switch or DE/RE jumper.
+3. During one short COM4 transmit, observe the COM4 TX indicator and COM3 RX indicator, if fitted. COM4 TX activity without COM3 RX activity points to the adapter's physical driver, bus wiring or receiving adapter. No COM4 TX indication points upstream to the COM4 port/adapter/driver.
+4. Only after the models and terminals are identified, verify the two-wire A/B connection and signal-reference terminal according to those adapters' manuals. A/B polarity has already been swapped previously; do not repeat blind swaps.
+5. Keep the simulator's COM3 configuration, baud/parity, Slave IDs, service and SQLite unchanged until electrical reception is established.
+
+**Current conclusion:** the fault remains below the simulator's Modbus parser. The next required evidence is the COM3/COM4 adapter identity and physical RS485 interface/indicator state; further register or protocol changes are not justified.
