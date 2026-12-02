@@ -180,7 +180,9 @@ function Invoke-ReadTest {
         Quantity = $readQuantity
         TransportPass = $good
         Result = if (-not $good) { 'NO_VALID_RESPONSE' } elseif ($selected.ModbusException) { 'TRANSPORT_PASS_MODBUS_EXCEPTION' } else { 'PASS' }
+        DirectionMode = if ($good) { $selected.Mode } else { $null }
         RtsTransmitLevel = if ($good) { $selected.RtsTransmitLevel } else { $null }
+        DtrTransmitLevel = if ($good) { $selected.DtrTransmitLevel } else { $null }
         Attempts = @($attempts)
     }
 }
@@ -231,7 +233,7 @@ try {
         $r = Invoke-ReadTest -Port $serial -Fc $fc
         $results += $r
         if ($r.TransportPass) {
-            Write-Host "FC$fc TRANSPORT PASS (RTS TX $($r.RtsTransmitLevel))" -ForegroundColor Green
+            Write-Host "FC$fc TRANSPORT PASS (direction mode $($r.DirectionMode))" -ForegroundColor Green
             $a = $r.Attempts | Where-Object { $_.TransportPass } | Select-Object -First 1
             Write-Host "  TX $($a.RequestHex)"
             Write-Host "  RX $($a.ResponseHex)"
