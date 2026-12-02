@@ -3,6 +3,36 @@
 Last updated: 2026-12-02  
 Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 
+## OWNER SCOPE LOCK — 2026-12-02
+
+- [x] Confirm new target is the blank native `HMI AIO.hwdev` project: [Drive folder](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf).
+- [x] Confirm old `DG-Haiwell-HMI-only` / PV-DG project is reference only.
+- [x] Assign native Haiwell project editing, variable/device setup and compile to the owner locally.
+- [x] Assign HMI Edge code and automated tests to a separate coding worker; PMO manages delivery and acceptance.
+- [x] Lock order: Edge first; native Historian phase later.
+- [x] Mark PR #46's CONFIG/Wapda/Gen/GRID/GEN/INV_DATA adapter as legacy PV-DG-specific, not valid for blank HMI AIO.
+- [ ] Replace active HMI AIO integration script with a project-neutral transport and payload contract; do not ask the owner to create legacy PV-DG tags.
+- [ ] Keep existing deployed Edge data/configuration/token and Simulator listeners unchanged.
+
+## P0 — ACTIVE: HMI AIO Edge integration
+
+- [ ] Publish a stable project-neutral JSON contract for site/source/timestamp/event_id/quality/metrics.
+- [ ] Deliver a new ES3-compatible HMI AIO script with no references to old PV-DG tags.
+- [ ] Keep native variable reads in an isolated adapter section and bind only after the owner provides the actual HMI AIO variable map.
+- [ ] Preserve Common.Ajax(options), explicit UTF-8 Content-Length, token header, payload limit, retry/deduplication and safe error handling.
+- [ ] Add tests for syntax, callback success/error paths, empty/missing values, partial quality, no-zero substitution, payload framing and legacy-tag absence.
+- [ ] Run exact-head self-hosted Mac CI and browser acceptance.
+- [ ] Provide the owner with the exact updated script link and the short local import/compile steps.
+- [ ] Owner imports the new script into HMI AIO and compiles it locally.
+- [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears on the dashboard.
+- [ ] Enable the 5-second cyclic task only after the first real payload is verified and owner approves.
+
+## Deferred — Historian phase
+
+- [ ] Do not start new native Historian scripts, tables, rollups, reports or retention work during the Edge phase.
+- [ ] Start Historian only after Edge integration acceptance; keep existing Edge SQLite records/configuration untouched.
+
+
 ## Completed — source, application and CI
 
 - [x] HMI Edge source maintained in hmi-edge/ in this repository.
@@ -53,7 +83,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [ ] Review the current Automatrix HMI Edge Scheduled Task, which runs as SYSTEM; qualify a dedicated least-privilege identity/service model before treating this as least-privilege deployment.
 - [ ] Confirm automatic restart behavior by stopping/restarting only the HMI Edge task; do not reboot without owner approval.
 
-## P0 — native tag reconciliation and live Haiwell acceptance
+## Legacy PV-DG-specific adapter — historical reference only (not HMI AIO)
 
 - [x] Reconcile native exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
 - [x] Correct the old GEN1/GEN2 and INV1/INV2 integration assumptions.
@@ -90,11 +120,11 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [ ] Confirm historian retention and disk growth on the Windows host.
 - [ ] Record final owner acceptance and date.
 
-## Deferred / separate lanes
+## Other deferred / separate lanes
 
 - [ ] Orange Pi/Pi physical commissioning only if still required; do not import its old database without inspection and approval.
-- [ ] Native Haiwell screens, Script Tasks, HMI AIO.hwdev and native Historian remain in the separate native HMI repository/project.
-- [ ] HMI AIO URLDisplay component acceptance (USB file:// and HTTP/HTTPS on actual Haiwell runtime) is a separate deliverable; do not mark it accepted based on Chrome-only tests.
+- [ ] Do not apply the old PV-DG scripts/tags to HMI AIO.hwdev; the owner builds the new native project locally. Native Historian remains deferred until Edge acceptance.
+- [ ] HMI AIO URLDisplay component acceptance (USB file:// and HTTP/HTTPS on actual Haiwell runtime) remains a separate UI acceptance item; do not confuse it with Edge ingestion.
 
 ## Non-negotiable constraints
 
