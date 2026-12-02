@@ -123,6 +123,16 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 - [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
 - [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
 
+
+
+### HMI AIO generic integration — exact-head software acceptance
+
+- Implementation commit: f8f13f70e338746df03f3e8a45644e678a8d559c.
+- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433).
+- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430).
+- Python HMI Edge suite: 33/33 tests PASS; generic Haiwell integration matrix PASS; frontend build PASS.
+- The active script and its dashboard download copy have the same blob SHA. The blank native HMI AIO project was not modified or compiled by CI.
+
 ### Remaining field/security gates
 
 - Windows Firewall is currently reported disabled. The installer creates inbound rules limited to 192.168.100.139 on TCP 8081/8082, but rules are not effective while the firewall profile is disabled. Enable and verify firewall enforcement before relying on the IP allowlist as a network boundary.
@@ -133,7 +143,7 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 - The latest Haiwell screenshot showed HTTP 404 for `GET /api/health` on TCP/8081. This is expected by architecture: port 8081 is deliberately an ingest-only listener whose GET handler always returns 404; the health route is served on the read-only WebView listener TCP/8082, where `.139` is already allowlisted.
 - The corrected diagnostic now sends body-free `GET http://192.168.100.189:8082/api/health`, uses only the `Common.Ajax` success callback, parses the status code from Haiwell's error string, and references no native HMI variables. Expected HTTP 200 confirms the health JSON without writing a sample or requiring a token.
 - First real HMI Push payload has not yet been confirmed.
-- HMI_MAPPING_CONFIRMED remains false in the native script template. After the one-shot probe passes, confirm live EM500 tag values/units, then replace the token placeholder and enable this gate in the native HMI environment with owner approval; never put the token in Git, this README, screenshots or service logs.
+- The old HMI_MAPPING_CONFIRMED gate belongs only to the historical PV-DG adapter below. The new HMI AIO script uses EDGE_PUSH_ENABLED=false and EDGE_MAPPING_CONFIRMED=false; its native adapter returns null until the owner supplies the actual HMI AIO variable map. Compile locally, bind only real local tags, configure the private token locally and verify one authenticated sample before enabling either gate. Never put the token in Git, screenshots or service logs.
 - Confirm tag units/scales and the Common.Ajax callback behavior on the actual Haiwell firmware using the one-shot no-token diagnostic before starting cyclic production push.
 - The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model.
 - Do not reboot the PC without explicit owner approval.
@@ -145,7 +155,7 @@ The following mapping documents the old PV-DG native project. It is retained for
 
 The native project exports were reconciled against the integration template. Actual groups are CONFIG, external Wapda and Gen, internal GRID and GEN, external INV1–INV6, and internal INV_DATA. One-analyzer routing uses Wapda.TARIFF_STATUS to select GRID or GEN; two-analyzer routing maps Wapda to GRID and Gen to GEN. The native TotalLoadCalculation sums GRID.PT + GEN.PT + INV_DATA.INV1_P…INV6_P.
 
-The template now follows those group names and does not use the obsolete GEN1/GEN2 external-group assumption. Meter engineering values are read from GRID/GEN without a second scale. Inverter values remain blocked by INVERTER_MAPPING_CONFIRMED=false because the current Inv_Mov scale profiles are explicitly provisional. EM500 import/export counters remain blocked by ENERGY_MAPPING_CONFIRMED=false because the native Energy64Bit task hardcodes export counters to zero and does not route the one-analyzer Wapda energy into GEN. HMI_MAPPING_CONFIRMED also remains false until live meter units and firmware callback behavior are checked.
+Historical PV-DG implementation note only: that old adapter followed the legacy group names and carried separate inverter/energy mapping gates. None of those groups or gates are part of HMI AIO. The new HMI AIO adapter does not reference or require CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 or INV_DATA.
 
 The full source table, routing logic, metric mapping and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md).
 
@@ -179,7 +189,7 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 
 ## Documentation contract-test follow-up — 2026-12-01
 
-The earlier documentation-only exact-head runs were cancelled by newer pushes. The current integration correction adds an ES3 syntax check and a Node runtime matrix for one/two analyzer routing, six inverters, provisional-scale gating, offline quality and no-zero substitution. Do not mark this change accepted until its exact-head self-hosted Mac checks pass.
+HMI AIO generic integration v1.0 has now passed exact-head self-hosted Mac checks on commit f8f13f70e338746df03f3e8a45644e678a8d559c: [Backend CI 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433) and [Chromium browser acceptance 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430). The runtime matrix verifies the project-neutral adapter and payload contract. Native .hwdev compile, actual tag binding and authenticated field ingestion remain owner-side gates.
 
 
 ## Haiwell connectivity acceptance — 2026-12-02
@@ -220,4 +230,4 @@ Owner-provided Haiwell Script Editor log `2026-12-02 12-41-33.txt` confirms the 
 - Haiwell callback received the HTTP 401 error; Edge response classified it as `JSON body parsed; missing API token correctly rejected`.
 - No token or measurements were sent; payload values were empty. No historian sample was accepted.
 
-This closes the transport/body-format diagnostic. It does NOT yet prove authenticated production ingestion or correct live tag scaling. The next gates remain: inspect/verify actual live EM500 tags and units, configure the private token only inside the native HMI project, then owner-authorize `HMI_MAPPING_CONFIRMED=true`. Keep inverter and energy gates false until their independent model/scale/routing defects are resolved. Do not enable the 5-second cyclic production task until those checks pass.
+This closes only the one-shot Common.Ajax transport/body-format diagnostic on the previously used Haiwell runtime. It does NOT prove the blank HMI AIO project compiles, that its native variable map is correct, or that authenticated production ingestion works. For HMI AIO, import the new generic script, bind only actual HMI AIO variables in HMI_AIO_NATIVE_ADAPTER.readSnapshot(), compile locally, configure the token locally and verify one real sample. Keep EDGE_PUSH_ENABLED and EDGE_MAPPING_CONFIRMED false until those checks pass; do not enable cyclic production push before owner approval.

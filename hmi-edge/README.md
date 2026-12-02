@@ -99,8 +99,8 @@ Requirements: Python 3.9+; the application uses the Python standard library.
 Local demo defaults to loopback port 8080. The Modbus bench uses its own local simulator/port. Do not run the local default listener on the Windows Simulator host where port 8080 is already occupied; use an isolated machine or set the local admin port explicitly.
 
 Latest exact-head self-hosted Mac runs passed:
-- [HMI Edge browser acceptance — 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798)
-- [Simulator Backend CI — 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930)
+- [HMI AIO exact-head browser acceptance — 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430)
+- [HMI AIO exact-head Simulator Backend CI — 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433)
 
 ## Windows installation and upgrade
 
@@ -123,7 +123,7 @@ The live Windows installation was verified on 2026-12-01. On 2026-12-02, the own
 - Never commit or log the HMI API token.
 
 
-The earlier documentation-only run 46671416765 was cancelled by newer pushes. The current native-tag correction adds exact source mapping plus an ES3 syntax and runtime matrix. Treat it as software-verified only after its exact-head self-hosted Mac CI passes; field acceptance still requires the real Haiwell panel.
+HMI AIO generic integration v1.0 is committed in source commit f8f13f70e338746df03f3e8a45644e678a8d559c. Exact-head self-hosted Mac backend CI [46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433) and Chromium browser acceptance [46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430) both PASS. The automated runtime matrix covers payload shape, callbacks, missing/partial values, explicit zero, UTF-8 framing, retries and duplicates. This is software acceptance only: the blank HMI AIO project still requires owner-side local compile, actual tag binding and first authenticated real sample.
 
 
 ### Actual Haiwell transport test — 2026-12-02

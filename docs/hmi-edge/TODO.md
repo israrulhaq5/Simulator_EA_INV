@@ -12,17 +12,17 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Lock order: Edge first; native Historian phase later.
 - [x] Mark PR #46's CONFIG/Wapda/Gen/GRID/GEN/INV_DATA adapter as legacy PV-DG-specific, not valid for blank HMI AIO.
 - [ ] Replace active HMI AIO integration script with a project-neutral transport and payload contract; do not ask the owner to create legacy PV-DG tags.
-- [ ] Keep existing deployed Edge data/configuration/token and Simulator listeners unchanged.
+- [x] Keep existing deployed Edge data/configuration/token and Simulator listeners unchanged; no Windows production state or Simulator service was modified.
 
 ## P0 — ACTIVE: HMI AIO Edge integration
 
 - [x] Publish versioned contract v1.0 for site/source/timestamp/event_id/quality and keyed numeric metrics (deployed API field: values).
 - [x] Deliver generic ES3 HMI AIO script; active script contains no PV-DG tag references.
 - [x] Isolate native reads in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default returns null and binds no undefined variables.
-- [ ] Preserve Common.Ajax(options), explicit UTF-8 Content-Length, token header, payload limit, retry/deduplication and safe error handling.
+- [x] Preserve verified Common.Ajax(options), explicit UTF-8 Content-Length, token header, 64 KiB payload limit, bounded retry/deduplication and safe error handling.
 - [x] Add deterministic tests for ES3 profile, callbacks, missing/partial values, explicit zero, payload framing, retry bounds, duplicates and legacy-tag absence.
-- [ ] Run exact-head self-hosted Mac CI and browser acceptance.
-- [ ] Provide the owner with the exact updated script link and the short local import/compile steps.
+- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: [Backend CI 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433); [Browser 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430).
+- [x] Provide the exact [HMI AIO script](../../hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js), [contract and local import/compile steps](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
 - [ ] Owner imports the new script into HMI AIO and compiles it locally.
 - [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears on the dashboard.
 - [ ] Enable the 5-second cyclic task only after the first real payload is verified and owner approves.
@@ -41,7 +41,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Dashboard KPIs, gauges, power balance, trends, analytics, quality insights and CSV export.
 - [x] Dedicated HMI ingest-only and read-only WebView listeners.
 - [x] Token authentication, source-IP allowlists, read-only WebView and browser security headers.
-- [x] HMI integration template uses Common.Ajax(options) and keeps HMI_MAPPING_CONFIRMED=false.
+- [x] Generic HMI AIO integration uses Common.Ajax(options), EDGE_PUSH_ENABLED=false and EDGE_MAPPING_CONFIRMED=false; native adapter is unbound by design.
 - [x] Exact-head self-hosted Mac HMI Edge browser acceptance PASS: [run 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
 - [x] Current PR browser acceptance PASS on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140); the run also identified Mac browser source IP 192.168.100.75 and reproduced the expected 403 allowlist denial.
 - [x] Exact-head Simulator Backend CI PASS: [run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
@@ -143,15 +143,15 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Actual panel tokenless POST HTTP 401; Edge explicitly logged JSON parsed and missing API token correctly rejected.
 - [x] No production token/measurement included; no sample accepted.
 - [ ] Next: verify actual EM500 live tags/units, then configure the private token in the native HMI project.
-- [ ] Keep HMI_MAPPING_CONFIRMED false until live meter mapping is verified and owner approves.
+- [ ] Keep EDGE_PUSH_ENABLED and EDGE_MAPPING_CONFIRMED false until actual HMI AIO variable mapping and local compile are verified and owner approves.
 - [ ] Keep inverter and energy gates false until their model scales and energy routing/64-bit counter corrections are accepted.
 
 
-Current field gate: transport/body parsing is accepted, but no authenticated production sample has been accepted. The next work is to import/verify the native tag groups used by the template (CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6, INV_DATA), inspect live EM500 values/units and communication state, configure the private token only in the native HMI project, then obtain owner approval before enabling HMI_MAPPING_CONFIRMED. Keep inverter and energy mapping gates false until their separate scale/routing fixes are accepted.
+Current HMI AIO field gate: the generic script and contract pass software CI, but the blank HMI AIO project has not yet been locally compiled or mapped. The default native adapter returns null and both push gates remain false. The owner must supply the actual HMI AIO variable map, bind only those real variables, compile locally, configure the private token locally and verify one authenticated sample. Do not create or require legacy PV-DG variables; do not enable cyclic push before owner approval.
 
 ## Implementation evidence — 2026-12-02
 
 - Generic script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js (matching dashboard copy in hmi-edge/docs/).
 - Contract: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
-- Exact-head Mac CI and browser acceptance: pending run for the implementation commit.
+- Exact-head Mac CI and browser acceptance PASS on source commit f8f13f70e338746df03f3e8a45644e678a8d559c: [Backend 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433), [Browser 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430). Python HMI Edge tests 33/33 PASS; generic ES3/runtime matrix PASS; Chromium acceptance PASS.
 - Owner-side compile and first authenticated real HMI AIO sample remain pending; cyclic push remains disabled.
