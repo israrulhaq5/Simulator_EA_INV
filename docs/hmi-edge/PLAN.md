@@ -40,6 +40,7 @@ Last reconciled: 2026-12-01
 - [x] Chromium/Playwright navigation, charts, trends and analytics acceptance.
 - [x] Exact-head self-hosted Mac workflow passed on commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 - [x] HMI Edge browser run [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Updated exact-head browser acceptance plus live LAN diagnostic on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140): dashboard, charts, trends, CSV, analytics, historian, simulated push, stale-data behavior, mobile layout and JS error checks passed; live .189 WebView returned expected 403 from .75 before authorization.
 - [x] Simulator Backend CI run [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
 ## Phase 4 — Windows LAN deployment
@@ -50,6 +51,8 @@ Last reconciled: 2026-12-01
 - [x] Configure read-only WebView 0.0.0.0:8082.
 - [x] Configure automatic startup and restart task.
 - [x] Verify /api/health, WebView GET and rejected write/configuration operations.
+- [x] Diagnose Mac browser access from the self-hosted runner: source IP 192.168.100.75 receives HTTP 403 because it is not yet in the deployed WebView allowlist.
+- [ ] Apply the exact-IP WebView authorization helper for 192.168.100.75 and verify HTTP 200 from the Mac browser; do not broaden to the LAN subnet.
 - [x] Verify ingest token rejection and protected configuration.
 - [x] Verify SQLite PRAGMA quick_check and persistence.
 - [x] Confirm Simulator HTTP 8080 and Modbus TCP 502 remained available.
@@ -58,10 +61,17 @@ Last reconciled: 2026-12-01
 - [ ] Verify task recovery behavior without reboot; reboot requires explicit owner approval.
 
 ## Phase 5 — native Haiwell integration and field acceptance
-- [ ] Confirm actual external-register variables and units for GRID, GEN1, GEN2, INV1 and INV2.
+- [x] Reconcile native source groups against project exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
+- [x] Implement one-analyzer tariff routing and two-analyzer GRID/GEN routing in the Edge transport template.
+- [x] Implement six-inverter collection from INV_DATA with external communication and Data_Valid gates.
+- [x] Keep the inverter mapping disabled because Inv_Mov scale arrays are explicitly provisional.
+- [x] Keep EM500 energy counters disabled because Energy64Bit export values and one-analyzer GEN routing are not yet valid.
+- [x] Add runtime tests for analyzer modes, six inverters, offline sources, invalid conversions and no-zero substitution.
+- [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on the installed Haiwell firmware.
+- [ ] Confirm live EM500 values/units; keep HMI_MAPPING_CONFIRMED=false until verified and owner-approved.
+- [ ] Confirm each inverter model and scale factor; keep INVERTER_MAPPING_CONFIRMED=false until verified and owner-approved.
+- [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before enabling ENERGY_MAPPING_CONFIRMED.
 - [ ] Configure the private HMI Push token in the native HMI environment; never commit it.
-- [ ] Keep HMI_MAPPING_CONFIRMED=false until the mapping is verified, then enable only after owner approval.
-- [ ] Verify Common.Ajax(options) success/error callback behavior on the installed firmware.
 - [ ] Confirm the actual HMI can reach http://192.168.100.189:8082/.
 - [ ] Run the native HMI Push task at the agreed 5-second cadence.
 - [ ] Confirm the first real payload and expected metric count.

@@ -13,6 +13,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Token authentication, source-IP allowlists, read-only WebView and browser security headers.
 - [x] HMI integration template uses Common.Ajax(options) and keeps HMI_MAPPING_CONFIRMED=false.
 - [x] Exact-head self-hosted Mac HMI Edge browser acceptance PASS: [run 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Current PR browser acceptance PASS on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140); the run also identified Mac browser source IP 192.168.100.75 and reproduced the expected 403 allowlist denial.
 - [x] Exact-head Simulator Backend CI PASS: [run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 - [x] PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 
@@ -33,6 +34,13 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Existing Simulator .189:8080 and Modbus .189:502 remained available and untouched.
 - [x] Removed only disposable acceptance samples IDs 1 and 2 and their ten measurement rows using guarded checks.
 
+## P0 — browser access from the MacBook
+
+- [x] Identify the MacBook browser source IP as 192.168.100.75 using the self-hosted Mac runner's routed connection to 192.168.100.189:8082.
+- [x] Add an exact-IP authorization helper that changes only the read-only WebView allowlist and TCP/8082 firewall rule, preserving the HMI .139 and loopback.
+- [ ] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75 on the Windows host and verify HTTP 200 from the Mac Chrome browser.
+- [ ] Confirm dashboard navigation, trends, analytics and CSV export from the user's Chrome session.
+
 ## P0 — security gates before relying on the LAN listeners
 
 - [ ] Enable Windows Firewall on the target PC.
@@ -41,14 +49,21 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [ ] Review the current Automatrix HMI Edge Scheduled Task, which runs as SYSTEM; qualify a dedicated least-privilege identity/service model before treating this as least-privilege deployment.
 - [ ] Confirm automatic restart behavior by stopping/restarting only the HMI Edge task; do not reboot without owner approval.
 
-## P0 — actual Haiwell HMI integration
+## P0 — native tag reconciliation and live Haiwell acceptance
 
-- [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139.
-- [ ] Confirm the HMI WebView renders and refreshes.
-- [ ] Verify the source groups and live units: GRID, GEN1, GEN2, INV1, INV2, _commStatus.
+- [x] Reconcile native exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
+- [x] Correct the old GEN1/GEN2 and INV1/INV2 integration assumptions.
+- [x] Implement one-analyzer TARIFF_STATUS routing and two-analyzer meter routing.
+- [x] Add six-inverter metrics with communication and Data_Valid gates.
+- [x] Keep INVERTER_MAPPING_CONFIRMED=false while Inv_Mov scales remain provisional.
+- [x] Keep ENERGY_MAPPING_CONFIRMED=false while native Energy64Bit export and one-analyzer routing are incorrect/unverified.
+- [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
+- [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on installed Haiwell firmware.
+- [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139 and confirm rendering/refresh.
+- [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
+- [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
+- [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before setting ENERGY_MAPPING_CONFIRMED=true.
 - [ ] Retrieve/use the private token from the owner-only deployment handoff; configure it only in the native HMI environment.
-- [ ] Confirm Common.Ajax(options) callbacks, HTTP status handling and response parsing on the installed Haiwell firmware.
-- [ ] Keep HMI_MAPPING_CONFIRMED=false until live tags/units are verified and the owner approves enabling it.
 - [ ] Confirm first real HMI Push payload; check site, source, timestamp, event ID, quality and metric count.
 - [ ] Confirm 5-second schedule, retry dedupe, partial/offline group handling and stale-data behavior.
 - [ ] Verify real data appears in dashboard, trends, analytics and CSV.

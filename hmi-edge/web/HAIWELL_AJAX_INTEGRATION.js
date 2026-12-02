@@ -1,14 +1,16 @@
 // =====================================================================
 // AUTOMATRIX HMI EDGE — HAIWELL COMMON.AJAX PUSH
 // ES3-compatible. Schedule this script every 5 seconds in Haiwell.
-// Values are read from existing HMI external groups; no Modbus writes.
-// The mapping remains disabled until the live HMI values are checked.
+// Read-only snapshot of the current PV-DG native tag model.
+// No Modbus writes, inverter commands, or HMI variable writes.
 // =====================================================================
 
 var EDGE_URL = "http://192.168.100.189:8081/api/ingest";
 var API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";
 var SITE_NAME = "Main Site";
 var HMI_MAPPING_CONFIRMED = false;
+var INVERTER_MAPPING_CONFIRMED = false;
+var ENERGY_MAPPING_CONFIRMED = false;
 
 function edgeLog(message) {
     try { Common.logger.log("%s %s", "[AUTOMATRIX EDGE]", String(message)); } catch (e) {}
@@ -19,8 +21,18 @@ function numeric(value) {
     return isFinite(Number(value));
 }
 
+function enabled(value) {
+    return value === true || value === 1 || value === "1" ||
+           value === "true" || value === "TRUE";
+}
+
 function online(value) {
-    return value === true || value === 1 || value === "1";
+    return enabled(value) || value === "online" || value === "ONLINE";
+}
+
+function average3(a, b, c) {
+    if (!numeric(a) || !numeric(b) || !numeric(c)) { return null; }
+    return (Number(a) + Number(b) + Number(c)) / 3;
 }
 
 function addMetric(values, key, label, value, unit) {
@@ -32,9 +44,103 @@ function countMetrics(values) {
     var count = 0;
     var key;
     for (key in values) {
-        if (values.hasOwnProperty(key)) { count = count + 1; }
+        if (Object.prototype.hasOwnProperty.call(values, key)) { count = count + 1; }
     }
     return count;
+}
+
+function meterFrameValid(group) {
+    return numeric(group.V12) && numeric(group.V23) && numeric(group.V31) &&
+           numeric(group.A1) && numeric(group.A2) && numeric(group.A3) &&
+           numeric(group.PT) && numeric(group.PFT) && numeric(group.HZ);
+}
+
+function addMeterMetrics(values, prefix, group, isGrid, addSummary) {
+    var voltage = average3(group.V12, group.V23, group.V31);
+    var current = average3(group.A1, group.A2, group.A3);
+    var activePower = Number(group.PT);
+    var reactivePower = numeric(group.QT) ? Number(group.QT) : null;
+
+    addMetric(values, prefix + "_voltage", prefix + " average line voltage", voltage, "V");
+    addMetric(values, prefix + "_current", prefix + " average phase current", current, "A");
+    addMetric(values, prefix + "_voltage_v12", prefix + " voltage V12", group.V12, "V");
+    addMetric(values, prefix + "_voltage_v23", prefix + " voltage V23", group.V23, "V");
+    addMetric(values, prefix + "_voltage_v31", prefix + " voltage V31", group.V31, "V");
+    addMetric(values, prefix + "_current_a1", prefix + " current A1", group.A1, "A");
+    addMetric(values, prefix + "_current_a2", prefix + " current A2", group.A2, "A");
+    addMetric(values, prefix + "_current_a3", prefix + " current A3", group.A3, "A");
+    addMetric(values, prefix + "_power_p1", prefix + " active power P1", group.P1, "kW");
+    addMetric(values, prefix + "_power_p2", prefix + " active power P2", group.P2, "kW");
+    addMetric(values, prefix + "_power_p3", prefix + " active power P3", group.P3, "kW");
+    addMetric(values, prefix + "_reactive_power", prefix + " total reactive power", group.QT, "kvar");
+    addMetric(values, prefix + "_reactive_power_q1", prefix + " reactive power Q1", group.Q1, "kvar");
+    addMetric(values, prefix + "_reactive_power_q2", prefix + " reactive power Q2", group.Q2, "kvar");
+    addMetric(values, prefix + "_reactive_power_q3", prefix + " reactive power Q3", group.Q3, "kvar");
+    addMetric(values, prefix + "_power_factor", prefix + " total power factor", group.PFT, "PF");
+    addMetric(values, prefix + "_frequency", prefix + " frequency", group.HZ, "Hz");
+
+    if (isGrid) {
+        addMetric(values, "grid_power", "Grid active power", group.PT, "kW");
+    } else {
+        addMetric(values, "generator_power", "Generator active power", group.PT, "kW");
+    }
+
+    // Native Energy64Bit currently hardcodes export to zero and does not
+    // route one-analyzer Wapda energy into GEN. Keep energy counters blocked
+    // until the native counter routing, scale and word order are verified.
+    if (ENERGY_MAPPING_CONFIRMED === true) {
+        if (isGrid) {
+            addMetric(values, "energy_import", "Grid import energy", group.Grid_IMP, "kWh");
+            addMetric(values, "energy_export", "Grid export energy", group.Grid_EXP, "kWh");
+        } else {
+            addMetric(values, "gen_energy_import", "Generator meter import energy counter", group.Grid_IMP, "kWh");
+            addMetric(values, "gen_energy_export", "Generator meter export energy counter", group.Grid_EXP, "kWh");
+        }
+    }
+
+    if (addSummary) {
+        addMetric(values, "voltage", "Selected meter average line voltage", voltage, "V");
+        addMetric(values, "current", "Selected meter average phase current", current, "A");
+        addMetric(values, "frequency", "Selected meter frequency", group.HZ, "Hz");
+        addMetric(values, "power_factor", "Selected meter total power factor", group.PFT, "PF");
+        addMetric(values, "reactive_power", "Selected meter total reactive power", group.QT, "kvar");
+        if (numeric(group.PT) && numeric(group.QT)) {
+            addMetric(
+                values,
+                "apparent_power",
+                "Selected meter apparent power",
+                Math.sqrt(activePower * activePower + reactivePower * reactivePower),
+                "kVA"
+            );
+        }
+    }
+}
+
+function addInverterMetrics(values, state, index, isEnabled, commState, dataValid, power, pf, hz, dailyEnergy, totalEnergy) {
+    if (!enabled(isEnabled)) { return; }
+
+    state.expected = state.expected + 1;
+
+    if (INVERTER_MAPPING_CONFIRMED !== true ||
+        !online(commState) ||
+        !online(dataValid) ||
+        !numeric(power) ||
+        !numeric(pf) ||
+        !numeric(hz) ||
+        !numeric(dailyEnergy) ||
+        !numeric(totalEnergy)) {
+        state.complete = false;
+        return;
+    }
+
+    addMetric(values, "inverter" + index + "_power", "Inverter " + index + " active power", power, "kW");
+    addMetric(values, "inverter" + index + "_power_factor", "Inverter " + index + " power factor", pf, "PF");
+    addMetric(values, "inverter" + index + "_frequency", "Inverter " + index + " frequency", hz, "Hz");
+    addMetric(values, "inverter" + index + "_daily_energy", "Inverter " + index + " daily yield", dailyEnergy, "kWh");
+    addMetric(values, "inverter" + index + "_total_energy", "Inverter " + index + " lifetime yield", totalEnergy, "kWh");
+
+    state.valid = state.valid + 1;
+    state.solarPower = state.solarPower + Number(power);
 }
 
 function onEdgeResponse(err, res, data) {
@@ -60,85 +166,113 @@ function onEdgeResponse(err, res, data) {
 
 function pushToAutomatrixEdge() {
     if (HMI_MAPPING_CONFIRMED !== true) {
-        edgeLog("Push disabled. Verify live tag values and units, then set HMI_MAPPING_CONFIRMED=true.");
+        edgeLog("Push disabled. Verify live meter tag values and units, then set HMI_MAPPING_CONFIRMED=true.");
         return;
     }
     if (API_TOKEN === "PASTE_THE_EDGE_INGEST_TOKEN_HERE" || API_TOKEN.length < 16) {
-        edgeLog("Push disabled. Configure the same 16+ character token in Edge settings and this script.");
+        edgeLog("Push disabled. Configure the same private 16+ character token in Edge settings and this script.");
         return;
     }
 
     var values = {};
-    var gridOnline = online($GRID._commStatus);
-    var gen1Online = online($GEN1._commStatus);
-    var gen2Online = online($GEN2._commStatus);
     var quality = "good";
+    var analyzerMode = numeric($CONFIG.ANALYZER) ? Number($CONFIG.ANALYZER) : -1;
+    var meterExpected = 0;
+    var meterValid = 0;
+    var meterPower = 0;
+    var summaryAdded = false;
+    var meterComplete = true;
 
-    if (gridOnline) {
-        addMetric(values, "voltage", "Average grid line voltage", ($GRID.V12 + $GRID.V23 + $GRID.V31) / 3, "V");
-        addMetric(values, "current", "Average grid phase current", ($GRID.A1 + $GRID.A2 + $GRID.A3) / 3, "A");
-        addMetric(values, "frequency", "Grid frequency", $GRID.HZ, "Hz");
-        addMetric(values, "power_factor", "Grid total power factor", $GRID.PFT, "PF");
-        addMetric(values, "grid_power", "Grid active power", $GRID.PT, "kW");
-        addMetric(values, "energy_import", "Grid import energy", $GRID.E_IMP, "kWh");
-        addMetric(values, "energy_export", "Grid export energy", $GRID.E_EXP, "kWh");
-        addMetric(values, "grid_voltage_v12", "Grid voltage V12", $GRID.V12, "V");
-        addMetric(values, "grid_voltage_v23", "Grid voltage V23", $GRID.V23, "V");
-        addMetric(values, "grid_voltage_v31", "Grid voltage V31", $GRID.V31, "V");
-        addMetric(values, "grid_current_a1", "Grid current A1", $GRID.A1, "A");
-        addMetric(values, "grid_current_a2", "Grid current A2", $GRID.A2, "A");
-        addMetric(values, "grid_current_a3", "Grid current A3", $GRID.A3, "A");
-        addMetric(values, "grid_power_p1", "Grid active power P1", $GRID.P1, "kW");
-        addMetric(values, "grid_power_p2", "Grid active power P2", $GRID.P2, "kW");
-        addMetric(values, "grid_power_p3", "Grid active power P3", $GRID.P3, "kW");
-        addMetric(values, "grid_reactive_power", "Grid reactive power", $GRID.QT, "kvar");
-    } else { quality = "partial"; }
+    // Native project topology:
+    // one analyzer: Wapda + TARIFF_STATUS routes into GRID or GEN.
+    // two analyzers: Wapda routes into GRID and Gen routes into GEN.
+    if (analyzerMode === 1) {
+        if (enabled($CONFIG.GRID_STS)) {
+            meterExpected = 1;
+            if (online($Wapda._commStatus)) {
+                var tariffStatus = numeric($Wapda.TARIFF_STATUS) ? Number($Wapda.TARIFF_STATUS) : -1;
+                if (tariffStatus === 0 && meterFrameValid($GRID)) {
+                    addMeterMetrics(values, "grid", $GRID, true, true);
+                    meterPower = meterPower + Number($GRID.PT);
+                    meterValid = 1;
+                    summaryAdded = true;
+                } else if (tariffStatus === 1 && meterFrameValid($GEN)) {
+                    addMeterMetrics(values, "generator", $GEN, false, true);
+                    meterPower = meterPower + Number($GEN.PT);
+                    meterValid = 1;
+                    summaryAdded = true;
+                } else {
+                    meterComplete = false;
+                }
+            } else {
+                meterComplete = false;
+            }
+        } else {
+            meterComplete = false;
+        }
+    } else if (analyzerMode !== -1) {
+        if (enabled($CONFIG.GRID_STS)) {
+            meterExpected = meterExpected + 1;
+            if (online($Wapda._commStatus) && meterFrameValid($GRID)) {
+                addMeterMetrics(values, "grid", $GRID, true, true);
+                meterPower = meterPower + Number($GRID.PT);
+                meterValid = meterValid + 1;
+                summaryAdded = true;
+            } else {
+                meterComplete = false;
+            }
+        }
 
-    if (gen1Online) {
-        addMetric(values, "gen1_power", "Generator 1 active power", $GEN1.PT, "kW");
-        addMetric(values, "gen1_voltage_v12", "Generator 1 voltage V12", $GEN1.V12, "V");
-        addMetric(values, "gen1_voltage_v23", "Generator 1 voltage V23", $GEN1.V23, "V");
-        addMetric(values, "gen1_voltage_v31", "Generator 1 voltage V31", $GEN1.V31, "V");
-        addMetric(values, "gen1_current_a1", "Generator 1 current A1", $GEN1.A1, "A");
-        addMetric(values, "gen1_current_a2", "Generator 1 current A2", $GEN1.A2, "A");
-        addMetric(values, "gen1_current_a3", "Generator 1 current A3", $GEN1.A3, "A");
-        addMetric(values, "gen1_frequency", "Generator 1 frequency", $GEN1.HZ, "Hz");
-        addMetric(values, "gen1_power_factor", "Generator 1 power factor", $GEN1.PFT, "PF");
-        addMetric(values, "gen1_energy_import", "Generator 1 energy counter", $GEN1.E_IMP, "kWh");
-    } else { quality = "partial"; }
+        if (enabled($CONFIG.GEN1_STS)) {
+            meterExpected = meterExpected + 1;
+            if (online($Gen._commStatus) && meterFrameValid($GEN)) {
+                addMeterMetrics(values, "generator", $GEN, false, !summaryAdded);
+                meterPower = meterPower + Number($GEN.PT);
+                meterValid = meterValid + 1;
+                summaryAdded = true;
+            } else {
+                meterComplete = false;
+            }
+        }
 
-    if (gen2Online) {
-        addMetric(values, "gen2_power", "Generator 2 active power", $GEN2.PT, "kW");
-        addMetric(values, "gen2_voltage_v12", "Generator 2 voltage V12", $GEN2.V12, "V");
-        addMetric(values, "gen2_voltage_v23", "Generator 2 voltage V23", $GEN2.V23, "V");
-        addMetric(values, "gen2_voltage_v31", "Generator 2 voltage V31", $GEN2.V31, "V");
-        addMetric(values, "gen2_current_a1", "Generator 2 current A1", $GEN2.A1, "A");
-        addMetric(values, "gen2_current_a2", "Generator 2 current A2", $GEN2.A2, "A");
-        addMetric(values, "gen2_current_a3", "Generator 2 current A3", $GEN2.A3, "A");
-        addMetric(values, "gen2_frequency", "Generator 2 frequency", $GEN2.HZ, "Hz");
-        addMetric(values, "gen2_power_factor", "Generator 2 power factor", $GEN2.PFT, "PF");
-        addMetric(values, "gen2_energy_import", "Generator 2 energy counter", $GEN2.E_IMP, "kWh");
-    } else { quality = "partial"; }
-
-    // Mirror existing TotalLoadCalculation: TOTAL_LOAD = GRID.PT + GEN1.PT + GEN2.PT.
-    if (gridOnline && gen1Online && gen2Online) {
-        var generatorPower = Number($GEN1.PT) + Number($GEN2.PT);
-        var totalLoad = Number($GRID.PT) + generatorPower;
-        addMetric(values, "generator_power", "Combined generator power", generatorPower, "kW");
-        addMetric(values, "load_power", "Total load (existing HMI formula)", totalLoad, "kW");
-        addMetric(values, "active_power", "Total load (existing HMI formula)", totalLoad, "kW");
+        if (meterExpected === 0) { meterComplete = false; }
+    } else {
+        meterComplete = false;
     }
 
-    // Existing TotalLoadCalculation also reads INV1.P and INV2.P for solar power.
-    if (numeric($INV1.P)) { addMetric(values, "inverter1_power", "Inverter 1 active power", $INV1.P, "kW"); }
-    if (numeric($INV2.P)) { addMetric(values, "inverter2_power", "Inverter 2 active power", $INV2.P, "kW"); }
-    if (numeric($INV1.P) && numeric($INV2.P)) {
-        addMetric(values, "solar_power", "Combined solar power", Number($INV1.P) + Number($INV2.P), "kW");
+    if (meterExpected === 0 || meterValid !== meterExpected) { quality = "partial"; }
+    if (!meterComplete) { quality = "partial"; }
+
+    // INV_DATA is the native internal group. INVx._commStatus is the
+    // external device state; INVx_Data_Valid gates the converted values.
+    // The current Inv_Mov scale arrays are explicitly provisional.
+    var inverterState = { expected: 0, valid: 0, complete: true, solarPower: 0 };
+
+    addInverterMetrics(values, inverterState, 1, $CONFIG.INV1_STS, $INV1._commStatus, $INV_DATA.INV1_Data_Valid, $INV_DATA.INV1_P, $INV_DATA.INV1_PF, $INV_DATA.INV1_HZ, $INV_DATA.INV1_DY, $INV_DATA.INV1_TY);
+    addInverterMetrics(values, inverterState, 2, $CONFIG.INV2_STS, $INV2._commStatus, $INV_DATA.INV2_Data_Valid, $INV_DATA.INV2_P, $INV_DATA.INV2_PF, $INV_DATA.INV2_HZ, $INV_DATA.INV2_DY, $INV_DATA.INV2_TY);
+    addInverterMetrics(values, inverterState, 3, $CONFIG.INV3_STS, $INV3._commStatus, $INV_DATA.INV3_Data_Valid, $INV_DATA.INV3_P, $INV_DATA.INV3_PF, $INV_DATA.INV3_HZ, $INV_DATA.INV3_DY, $INV_DATA.INV3_TY);
+    addInverterMetrics(values, inverterState, 4, $CONFIG.INV4_STS, $INV4._commStatus, $INV_DATA.INV4_Data_Valid, $INV_DATA.INV4_P, $INV_DATA.INV4_PF, $INV_DATA.INV4_HZ, $INV_DATA.INV4_DY, $INV_DATA.INV4_TY);
+    addInverterMetrics(values, inverterState, 5, $CONFIG.INV5_STS, $INV5._commStatus, $INV_DATA.INV5_Data_Valid, $INV_DATA.INV5_P, $INV_DATA.INV5_PF, $INV_DATA.INV5_HZ, $INV_DATA.INV5_DY, $INV_DATA.INV5_TY);
+    addInverterMetrics(values, inverterState, 6, $CONFIG.INV6_STS, $INV6._commStatus, $INV_DATA.INV6_Data_Valid, $INV_DATA.INV6_P, $INV_DATA.INV6_PF, $INV_DATA.INV6_HZ, $INV_DATA.INV6_DY, $INV_DATA.INV6_TY);
+
+    if (inverterState.expected === 0) {
+        if (meterComplete && meterExpected > 0) {
+            addMetric(values, "solar_power", "Solar power (no enabled inverter)", 0, "kW");
+        }
+    } else if (inverterState.complete && inverterState.valid === inverterState.expected) {
+        addMetric(values, "solar_power", "Combined solar power", inverterState.solarPower, "kW");
+    } else {
+        quality = "partial";
     }
-    addMetric(values, "inverter1_daily_energy", "Inverter 1 daily yield", $INV1.DY, "kWh");
-    addMetric(values, "inverter1_total_energy", "Inverter 1 total yield", $INV1.TY, "kWh");
-    addMetric(values, "inverter2_daily_energy", "Inverter 2 daily yield", $INV2.DY, "kWh");
-    addMetric(values, "inverter2_total_energy", "Inverter 2 total yield", $INV2.TY, "kWh");
+
+    // Match native TOTAL_LOAD = TOTAL_GRID + TOTAL_GEN + TOTAL_SOLAR.
+    // Never publish a total when an enabled source is offline or unverified.
+    if (meterComplete && meterExpected > 0 &&
+        inverterState.complete && inverterState.valid === inverterState.expected) {
+        var totalLoad = meterPower + inverterState.solarPower;
+        addMetric(values, "load_power", "Total load (GRID + GEN + solar)", totalLoad, "kW");
+        addMetric(values, "active_power", "Total load (GRID + GEN + solar)", totalLoad, "kW");
+    }
 
     if (countMetrics(values) === 0) {
         edgeLog("No valid online measurements; upload skipped.");

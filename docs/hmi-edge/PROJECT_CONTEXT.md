@@ -53,6 +53,12 @@ Production mode is hmi_push. Demo and Modbus TCP modes remain useful for isolate
 
 **HMI URL:** http://192.168.100.189:8082/
 
+## Browser client access diagnosis — 2026-12-02
+
+The self-hosted Mac runner reached .189:8082 from source IP **192.168.100.75** and received HTTP 403. This reproduces the user's Chrome failure and confirms the server is reachable. The helper hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 adds 192.168.100.75 only to the read-only WebView allowlist and TCP/8082 firewall rule, backs up the supervisor, restarts only the HMI Edge scheduled task and verifies local HTTP 200. It does not change the HMI ingest allowlist, API token, Windows Firewall profile, Simulator ports or historian data. The helper still needs to be run on the Windows host; until then the Mac browser remains denied. Do not widen the allowlist to the full LAN.
+
+Browser access is currently limited to the Windows host loopback (http://127.0.0.1:8082/) and the Haiwell HMI peer at 192.168.100.139. The HMI WebView listener's explicit allowlist is `127.0.0.1,192.168.100.139`; another laptop/desktop must be added by exact IP before it can browse the dashboard. Do not widen this to the entire LAN.
+
 ### Windows paths and startup
 
 - Application: C:\Program Files\Automatrix\HMI Edge
@@ -97,9 +103,11 @@ PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201. T
 
 ## Haiwell tag context
 
-The integration template references the existing groups GRID, GEN1, GEN2, INV1, and INV2, including _commStatus. It mirrors the existing TotalLoadCalculation formula and does not write to meters, inverters or HMI variables.
+The native project exports were reconciled against the integration template. Actual groups are CONFIG, external Wapda and Gen, internal GRID and GEN, external INV1–INV6, and internal INV_DATA. One-analyzer routing uses Wapda.TARIFF_STATUS to select GRID or GEN; two-analyzer routing maps Wapda to GRID and Gen to GEN. The native TotalLoadCalculation sums GRID.PT + GEN.PT + INV_DATA.INV1_P…INV6_P.
 
-The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md). Verify live values and engineering units before enabling the script.
+The template now follows those group names and does not use the obsolete GEN1/GEN2 external-group assumption. Meter engineering values are read from GRID/GEN without a second scale. Inverter values remain blocked by INVERTER_MAPPING_CONFIRMED=false because the current Inv_Mov scale profiles are explicitly provisional. EM500 import/export counters remain blocked by ENERGY_MAPPING_CONFIRMED=false because the native Energy64Bit task hardcodes export counters to zero and does not route the one-analyzer Wapda energy into GEN. HMI_MAPPING_CONFIRMED also remains false until live meter units and firmware callback behavior are checked.
+
+The full source table, routing logic, metric mapping and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md).
 
 ## Native Haiwell work is a separate lane
 
@@ -130,4 +138,4 @@ The full metric/tag table and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MA
 
 ## Documentation contract-test follow-up — 2026-12-01
 
-A regression test was added to keep the root README, project context, plan, TODO and Drive inventory linked and aligned. The first run exposed only a wording mismatch in the new assertion; the assertion was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. The exact-head HMI Edge workflow for that test-fix commit is queued on the self-hosted Mac: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). The current branch has only subsequent documentation updates after that test-fix commit; do not mark the new documentation contract as CI-accepted until the run passes.
+The earlier documentation-only exact-head runs were cancelled by newer pushes. The current integration correction adds an ES3 syntax check and a Node runtime matrix for one/two analyzer routing, six inverters, provisional-scale gating, offline quality and no-zero substitution. Do not mark this change accepted until its exact-head self-hosted Mac checks pass.

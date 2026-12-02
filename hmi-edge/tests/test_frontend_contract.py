@@ -54,6 +54,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("AUTOMATRIX_DATA_DIR", supervisor)
         self.assertIn("AUTOMATRIX_PORT = \"18080\"", supervisor)
         self.assertIn("AUTOMATRIX_HMI_VIEW_PORT = \"8082\"", supervisor)
+        self.assertIn('AUTOMATRIX_HMI_VIEW_ALLOWED_IPS = "127.0.0.1,192.168.100.139"', supervisor)
         self.assertIn("AUTOMATRIX_HMI_INGEST_PORT = \"8081\"", supervisor)
         acl_reset = '& icacls.exe $DataRoot /reset /T /C'
         acl_command = '& icacls.exe $DataRoot /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" /T /C'
@@ -189,6 +190,57 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("first real hmi push payload", todo.lower())
         self.assertIn("HMI ONLY UNIVERSAL", drive_assets)
         self.assertIn("HMI AIO.hwdev", drive_assets)
+
+
+    def test_webview_browser_authorization_helper_is_scoped_and_reversible(self):
+        helper = (ROOT / "deploy" / "Authorize-HMI-WebView-Client.ps1").read_text(encoding="utf-8")
+        self.assertIn("192.168.100.1-254", helper)
+        self.assertIn("192.168.100.139", helper)
+        self.assertIn("192.168.100.189", helper)
+        self.assertIn("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", helper)
+        self.assertIn("Automatrix HMI Edge Read-only WebView 8082", helper)
+        self.assertIn("Set-NetFirewallAddressFilter -RemoteAddress", helper)
+        self.assertIn("Start-ScheduledTask -TaskName $TaskName", helper)
+        self.assertIn("http://127.0.0.1:8082/", helper)
+        self.assertIn("Supervisor backup:", helper)
+        self.assertIn("Ingest allowlist and HMI API token were not changed.", helper)
+        self.assertNotIn("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS =", helper)
+        self.assertNotIn("Enable-NetFirewallProfile", helper)
+
+    def test_haiwell_push_template_matches_native_pv_dg_tag_contract(self):
+        script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
+        documented = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
+        mapping = (ROOT / "docs" / "HAIWELL-TAG-MAPPING.md").read_text(encoding="utf-8")
+        module_readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(script, documented)
+        self.assertIn("127.0.0.1:8082", module_readme)
+        self.assertIn("192.168.100.139", module_readme)
+        for required in (
+            "var HMI_MAPPING_CONFIRMED = false;",
+            "var INVERTER_MAPPING_CONFIRMED = false;",
+            "var ENERGY_MAPPING_CONFIRMED = false;",
+            "ENERGY_MAPPING_CONFIRMED === true",
+            "$CONFIG.ANALYZER",
+            "$Wapda.TARIFF_STATUS",
+            "$Wapda._commStatus",
+            "$Gen._commStatus",
+            "$GRID.PT",
+            "$GEN.PT",
+            "$INV_DATA.INV1_P",
+            "$INV_DATA.INV6_P",
+            "INV_DATA.INV1_Data_Valid",
+            "Grid_IMP",
+            "Grid_EXP",
+            "Common.Ajax(options)",
+        ):
+            self.assertIn(required, script)
+        self.assertNotRegex(script, r"\$GEN1\.")
+        self.assertNotRegex(script, r"\$GEN2\.")
+        self.assertNotIn("$GRID.E_IMP", script)
+        self.assertNotIn("$GRID.E_EXP", script)
+        self.assertIn("initial provisional scales", mapping)
+        self.assertIn("TARIFF_STATUS", mapping)
+        self.assertIn("INVERTER_MAPPING_CONFIRMED=false", mapping)
 
 
 if __name__ == "__main__":

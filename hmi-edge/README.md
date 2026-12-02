@@ -24,6 +24,21 @@ Automatrix HMI Edge is a standalone monitoring dashboard and historian. It is se
 **Haiwell HMI:** 192.168.100.139  
 **HMI WebView:** http://192.168.100.189:8082/
 
+Browser access:
+- Windows host itself: http://127.0.0.1:8082/
+- Haiwell HMI at 192.168.100.139: http://192.168.100.189:8082/
+- The current deployed WebView allowlist permits only 127.0.0.1 and 192.168.100.139.
+- The self-hosted Mac runner reached .189:8082 from **192.168.100.75** and reproduced HTTP 403. This is the Mac browser client's observed LAN source IP.
+- To authorize only this browser for read-only viewing, run the helper on the Windows host (it self-elevates, backs up the supervisor, updates only the WebView allowlist and port-8082 firewall rule, restarts only the HMI Edge scheduled task, and verifies localhost HTTP 200):
+
+      $u='https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/6f1e81fdd775f32227f08713ad679d07581bc6a6/hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1'
+      $p=Join-Path $env:TEMP 'Authorize-HMI-WebView-Client.ps1'
+      [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+      Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
+      & $p -ClientIP 192.168.100.75
+
+- The helper does not add the Mac IP to the HMI Push/ingest allowlist and does not enable Windows Firewall. Do not authorize the entire LAN subnet.
+
 | Listener | Bind | Port | Access |
 |---|---|---:|---|
 | Administration | 127.0.0.1 | 18080 | Local PC only |
@@ -49,9 +64,9 @@ The deployed application is in HMI Push mode and waits for the first real HMI pa
 Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)  
 Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
 
-The template uses the Haiwell Common.Ajax(options) signature and reads existing groups GRID, GEN1, GEN2, INV1 and INV2. It performs no meter writes, inverter control or HMI variable writes.
+The template uses the Haiwell Common.Ajax(options) signature and matches the native PV-DG groups CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA. It handles one- and two-analyzer routing, gates each source by communication/validity state, and keeps inverter values disabled until provisional scale factors are verified. It performs no meter writes, inverter control or HMI variable writes.
 
-HMI_MAPPING_CONFIRMED remains false and the token is a placeholder in the repository template. Verify live values and units, configure the private token in the native HMI environment, and obtain owner approval before enabling the mapping. Do not enable an illustrative Modbus map for real equipment.
+HMI_MAPPING_CONFIRMED=false remains the global safe default and the token is a placeholder in the repository template. After live EM500 values/units and the Common.Ajax callback are verified, enable this flag only with owner approval. INVERTER_MAPPING_CONFIRMED=false is a separate gate because the native Inv_Mov scale profiles are explicitly provisional; do not enable it until each inverter model and scale is confirmed. ENERGY_MAPPING_CONFIRMED=false is a third gate because native Energy64Bit currently writes export counters as zero and does not route one-analyzer GEN energy correctly; do not enable it until routing, 64-bit word order and scale are verified. Configure the private token only in the native HMI environment. Do not enable an illustrative Modbus map for real equipment.
 
 ## Local development and tests
 
@@ -59,6 +74,8 @@ Requirements: Python 3.9+; the application uses the Python standard library.
 
     cd hmi-edge
     bash test.sh
+    node --check web/HAIWELL_AJAX_INTEGRATION.js
+    node tests/haiwell_integration.test.cjs
     bash run_local.sh
 
 Local demo defaults to loopback port 8080. The Modbus bench uses its own local simulator/port. Do not run the local default listener on the Windows Simulator host where port 8080 is already occupied; use an isolated machine or set the local admin port explicitly.
@@ -88,4 +105,4 @@ The live Windows installation was verified on 2026-12-01. The actual Haiwell HMI
 - Never commit or log the HMI API token.
 
 
-A new repository README/context/plan/TODO contract test was added after that baseline. Its first run failed only on assertion wording; the fix is queued for self-hosted Mac verification in [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765).
+The earlier documentation-only run 46671416765 was cancelled by newer pushes. The current native-tag correction adds exact source mapping plus an ES3 syntax and runtime matrix. Treat it as software-verified only after its exact-head self-hosted Mac CI passes; field acceptance still requires the real Haiwell panel.
