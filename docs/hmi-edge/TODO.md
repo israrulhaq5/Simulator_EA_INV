@@ -129,3 +129,11 @@ The following historical work belongs to the prior PV-DG project: CONFIG, Wapda,
 
 The completed native test-variable probe, tokenless HTTP 401 transport diagnostic, exact-head software CI and remaining owner-side field gates are recorded in the active P0 section above and in [WORKING-STATE.md](WORKING-STATE.md). Do not create legacy PV-DG variables, share credentials, enable either production push gate or schedule cyclic push before the native compile, production tag map and first authenticated real sample are accepted.
 
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
