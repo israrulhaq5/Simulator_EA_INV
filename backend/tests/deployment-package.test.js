@@ -146,6 +146,16 @@ test('Direct Windows COM4 RTU test performs CRC-valid FC03/FC04 reads without ch
   assert.ok(source.includes("Get-ModbusCrc"));
   assert.ok(source.includes("Test-FrameCrc"));
   assert.ok(source.includes("$Port.RtsEnable"));
+  assert.ok(source.includes("$Port.DtrEnable"));
+  assert.ok(source.includes("AUTO_DIRECTION"));
+  assert.ok(source.includes("RTS_ACTIVE_HIGH"));
+  assert.ok(source.includes("RTS_ACTIVE_LOW"));
+  assert.ok(source.includes("DTR_ACTIVE_HIGH"));
+  assert.ok(source.includes("DTR_ACTIVE_LOW"));
+  assert.ok(source.includes("RTS_DTR_ACTIVE_HIGH"));
+  assert.ok(source.includes("WriteCallSucceeded"));
+  assert.ok(source.includes("TransmitQueueDrained"));
+  assert.ok(!source.includes("System.Collections.Generic.List[object]"));
   assert.ok(source.includes("busDiagnostics"));
   assert.ok(source.includes("rxBytes"));
   assert.ok(source.includes("invalidCrc"));
