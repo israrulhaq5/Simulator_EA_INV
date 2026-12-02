@@ -19,6 +19,8 @@ PR #45 ([merged](https://github.com/israrulhaq5/Simulator_EA_INV/pull/45)) adds 
 - Solis fresh RTU setup defaults to 9600 8N1 (Parity None); existing saved settings are preserved.
 - Windows diagnostic script targets the actual loopback API port 3001 (dashboard remains 8080).
 - Immutable release branch: `release/windows-simulator-20261202`, pointing to the exact merge commit above.
+- Windows deployment pin PR #47: [merged](https://github.com/israrulhaq5/Simulator_EA_INV/pull/47), merge commit `94dc35e1c5789be1fe2e2a18ec95ef2308180c8b`.
+- Exact-head self-hosted Mac CI for PR #47: [run 46834179119 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46834179119); 216/216 backend tests passed, PowerShell AST, frontend build and Chromium/Playwright passed.
 
 The current Windows installation has not yet been upgraded to this diagnostics-enabled release. Its existing request counters cannot distinguish a silent physical link from bytes rejected by CRC; the new release adds the required raw RX and frame counters.
 
