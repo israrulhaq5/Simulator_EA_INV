@@ -31,16 +31,44 @@ jobs:
           test "$(uname -s)" = Darwin
           test "$(uname -m)" = arm64
           echo "HEAD=$(git rev-parse HEAD)"
+      - name: Diagnose Mac LAN route to deployed HMI Edge
+        run: |
+          python3 - <<'PY'
+          import socket
+          import urllib.error
+          import urllib.request
+
+          target = ("192.168.100.189", 8082)
+          sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+          sock.settimeout(4)
+          try:
+              sock.connect(target)
+              source_ip = sock.getsockname()[0]
+              print("HMI_EDGE_MAC_SOURCE_IP=" + source_ip)
+              request = urllib.request.Request("http://192.168.100.189:8082/", headers={"Cache-Control": "no-cache"})
+              try:
+                  with urllib.request.urlopen(request, timeout=5) as response:
+                      print("HMI_EDGE_HTTP_STATUS=" + str(response.status))
+                      print("HMI_EDGE_RESPONSE=" + response.read(300).decode("utf-8", "replace"))
+              except urllib.error.HTTPError as error:
+                  print("HMI_EDGE_HTTP_STATUS=" + str(error.code))
+                  print("HMI_EDGE_RESPONSE=" + error.read(300).decode("utf-8", "replace"))
+          except OSError as error:
+              print("HMI_EDGE_LAN_PROBE=UNAVAILABLE: " + str(error))
+          finally:
+              sock.close()
+          PY
       - name: Prepare isolated Playwright environment
         run: |
           python3 -m venv "$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           VENV="$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          "$VENV/bin/python" -m pip install 'playwright==1.58.0'
-          PLAYWRIGHT_BROWSERS_PATH="$VENV/browsers" "$VENV/bin/python" -m playwright install chromium
+          "$VENV/bin/python" -m pip install --disable-pip-version-check --timeout 30 --retries 2 'playwright==1.58.0'
+          # Keep Chromium in Playwright's persistent user cache on this self-hosted Mac.
+          # A per-run browser directory forced a large download on every CI execution.
+          "$VENV/bin/python" -m playwright install chromium
       - name: Run isolated Chromium acceptance
         run: |
           VENV="$RUNNER_TEMP/hmi-edge-browser-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          export PLAYWRIGHT_BROWSERS_PATH="$VENV/browsers"
           export HMI_EDGE_PREVIEW_DIR="$RUNNER_TEMP/hmi-edge-evidence-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$HMI_EDGE_PREVIEW_DIR"
           set -o pipefail
