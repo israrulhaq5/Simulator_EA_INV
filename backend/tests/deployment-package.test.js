@@ -124,8 +124,8 @@ test('Windows upgrade safely captures native stdout and stderr under Windows Pow
 test('Windows upgrade is pinned to the CI-verified immutable release', () => {
   assert.equal(existsSync(windowsUpgradeScript), true);
   const source = readFileSync(windowsUpgradeScript, 'utf8');
-  assert.ok(source.includes("$ReleaseBranch = 'release/windows-simulator-20261201'"));
-  assert.ok(source.includes("$PinnedCommit = '4f1ba7c36c667aad931676672f619519bcb14947'"));
+  assert.ok(source.includes("$ReleaseBranch = 'release/windows-simulator-20261202'"));
+  assert.ok(source.includes("$PinnedCommit = '8e467e6d427cc39b52868e6bf299aea1ab45b3c3'"));
   assert.ok(source.includes('refs/heads/$ReleaseBranch'));
   assert.ok(source.includes('if ($TargetCommit -ne $PinnedCommit)'));
   assert.ok(source.includes('$actualCommit -ne $PinnedCommit'));
