@@ -1,6 +1,6 @@
 # HMI Edge Acceptance Record
 
-Last reconciled: 2026-12-01  
+Last reconciled: 2026-12-02  
 Target: Windows 192.168.100.189; Haiwell HMI 192.168.100.139
 
 ## Software and CI
@@ -45,3 +45,15 @@ A host-side installer PASS or browser CI PASS is not proof of physical Haiwell p
 ## Documentation regression follow-up
 
 The root README/context/plan/TODO linkage test was added after the merge baseline. Its initial assertion wording was corrected in commit 1508c4fd5f1aa570f6061d6a96b167b71b9be324. Exact-head self-hosted Mac verification is queued: [run 46671416765](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46671416765). Do not mark that follow-up test as passed until the run concludes successfully.
+
+
+## Actual Haiwell transport acceptance — PASS — 2026-12-02
+
+- [x] Native Haiwell Common.Ajax GET to `192.168.100.189:8082/api/health` returned HTTP 200.
+- [x] Edge reported version 2.0.1.
+- [x] JSON.stringify succeeded; UTF-8 Content-Length 169 bytes.
+- [x] Native Haiwell Common.Ajax POST to `192.168.100.189:8081/api/ingest` returned HTTP 401 as expected for a tokenless probe.
+- [x] Edge confirmed JSON body parsed and missing API token correctly rejected.
+- [x] Probe contained no API token and no measurement values; no historian sample accepted.
+
+This is transport and request-body acceptance only. It is not authenticated production-ingestion acceptance. Outstanding field acceptance remains: verify live EM500 tags/units and `_commStatus`, configure the private token only in the native HMI project, owner-approve `HMI_MAPPING_CONFIRMED=true`, correct/verify inverter scales and Energy64Bit routing before enabling their gates, then verify a genuine sample through SQLite, dashboard, trends, analytics and CSV. Keep cyclic production push disabled until those gates pass.
