@@ -173,7 +173,7 @@ function edgeBuildPayload(snapshot) {
 
 // Haiwell may place the HTTP status in the error string instead of response.
 function edgeResponseStatus(error, response, result) {
-    var candidates = [response, result];
+    var candidates = [response, result, error];
     var candidate;
     var status;
     var index;
