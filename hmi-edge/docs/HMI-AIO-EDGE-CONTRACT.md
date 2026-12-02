@@ -68,7 +68,7 @@ The request format follows the verified Haiwell Common.Ajax callback/option shap
 ## Retry and duplicate behavior
 
 - Transient callback errors, HTTP 408/429 and HTTP 5xx responses are retried at most twice after the initial attempt. HTTP status is parsed from response objects, error objects (`status`/`statusCode`) and Haiwell error strings.
-- Authentication/validation failures such as HTTP 401 are not retried.
+- Validation/authentication failures such as HTTP 400/401 and other terminal 4xx responses are not retried.
 - Every retry reuses the exact serialized body and original event_id.
 - Edge deduplication acknowledges an already accepted event as duplicate=true; that acknowledgement is terminal and is not retried.
 - Only one request may be in flight per script runtime.
@@ -91,6 +91,7 @@ Do not add old PV-DG variables to HMI AIO. Do not enable the push/mapping flags 
 - The native Drive folder now contains updated .hwdev and .hwrun artifacts, but their presence is not accepted as compiler evidence without the Haiwell compile result/log.
 
 No authenticated production POST has been accepted. Keep both production gates false until native compile, actual production tag binding and a manually triggered authenticated real sample are verified and the owner approves.
+
 ## Local HMI import and compile
 
 1. Open the blank HMI AIO.hwdev project in Haiwell.
