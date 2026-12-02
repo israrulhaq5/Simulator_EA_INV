@@ -190,7 +190,7 @@ function edgeResponseStatus(error, response, result) {
         if (typeof status === "undefined" || status === null) {
             status = candidate.responseCode;
         }
-        if (typeof status === "string" && /^\\d{3}$/.test(status)) {
+        if (typeof status === "string" && /^\d{3}$/.test(status)) {
             status = Number(status);
         }
         if (edgeIsFiniteNumber(status) && status >= 100 && status <= 599) {
@@ -202,9 +202,9 @@ function edgeResponseStatus(error, response, result) {
     // (for example, "Status Code: 401") without a response object.
     if (error) {
         message = String(error);
-        var match = message.match(/Status Code:\\s*(\\d{3})/i);
+        var match = message.match(/Status Code:\s*(\d{3})/i);
         if (!match) {
-            match = message.match(/HTTP(?:\\s+status)?[\\s:=]+(\\d{3})/i);
+            match = message.match(/HTTP(?:\s+status)?[\s:=]+(\d{3})/i);
         }
         if (match) {
             return Number(match[1]);
