@@ -27,6 +27,8 @@ The HMI ingest allowlist is restricted to 127.0.0.1 and 192.168.100.139. The Web
 
 The deployed task runs as SYSTEM. A least-privilege identity is not yet achieved and remains a security-hardening item.
 
+The 2026-12-01 native HMI AIO project baseline also recorded a Haiwell warning that its LAN access password was empty. This is a native-HMI access credential, separate from the HMI Edge ingest token. Its current setting has not been re-verified; the owner must set/verify a non-empty password locally before relying on remote/LAN access. Never store it in this repository.
+
 The installer creates inbound TCP allow rules for 8081 and 8082 limited to 192.168.100.139; the WebView authorization helper adds 192.168.100.75 only to the WebView/8082 rule. The Windows Firewall profile was reported disabled and has not been re-verified in this continuation, so do not treat those rules as effective until the profile and effective policy are checked. The helper did not enable Firewall.
 
 ## Application modes
