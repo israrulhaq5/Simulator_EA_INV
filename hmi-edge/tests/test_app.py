@@ -223,6 +223,38 @@ class EdgeTests(unittest.TestCase):
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
                 base = "http://127.0.0.1:%s" % server.server_port
+
+                # A chunked request must be decoded before authentication, but
+                # must still be rejected without the token and never be ingested.
+                chunked_payload = json.dumps({
+                    "site": "Chunked Probe",
+                    "timestamp": int(time.time() * 1000),
+                    "values": {}
+                }).encode("utf-8")
+                chunked_request = (
+                    b"POST /api/ingest HTTP/1.1\\r\\n"
+                    b"Host: 127.0.0.1\\r\\n"
+                    b"Content-Type: application/json\\r\\n"
+                    b"Transfer-Encoding: chunked\\r\\n"
+                    b"Connection: close\\r\\n\\r\\n"
+                    + ("%X\\r\\n" % len(chunked_payload)).encode("ascii")
+                    + chunked_payload + b"\\r\\n0\\r\\n\\r\\n"
+                )
+                probe_socket = socket.create_connection(("127.0.0.1", server.server_port), timeout=3)
+                try:
+                    probe_socket.sendall(chunked_request)
+                    probe_response = bytearray()
+                    while True:
+                        part = probe_socket.recv(4096)
+                        if not part:
+                            break
+                        probe_response.extend(part)
+                finally:
+                    probe_socket.close()
+                self.assertIn(b" 401 ", bytes(probe_response).split(b"\\r\\n", 1)[0])
+                self.assertIn(b"Invalid HMI API token.", bytes(probe_response))
+                self.assertEqual(len(app.HISTORY.history(10)), 0)
+
                 payload = json.dumps({"site": "API Test", "timestamp": int(time.time() * 1000),
                                        "values": {"voltage": {"value": 230.8, "unit": "V"}}}).encode("utf-8")
                 request = urllib.request.Request(base + "/api/ingest", data=payload, method="POST",
