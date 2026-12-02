@@ -163,3 +163,33 @@ Interpretation:
 - **ModbusExceptions greater than 0:** the request reached the simulator, but the requested function/register range was rejected.
 
 The output includes COM3/COM4 PnP IDs and adapter VID/PID/serial numbers where available. Different unique USB serial numbers are the strongest evidence of separate adapters. PnP IDs and location IDs can be inconclusive for a multi-port adapter, so do not infer physical separation from COM numbers or different interface IDs alone. The RX/CRC/Slave-ID wire counters require the diagnostics-enabled application release; if an older pinned release is installed, the script will explicitly report that those counters are unavailable. Upgrade the application only after its exact-head Mac CI is green.
+
+
+## Direct COM4-to-COM3 Modbus master acceptance (preferred)
+
+The passive diagnostic above only observes counters. When RX remains zero, use this active master test instead. It opens COM4 itself, sends real read-only Modbus RTU frames to the simulator on COM3, tries both transient RTS transmit levels (and switches RTS to receive after each write), validates the response CRC, and reads the simulator's RX/frame/CRC/Slave-ID/reply counters.
+
+It deliberately does **not** open COM3, stop or restart `AutomatrixSimulator`, change saved serial settings, or write to SQLite. Only FC04 and FC03 read requests are sent; no register writes are performed.
+
+Close Modbus Poll first so COM4 is free. Leave the simulator service and its Solis RTU profile running on COM3. Run this single block in PowerShell on the Windows PC:
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+$script = Join-Path $env:TEMP 'automatrix-test-rs485-link.ps1'
+Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/israrulhaq5/Simulator_EA_INV/deploy/simulator-page-20261130/deploy/windows/test-rs485-link.ps1' -OutFile $script -UseBasicParsing
+Set-ExecutionPolicy -Scope Process Bypass -Force
+& $script -Profile solis -MasterPort COM4 -SlaveId 3 -Address 2999 -Quantity 3
+~~~
+
+The test reads the actual baud/parity/stop-bit settings from the running Solis RTU profile rather than assuming them. It attempts both RTS transmit levels to cover auto-direction and RTS-controlled USB-RS485 adapters. The JSON evidence is saved under the current user's temporary directory.
+
+Interpret the result:
+
+- **FC03 and FC04 PASS:** COM4 transmitted, COM3 received, and COM4 received CRC-valid replies. The physical RTU path and both read functions are accepted.
+- **COM3 RX stays zero:** the fault is upstream of the simulator parser: COM4 transmit/RTS mode, RS485 A/B/GND wiring, adapter mode, or physical link.
+- **COM3 RX increases, CRC errors increase:** bytes reach COM3 but are corrupted or framed incorrectly.
+- **Valid frames increase but no response is received:** inspect the last frame outcome, slave selection and simulator reply counter.
+- **Simulator reply counter increases but COM4 receives no valid frame:** the simulator queued a reply, but the master receive direction or COM3 adapter transmitter direction is not reaching COM4.
+- **A CRC-valid Modbus exception is received:** physical communication works; investigate the exception code/register range separately.
+
+This active test supersedes repeated Modbus Poll timeout screenshots for transport isolation. Reopen Modbus Poll only after the direct test has completed and released COM4.
