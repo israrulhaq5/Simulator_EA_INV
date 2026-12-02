@@ -101,10 +101,11 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 ### Remaining field/security gates
 
 - Windows Firewall is currently reported disabled. The installer creates inbound rules limited to 192.168.100.139 on TCP 8081/8082, but rules are not effective while the firewall profile is disabled. Enable and verify firewall enforcement before relying on the IP allowlist as a network boundary.
-- Actual Haiwell WebView acceptance from .139 has not yet been evidenced.
-- First real HMI Push payload has not yet been confirmed.
-- HMI_MAPPING_CONFIRMED remains false in the native script template. The token placeholder must be replaced in the native HMI environment using the private deployment handoff; never put the token in Git, this README, screenshots or service logs.
-- Confirm tag units/scales and the Common.Ajax callback behavior on the actual Haiwell firmware.
+- **WebView field access verified 2026-12-02:** the Windows authorization helper completed with `HMI EDGE WEBVIEW ACCESS: PASS`, authorizing only MacBook browser IP `192.168.100.75` while preserving Haiwell `.139` and loopback. The owner then supplied screenshots showing the dashboard loading in Mac Chrome at `http://192.168.100.189:8082/` and inside the Haiwell HMI WebView at `.139`.
+- Both screenshots show HMI PUSH status `waiting`, zero historian samples, and “Waiting for the first Haiwell HMI payload.” This proves dashboard reachability/rendering, **not** successful ingestion.
+- First real HMI Push payload has not yet been confirmed. The next safe step is the one-shot unauthenticated connectivity probe in `hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js`; expected HTTP 401 proves HMI-to-ingest reachability and token enforcement without storing a sample.
+- HMI_MAPPING_CONFIRMED remains false in the native script template. After the one-shot probe passes, confirm live EM500 tag values/units, then replace the token placeholder and enable this gate in the native HMI environment with owner approval; never put the token in Git, this README, screenshots or service logs.
+- Confirm tag units/scales and the Common.Ajax callback behavior on the actual Haiwell firmware using the one-shot no-token diagnostic before starting cyclic production push.
 - The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model.
 - Do not reboot the PC without explicit owner approval.
 
