@@ -3,7 +3,7 @@
 Repository: israrulhaq5/Simulator_EA_INV  
 Branch: orange-pi/sqlite  
 Source: hmi-edge/  
-Last reconciled: 2026-12-01
+Last reconciled: 2026-12-02
 
 ## Phase 0 — source and project documentation
 - [x] Keep HMI Edge in the existing Simulator_EA_INV repository and orange-pi/sqlite branch.
@@ -40,6 +40,8 @@ Last reconciled: 2026-12-01
 - [x] Chromium/Playwright navigation, charts, trends and analytics acceptance.
 - [x] Exact-head self-hosted Mac workflow passed on commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 - [x] HMI Edge browser run [46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Merge PR #46 to orange-pi/sqlite at da35ce735069eae01e4797d92cbe405314807b06 after exact-head backend and browser checks passed.
+- [x] Post-merge self-hosted Mac backend CI [46814409523](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409523) and browser acceptance [46814409578](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46814409578) passed.
 - [x] Updated exact-head browser acceptance plus live LAN diagnostic on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140): dashboard, charts, trends, CSV, analytics, historian, simulated push, stale-data behavior, mobile layout and JS error checks passed; live .189 WebView returned expected 403 from .75 before authorization.
 - [x] Simulator Backend CI run [46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 
