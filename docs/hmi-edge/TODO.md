@@ -86,41 +86,32 @@ Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2
 ## P0 — security gates before relying on the LAN listeners
 
 - [ ] Enable Windows Firewall on the target PC.
-- [ ] Verify effective inbound TCP 8081 and 8082 rules allow 192.168.100.139 only.
+- [ ] Verify effective inbound TCP 8081 is restricted to Haiwell `.139` (plus loopback as required) and read-only TCP 8082 is restricted to Haiwell `.139`, explicitly authorized Mac `.75`, and loopback. Confirm no broad LAN allow rule exists.
 - [ ] Verify TCP 18080 remains loopback-only and is not reachable from the LAN.
 - [ ] Review the current Automatrix HMI Edge Scheduled Task, which runs as SYSTEM; qualify a dedicated least-privilege identity/service model before treating this as least-privilege deployment.
 - [ ] Verify the Haiwell HMI LAN access password is non-empty. The 2026-12-01 Drive project baseline showed `Warning LAN access password is empty`; current setting is not re-verified. Set it locally and never commit/share it. This is separate from the HMI Edge API token.
 - [ ] Confirm automatic restart behavior by stopping/restarting only the HMI Edge task; do not reboot without owner approval.
 
-## Legacy PV-DG-specific adapter — historical reference only (not HMI AIO)
+## Legacy PV-DG integration — archived reference only (not HMI AIO)
 
-- [x] Reconcile native exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
-- [x] Correct the old GEN1/GEN2 and INV1/INV2 integration assumptions.
-- [x] Implement one-analyzer TARIFF_STATUS routing and two-analyzer meter routing.
-- [x] Add six-inverter metrics with communication and Data_Valid gates.
-- [x] Keep INVERTER_MAPPING_CONFIRMED=false while Inv_Mov scales remain provisional.
-- [x] Keep ENERGY_MAPPING_CONFIRMED=false while native Energy64Bit export and one-analyzer routing are incorrect/unverified.
-- [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
-- [x] Confirm dashboard rendering from the actual HMI 192.168.100.139; screenshot received 2026-12-02.
-- [x] Add a tag-independent Haiwell HTTP health diagnostic using body-free GET `/api/health`; no token or native variables required.
-- [x] Retire the earlier empty-body POST probe after it returned HTTP 400 before token validation.
-- [x] Confirm port 8081 is intentionally POST-only and returns 404 for GET; move health diagnostic to read-only WebView port 8082.
-- [x] Parse the HTTP status code from Haiwell Common.Ajax error strings.
-- [x] Run the corrected GET on port 8082 from actual Haiwell and verify health JSON / HTTP 200; Edge version 2.0.1 confirmed.
-- [x] Consolidate GET health + unauthenticated JSON POST checks into one one-shot Haiwell Script Editor diagnostic.
-- [x] Add explicit UTF-8 Content-Length and raw JSON string to the POST probe after auditing Edge `_read_json()`; actual Haiwell execution PASS.
-- [x] Harden Edge `_read_json()` to decode bounded chunked POST bodies safely and reject ambiguous framing; regression test verifies token rejection with zero historian writes.
-- [x] Run combined diagnostic on actual Haiwell: GET HTTP 200; tokenless JSON POST HTTP 401; Edge confirmed JSON parsed and missing token rejected; no historian sample accepted.
-- [x] Align the authenticated production HMI push template with the tested transport: raw JSON string, UTF-8 Content-Length, and Connection: close; keep token header separate.
-- [x] Exact-head self-hosted Mac verification for this production framing update: backend tests + frontend build PASS [run 46835217845](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46835217845); browser acceptance PASS [run 46835217377](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46835217377).
-- [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
-- [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
-- [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
-- [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before setting ENERGY_MAPPING_CONFIRMED=true.
-- [ ] Retrieve/use the private token from the owner-only deployment handoff; configure it only in the native HMI environment.
-- [ ] Confirm first real HMI Push payload; check site, source, timestamp, event ID, quality and metric count.
-- [ ] Confirm 5-second schedule, retry dedupe, partial/offline group handling and stale-data behavior.
-- [ ] Verify real data appears in dashboard, trends, analytics and CSV.
+The following historical work belongs to the prior PV-DG project: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6, INV_DATA, TARIFF_STATUS, EM500 routing, inverter scaling and Energy64Bit counter handling. Some model-specific validation was still open for that old project. It is **not an active HMI AIO task list** and must not be copied into the new blank HMI AIO project.
+
+- Do not create legacy tags or groups to satisfy old code.
+- Do not reopen old EM500, inverter or Energy64Bit mapping tasks as HMI AIO requirements.
+- The HMI AIO production tag map must come from the actual current HMI AIO project and owner-confirmed variable list.
+
+## HMI AIO transport diagnostic — completed
+
+- [x] Actual Haiwell GET health HTTP 200 on read-only port 8082; Edge v2.0.1.
+- [x] Actual Haiwell tokenless JSON POST HTTP 401 on ingest port 8081 after Edge parsed the request body and rejected the missing API token.
+- [x] The diagnostic contained no measurement values and accepted no historian sample.
+- [x] Owner-side test variable EDGE_TEST.TestValue read successfully; changed values appeared in adapter logs and JSON generation (262–263 bytes). This is a test probe, not the production map.
+- [x] Exact-head Mac Backend CI and Chromium browser acceptance PASS on commit 36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2: [Backend 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371), [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302), browser artifact [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968).
+- [ ] Confirm current native HMI AIO compile result/log; Drive .hwrun presence alone is not compiler proof.
+- [ ] Confirm the real production variable names, types and engineering units.
+- [ ] Configure the private Edge API token locally in Haiwell and verify one authenticated real sample.
+- [ ] Verify the genuine sample in SQLite, dashboard, trends, analytics and CSV.
+- [ ] Keep both push gates false and cyclic push disabled until all checks pass and the owner approves.
 
 ## P1 — operational acceptance
 
