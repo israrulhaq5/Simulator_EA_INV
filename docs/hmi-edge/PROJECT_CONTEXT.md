@@ -15,6 +15,12 @@
 **Last reconciled:** 2026-12-02  
 **Status:** Windows deployment installed and host-side acceptance verified. HMI AIO test-variable reading and local payload generation are verified; authenticated field ingestion and firewall enforcement remain pending.
 
+## Latest working handoff — 2026-12-02 15:09 PKT
+
+See [WORKING-STATE.md](WORKING-STATE.md) for the concise, current handoff, exact-head CI evidence, Drive artifact snapshot, preservation boundaries and ordered remaining field gates.
+
+**Current status:** software implementation and exact-head Mac CI/browser acceptance PASS. Owner-side test-variable read and JSON payload generation PASS. Mac Chrome and Haiwell WebView dashboard rendering PASS. Native project compile confirmation, actual production variable map and first authenticated real sample remain pending. Both production push gates remain false.
+
 ## Canonical source
 
 - Repository: [israrulhaq5/Simulator_EA_INV](https://github.com/israrulhaq5/Simulator_EA_INV)
@@ -126,27 +132,30 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 
 
 
-### HMI AIO generic integration — exact-head software acceptance
+### HMI AIO generic integration — latest exact-head software acceptance
 
-- Implementation commit: f8f13f70e338746df03f3e8a45644e678a8d559c.
-- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433).
-- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430).
-- Python HMI Edge suite: 33/33 tests PASS; generic Haiwell integration matrix PASS; frontend build PASS.
-- The active script and its dashboard download copy have the same blob SHA. The blank native HMI AIO project was not modified or compiled by CI.
+- Verified source head: `a587b113559f21203ada0f8ae01328ff1e2969c8` on `orange-pi/sqlite`.
+- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044).
+- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
+- Python HMI Edge suite: 33/33 tests PASS; generic Haiwell ES3/runtime matrix PASS; frontend production build PASS.
+- Browser evidence artifact: [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+- Active web script and dashboard download copy have identical blob SHA `ad7f4379dbd5dc534b6a167a7b5e6927fc7bb700`.
+- Additional callback tests cover HTTP 401/400 terminal handling and HTTP 408/429/503 retry behavior when Haiwell returns the status in an error string.
+- The blank native HMI AIO project is not compiled by Mac CI.
 
 ### Remaining field/security gates
 
-- Windows Firewall is currently reported disabled. The installer creates inbound rules limited to 192.168.100.139 on TCP 8081/8082, but rules are not effective while the firewall profile is disabled. Enable and verify firewall enforcement before relying on the IP allowlist as a network boundary.
-- **WebView field access verified 2026-12-02:** the Windows authorization helper completed with `HMI EDGE WEBVIEW ACCESS: PASS`, authorizing only MacBook browser IP `192.168.100.75` while preserving Haiwell `.139` and loopback. The owner then supplied screenshots showing the dashboard loading in Mac Chrome at `http://192.168.100.189:8082/` and inside the Haiwell HMI WebView at `.139`.
+- Windows Firewall is currently reported disabled; this was not re-queried on the Windows host in this continuation. The installer creates inbound rules for 192.168.100.139 on TCP 8081/8082, and the WebView helper adds the Mac IP only to the TCP/8082 rule. Rules are not effective while the relevant firewall profile is disabled. Enable only with owner approval and verify effective policy before relying on the host firewall.
+- **WebView field access verified 2026-12-02:** the Windows authorization helper completed with `HMI EDGE WEBVIEW ACCESS: PASS`, authorizing MacBook browser IP `192.168.100.75` for read-only WebView while preserving Haiwell `.139` and loopback. Owner screenshots show the dashboard in Mac Chrome and in the Haiwell HMI WebView.
 - Both screenshots show HMI PUSH status `waiting`, zero historian samples, and “Waiting for the first Haiwell HMI payload.” This proves dashboard reachability/rendering, **not** successful ingestion.
 - The current Haiwell project is a fresh project and its native variable table has not yet been imported. The first diagnostic revision attempted to inspect project-specific native tags; this was inappropriate before import and has been removed.
 - The earlier diagnostic reached the Edge ingest listener but received HTTP 400 before token validation. Backend order is `_read_json()` first, then token validation; the empty-values normalizer is later and cannot explain that 400. This issue is now resolved for the one-shot probe: see the 2026-12-02 actual Haiwell POST acceptance below.
 - The latest Haiwell screenshot showed HTTP 404 for `GET /api/health` on TCP/8081. This is expected by architecture: port 8081 is deliberately an ingest-only listener whose GET handler always returns 404; the health route is served on the read-only WebView listener TCP/8082, where `.139` is already allowlisted.
 - The corrected diagnostic now sends body-free `GET http://192.168.100.189:8082/api/health`, uses only the `Common.Ajax` success callback, parses the status code from Haiwell's error string, and references no native HMI variables. Expected HTTP 200 confirms the health JSON without writing a sample or requiring a token.
-- First real HMI Push payload has not yet been confirmed.
+- Owner-side `EDGE_TEST.TestValue` reads and JSON payload generation have been confirmed; this is a test probe only, not the final production variable map. The first authenticated real HMI Push payload has not yet been confirmed.
 - The old HMI_MAPPING_CONFIRMED gate belongs only to the historical PV-DG adapter below. The new HMI AIO script uses EDGE_PUSH_ENABLED=false and EDGE_MAPPING_CONFIRMED=false; its native adapter returns null until the owner supplies the actual HMI AIO variable map. Compile locally, bind only real local tags, configure the private token locally and verify one authenticated sample before enabling either gate. Never put the token in Git, screenshots or service logs.
-- Confirm tag units/scales and the Common.Ajax callback behavior on the actual Haiwell firmware using the one-shot no-token diagnostic before starting cyclic production push.
-- The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model.
+- Common.Ajax GET/POST callback and request-body behavior have been confirmed on the actual Haiwell runtime by the one-shot tokenless diagnostic (GET 200, POST 401 after JSON parsing). Production tag names, engineering units and scales still require a separate native mapping acceptance.
+- The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model. This was not changed because it requires a controlled Windows-host change and regression acceptance.
 - Do not reboot the PC without explicit owner approval.
 
 ## Legacy PV-DG tag context — reference only
@@ -162,7 +171,7 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 
 ## Native project ownership and current target
 
-- Current native target: [Google Drive — HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf), containing the new blank `HMI AIO.hwdev` project and its Runtime/TempRuntime working folders.
+- Current native target: [Google Drive — HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf), containing `HMI AIO.hwdev`, a Runtime `HMI AIO.hwrun` artifact and TempRuntime project copy. Drive metadata last observed 2026-12-02 14:29 PKT for `.hwdev` (12,905,472 bytes) and `.hwrun` (15,490,048 bytes); TempRuntime `.hwdev` was 13,643,776 bytes, modified 14:27 PKT. These proprietary binary files were not modified. Their presence does not independently prove a successful native compile; compiler output and actual panel acceptance remain owner-side evidence.
 - Old reference workspace: [Google Drive — HMI ONLY UNIVERSAL](https://drive.google.com/drive/folders/1r-CvPqwyAu1KYj6YlwCEVwRRkK98sZ2n); the prior DG/PV-DG project is reference only.
 - The owner edits and compiles `HMI AIO.hwdev` locally. This repository's coding worker must not modify, replace or regenerate the native `.hwdev` binary.
 - Do not use the old PV-DG native repository's Historian branch as the target for this new HMI AIO build. Historian implementation is deferred until the Edge phase is accepted.
@@ -183,14 +192,15 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 - Architecture: [hmi-edge/docs/ARCHITECTURE.md](../../hmi-edge/docs/ARCHITECTURE.md)
 - Acceptance evidence: [hmi-edge/docs/ACCEPTANCE.md](../../hmi-edge/docs/ACCEPTANCE.md)
 - Tag mapping: [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md)
+- Current working handoff: [WORKING-STATE.md](WORKING-STATE.md)
 - Development plan: [PLAN.md](PLAN.md)
 - Current checklist: [TODO.md](TODO.md)
 - Drive asset inventory: [DRIVE_ASSETS.md](DRIVE_ASSETS.md)
 
 
-## Documentation contract-test follow-up — 2026-12-01
+## Documentation contract-test and latest exact-head follow-up — 2026-12-02
 
-HMI AIO generic integration v1.0 has now passed exact-head self-hosted Mac checks on commit f8f13f70e338746df03f3e8a45644e678a8d559c: [Backend CI 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433) and [Chromium browser acceptance 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430). The runtime matrix verifies the project-neutral adapter and payload contract. Native .hwdev compile, actual tag binding and authenticated field ingestion remain owner-side gates.
+The latest exact-head self-hosted Mac verification is on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and [Chromium browser acceptance 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), both PASS. The backend workflow includes the 33-test HMI Edge Python suite and the generic Haiwell ES3/runtime matrix. The browser workflow uploaded artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
 
 
 ## Haiwell connectivity acceptance — 2026-12-02
