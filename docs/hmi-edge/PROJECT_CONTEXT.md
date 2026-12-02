@@ -255,3 +255,19 @@ This closes only the one-shot Common.Ajax transport/body-format diagnostic on th
 ## Latest PMO handoff — five-device simulator commissioning (2026-12-02)
 
 [Current commissioning evidence, device map, lessons and acceptance gates](HMI-AIO-MODBUS-COMMISSIONING.md) supersedes earlier pending test-transport status: authenticated test POSTs returned HTTP 200 for two values, Safari UI showed two samples, and EM500 V1.1 decoded 33 metrics on Haiwell. These are simulator/test results, not production meter acceptance. Owner is manually testing Universal Modbus Reader V2.0 (five devices, 149 selected metrics, 17 sequential requests). Keep cyclic multi-device polling and production Edge push disabled; prioritize saved log reconciliation, exact register validation, timeout/overlap protection and driver source/tests. SQLite row-level verification, host hardening and Historian remain deferred. No runtime changes in this documentation pass.
+
+## Native HMI AIO universal commissioning architecture — 2026-12-03
+
+Authoritative design and open-decision record: [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md).
+
+- Generic pre-engineered device slots D1...Dn are role-neutral. The Pi commissioning UI assigns Grid, Generator N or Inverter N and selects a supported meter/inverter profile.
+- The customer UI must not expose the internal maximum slot count.
+- Each slot uses an explicit static HMI tag adapter. Dynamic tag indexing such as $D[i].P is not supported by the current design assumption.
+- Transport settings (Ethernet endpoint or RS485 bus framing) are separate from the model-specific register/control profile.
+- Current HMI/Pi integration remains AJAX. A reverse Pi-to-HMI configuration exchange must be proven; the proposed HMI-polls-Pi-and-acknowledges pattern is not yet verified.
+- HMI retentive memory is the intended active configuration store, but retention, atomic commit and readback require target-runtime tests.
+- The owner-shared _comm* / SOLAR_comm* variables are candidate runtime-configuration controls only. Their semantics and effect on the active HMI driver are not established by public documentation or current bench evidence.
+- Official Haiwell documentation confirms engineering-time Ethernet/Serial device configuration, endpoint/station fields, communication settings and configurable byte order. It does not document a JavaScript runtime API for changing the active driver endpoint/serial framing. See the architecture record for page references and the isolated experiment.
+- The inverter failsafe target is a model-correct zero-power Modbus command with a requested 10-minute periodic interval. Trigger, priority, arbitration and recovery remain unresolved; periodic HMI writes cannot guarantee zero during HMI or communications loss.
+- HMI-as-Modbus-slave over Ethernet/RS485 remains future roadmap only.
+- This design record does not modify the owner-managed native HMI AIO project or the deployed HMI Edge/Windows runtime.
