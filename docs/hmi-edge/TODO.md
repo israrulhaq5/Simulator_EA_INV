@@ -1,7 +1,9 @@
 # Automatrix HMI Edge — Live TODO and Acceptance Checklist
 
-Last updated: 2026-12-02  
-Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
+Last updated: 2026-12-02 15:09 PKT  
+Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite  
+Current handoff: [WORKING-STATE.md](WORKING-STATE.md)  
+Verified source head: `a587b113559f21203ada0f8ae01328ff1e2969c8`
 
 ## OWNER SCOPE LOCK — 2026-12-02
 
@@ -21,13 +23,15 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Isolate native reads in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default returns null and binds no undefined variables.
 - [x] Preserve verified Common.Ajax(options), explicit UTF-8 Content-Length, token header, 64 KiB payload limit, bounded retry/deduplication and safe error handling.
 - [x] Add deterministic tests for ES3 profile, callbacks, missing/partial values, explicit zero, payload framing, retry bounds, duplicates and legacy-tag absence.
-- [x] Parse HTTP status codes returned in Haiwell error-string callbacks; HTTP 401 is terminal and HTTP 503 remains retryable.
+- [x] Parse HTTP status codes returned in Haiwell error-string callbacks; HTTP 400/401 are terminal, while 408/429/503 remain retryable within the bounded retry policy.
+- [x] Add terminal rejection logging without exposing token, payload or raw response.
 - [x] Keep the downloadable docs script byte-identical to the active web script and enforce this with a regression test.
-- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: [Backend CI 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433); [Browser 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430).
+- [x] Exact-head self-hosted Mac CI and Chromium browser acceptance PASS on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044); [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018); [browser artifact 15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
 - [x] Provide the exact [HMI AIO script](../../hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js), [contract and local import/compile steps](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
-- [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully on the Haiwell runtime; changing values were reflected in adapter logs and JSON payload generation.
-- [ ] Confirm full native HMI AIO project compile and bind the actual production variable map (the test variable is not a production mapping).
-- [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears on the dashboard.
+- [x] Owner-side test binding `EDGE_TEST.TestValue` was read successfully; changing values appeared in adapter logs and JSON payload generation (262–263 bytes). This is a test probe, not a production map.
+- [ ] Obtain explicit native HMI AIO compile result/log for the current Drive project revision. `.hwdev` and `.hwrun` files exist, but their presence alone does not prove compile success.
+- [ ] Confirm the actual production HMI AIO variable names, types and engineering units; bind only those in `HMI_AIO_NATIVE_ADAPTER.readSnapshot()`.
+- [ ] Verify one authenticated real payload from HMI AIO reaches Edge and appears in SQLite/dashboard.
 - [ ] Enable the 5-second cyclic task only after the first real payload is verified and owner approves.
 
 ## Deferred — Historian phase
@@ -74,9 +78,10 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Identify the MacBook browser source IP as 192.168.100.75 using the self-hosted Mac runner's routed connection to 192.168.100.189:8082.
 - [x] Add an exact-IP authorization helper that changes only the read-only WebView allowlist and TCP/8082 firewall rule, preserving the HMI .139 and loopback.
 - [x] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75; Windows reports `HMI EDGE WEBVIEW ACCESS: PASS`.
-- [x] Confirm Mac Chrome dashboard loads at .189:8082 (owner screenshot).
-- [x] Confirm the Haiwell HMI .139 WebView loads the same dashboard (owner screenshot).
-- [ ] Confirm dashboard navigation, trends, analytics and CSV export from the user's Chrome session.
+- [x] Confirm Mac Chrome dashboard loads at .189:8082 after `.75` was added to the WebView allowlist (owner screenshot).
+- [x] Confirm the Haiwell HMI `.139` WebView loads the same dashboard (owner screenshot).
+- [x] Confirm exact-head Chromium dashboard navigation, charts, trends, analytics, CSV, mobile viewport and browser-error checks in [run 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
+- [ ] Owner confirms any remaining Chrome-session-specific workflows if required.
 
 ## P0 — security gates before relying on the LAN listeners
 
@@ -140,21 +145,25 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - Keep all project context, plan and this checklist in this repository branch.
 
 
-### 2026-12-02 actual Haiwell transport result
+### 2026-12-02 actual Haiwell transport and HMI AIO test probe
 
 - [x] Actual panel GET health HTTP 200; Edge v2.0.1.
 - [x] Actual panel tokenless POST HTTP 401; Edge explicitly logged JSON parsed and missing API token correctly rejected.
 - [x] No production token/measurement included; no sample accepted.
-- [ ] Next: verify actual EM500 live tags/units, then configure the private token in the native HMI project.
-- [ ] Keep EDGE_PUSH_ENABLED and EDGE_MAPPING_CONFIRMED false until actual HMI AIO variable mapping and local compile are verified and owner approves.
-- [ ] Keep inverter and energy gates false until their model scales and energy routing/64-bit counter corrections are accepted.
+- [x] Owner-side `EDGE_TEST.TestValue` read and changing values reflected in adapter logs and JSON generation (262–263 bytes).
+- [ ] Confirm native compile success with compiler output/log; Drive `.hwrun` artifact is recorded but not treated as proof alone.
+- [ ] Confirm actual HMI AIO production variable map and units; do not use old EM500/GRID/GEN/INV mapping as a substitute.
+- [ ] Configure the private token locally and verify one authenticated real sample.
+- [ ] Keep `EDGE_PUSH_ENABLED` and `EDGE_MAPPING_CONFIRMED` false until compile, real mapping and authenticated sample are accepted and owner approves.
+- [ ] Do not enable cyclic push until owner approval.
 
 
 Current HMI AIO field gate: the generic script and contract pass software CI, but the blank HMI AIO project has not yet been locally compiled or mapped. The default native adapter returns null and both push gates remain false. The owner must supply the actual HMI AIO variable map, bind only those real variables, compile locally, configure the private token locally and verify one authenticated sample. Do not create or require legacy PV-DG variables; do not enable cyclic push before owner approval.
 
 ## Implementation evidence — 2026-12-02
 
-- Generic script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js (matching dashboard copy in hmi-edge/docs/).
-- Contract: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
-- Exact-head Mac CI and browser acceptance PASS on source commit f8f13f70e338746df03f3e8a45644e678a8d559c: [Backend 46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433), [Browser 46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430). Python HMI Edge tests 33/33 PASS; generic ES3/runtime matrix PASS; Chromium acceptance PASS.
-- Owner-side compile and first authenticated real HMI AIO sample remain pending; cyclic push remains disabled.
+- Generic script: `hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js` (matching dashboard copy in `hmi-edge/docs/`).
+- Contract: `hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md`.
+- Exact-head Mac CI and browser acceptance PASS on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044), [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481). Python HMI Edge tests 33/33 PASS; generic ES3/runtime matrix PASS; frontend build and Chromium acceptance PASS.
+- Mac `.75` and Haiwell `.139` WebView rendering verified by owner; no authenticated HMI sample accepted.
+- Owner-side native compile evidence, production variable map and first authenticated real sample remain pending; cyclic push remains disabled.
