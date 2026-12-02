@@ -1,10 +1,8 @@
 // =====================================================================
-// AUTOMATRIX HMI EDGE — ONE-SHOT CONNECTIVITY DIAGNOSTIC
+// AUTOMATRIX HMI EDGE — HAIWELL HTTP HEALTH DIAGNOSTIC
 // ES3-compatible. Run ONCE in Haiwell Script Editor, not cyclically.
-// Sends a deliberately unauthenticated probe; expected HTTP 401.
-// This verifies HMI -> Edge TCP/8081, JSON.stringify and Ajax callbacks.
-// It deliberately references NO native HMI tags: safe before variable import.
-// It cannot create a historian sample and contains no production token.
+// This GET test requires no native HMI variables and sends no payload.
+// It verifies HMI -> Windows Edge TCP/8081, Common.Ajax and callback data.
 // =====================================================================
 
 function diagnosticLog(message) {
@@ -14,105 +12,97 @@ function diagnosticLog(message) {
     }
 }
 
-function diagnosticResponse(err, res, data) {
+function diagnosticHealthCallback(err, res, data) {
+    var responseData = null;
     var status = "unknown";
-    var body = "";
+    var raw = "";
 
-    try {
-        if (res && typeof res.status !== "undefined") {
-            status = String(res.status);
-        } else if (res && typeof res.statusCode !== "undefined") {
-            status = String(res.statusCode);
-        } else if (res && typeof res.responseCode !== "undefined") {
-            status = String(res.responseCode);
+    // The captured Haiwell Common.Ajax implementation forwards only
+    // options.success to requestUtil. Errors arrive in its first argument.
+    if (typeof res !== "undefined" && res !== null) {
+        try {
+            if (typeof res.status !== "undefined") {
+                status = String(res.status);
+            } else if (typeof res.statusCode !== "undefined") {
+                status = String(res.statusCode);
+            }
+        } catch (statusError) {
         }
-    } catch (statusError) {
     }
 
-    try {
-        if (typeof data !== "undefined" && data !== null) {
-            body = String(data);
-        } else if (res && typeof res.responseText !== "undefined") {
-            body = String(res.responseText);
-        }
-    } catch (bodyError) {
+    if (typeof data !== "undefined" && data !== null) {
+        responseData = data;
+    } else if (typeof res === "string") {
+        responseData = res;
+    } else if (typeof err === "string") {
+        raw = err;
     }
 
     if (err) {
-        diagnosticLog("Ajax callback reported error: " + String(err));
+        diagnosticLog("Common.Ajax callback error: " + String(err));
+        raw = raw || String(err);
     }
 
-    diagnosticLog("Ajax callback received; HTTP status=" + status);
-    if (body !== "") {
-        diagnosticLog("Response body=" + body);
+    if (responseData !== null) {
+        if (typeof responseData === "string") {
+            raw = responseData;
+            try {
+                responseData = JSON.parse(responseData);
+            } catch (parseError) {
+                diagnosticLog("FAIL: Health response is not valid JSON: " + String(parseError));
+                diagnosticLog("Raw response: " + raw);
+                return;
+            }
+        }
     }
 
-    if (status === "401" || body.indexOf("Invalid HMI API token") >= 0) {
-        diagnosticLog("PASS: HMI reached the protected ingest endpoint; no sample was stored.");
-    } else if (status === "403" || body.indexOf("source IP is not allowed") >= 0) {
-        diagnosticLog("FAIL: HMI source IP is not in the ingest allowlist.");
-    } else if (status === "409") {
-        diagnosticLog("FAIL: Edge is not configured for HMI Push mode.");
-    } else if (status === "404") {
-        diagnosticLog("FAIL: ingest path/listener mismatch.");
-    } else if (status === "400") {
-        diagnosticLog("FAIL: Edge rejected diagnostic JSON; inspect response body.");
-    } else if (status === "unknown") {
-        diagnosticLog("CHECK: callback arrived but firmware response status shape is unknown; inspect callback values.");
+    diagnosticLog("Health callback received; HTTP status=" + status);
+
+    if (responseData && responseData.ok === true &&
+        responseData.app === "Automatrix HMI Edge") {
+        diagnosticLog("PASS: Haiwell reached Automatrix HMI Edge /api/health.");
+        diagnosticLog("Edge version=" + String(responseData.version));
+    } else if (raw.indexOf("Status Code:403") >= 0) {
+        diagnosticLog("FAIL: HMI source IP is not authorized for the ingest listener.");
+    } else if (raw.indexOf("Status Code:404") >= 0) {
+        diagnosticLog("FAIL: Health route was not found on this listener.");
+    } else if (raw.indexOf("Status Code:400") >= 0) {
+        diagnosticLog("FAIL: Edge returned HTTP 400 to a body-free GET; inspect URL/method.");
+    } else if (err) {
+        diagnosticLog("FAIL: HTTP health request did not succeed. Review callback error above.");
+    } else {
+        diagnosticLog("CHECK: callback arrived; inspect response fields above.");
+        if (raw !== "") {
+            diagnosticLog("Raw callback data=" + raw);
+        }
     }
 }
 
-function runHmiEdgeConnectivityDiagnostic() {
-    var testJson;
+function runHmiEdgeHealthDiagnostic() {
     var options = {};
-
-    if (typeof JSON === "undefined" || typeof JSON.stringify !== "function") {
-        diagnosticLog("FAIL: JSON.stringify is not available in this Haiwell runtime.");
-        return;
-    }
 
     if (typeof Common === "undefined" || typeof Common.Ajax !== "function") {
         diagnosticLog("FAIL: Common.Ajax is not available in this script context.");
         return;
     }
 
-    try {
-        testJson = JSON.stringify({
-            site: "HMI-EDGE-DIAGNOSTIC",
-            source: "Haiwell-HMI",
-            timestamp: new Date().getTime(),
-            event_id: "diagnostic-no-auth-" + String(new Date().getTime()),
-            quality: "partial",
-            values: {}
-        });
-    } catch (jsonError) {
-        diagnosticLog("FAIL: JSON.stringify threw an exception: " + String(jsonError));
-        return;
-    }
-
-    if (typeof testJson !== "string" || testJson.length < 2) {
-        diagnosticLog("FAIL: JSON.stringify did not return a JSON string.");
-        return;
-    }
-
-    diagnosticLog("JSON.stringify PASS; no native tags required; sending one unauthenticated probe to Edge.");
-
-    options.method = "post";
-    options.url = "http://192.168.100.189:8081/api/ingest";
+    options.method = "get";
+    options.url = "http://192.168.100.189:8081/api/health";
     options.headers = {
         "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Accept-Encoding": "identity",
+        "User-Agent": "HaiwellHMI/3.x HMI-Edge-Diagnostic"
     };
-    options.data = testJson;
-    options.success = diagnosticResponse;
-    options.error = diagnosticResponse;
+    options.success = diagnosticHealthCallback;
+
+    diagnosticLog("Sending body-free GET /api/health to 192.168.100.189:8081.");
 
     try {
         Common.Ajax(options);
-        diagnosticLog("Common.Ajax dispatched. Expected response: HTTP 401 (invalid/missing token).");
+        diagnosticLog("Common.Ajax GET dispatched; expected HTTP 200.");
     } catch (ajaxError) {
         diagnosticLog("FAIL: Common.Ajax threw an exception: " + String(ajaxError));
     }
 }
 
-runHmiEdgeConnectivityDiagnostic();
+runHmiEdgeHealthDiagnostic();
