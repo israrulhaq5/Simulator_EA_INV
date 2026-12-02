@@ -15,9 +15,9 @@
 **Last reconciled:** 2026-12-02  
 **Status:** Windows deployment installed and host-side acceptance verified. HMI AIO test-variable reading and local payload generation are verified; authenticated field ingestion and firewall enforcement remain pending.
 
-## Latest working handoff — 2026-12-02 15:09 PKT
+## Latest working handoff — 2026-12-02
 
-See [WORKING-STATE.md](WORKING-STATE.md) for the concise, current handoff, exact-head CI evidence, Drive artifact snapshot, preservation boundaries and ordered remaining field gates.
+See [WORKING-STATE.md](WORKING-STATE.md) for the concise, current handoff, exact-head CI evidence, Drive artifact snapshot, preservation boundaries and ordered remaining field gates. Latest exact-head backend and Chromium acceptance both PASS on commit `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`: [Backend 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371), [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302).
 
 **Current status:** software implementation and exact-head Mac CI/browser acceptance PASS. Owner-side test-variable read and JSON payload generation PASS. Mac Chrome and Haiwell WebView dashboard rendering PASS. Native project compile confirmation, actual production variable map and first authenticated real sample remain pending. Both production push gates remain false.
 
