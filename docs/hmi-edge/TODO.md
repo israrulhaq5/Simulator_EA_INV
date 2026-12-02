@@ -40,7 +40,9 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 
 - [x] Identify the MacBook browser source IP as 192.168.100.75 using the self-hosted Mac runner's routed connection to 192.168.100.189:8082.
 - [x] Add an exact-IP authorization helper that changes only the read-only WebView allowlist and TCP/8082 firewall rule, preserving the HMI .139 and loopback.
-- [ ] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75 on the Windows host and verify HTTP 200 from the Mac Chrome browser.
+- [x] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75; Windows reports `HMI EDGE WEBVIEW ACCESS: PASS`.
+- [x] Confirm Mac Chrome dashboard loads at .189:8082 (owner screenshot).
+- [x] Confirm the Haiwell HMI .139 WebView loads the same dashboard (owner screenshot).
 - [ ] Confirm dashboard navigation, trends, analytics and CSV export from the user's Chrome session.
 
 ## P0 — security gates before relying on the LAN listeners
@@ -60,8 +62,10 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Keep INVERTER_MAPPING_CONFIRMED=false while Inv_Mov scales remain provisional.
 - [x] Keep ENERGY_MAPPING_CONFIRMED=false while native Energy64Bit export and one-analyzer routing are incorrect/unverified.
 - [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
-- [ ] Verify _commStatus semantics and Common.Ajax(options) callbacks on installed Haiwell firmware.
-- [ ] Open http://192.168.100.189:8082/ from the actual HMI 192.168.100.139 and confirm rendering/refresh.
+- [x] Confirm dashboard rendering from the actual HMI 192.168.100.139; screenshot received 2026-12-02.
+- [x] Add one-shot no-token diagnostic `hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js` (expected 401, no sample write).
+- [ ] Run the one-shot diagnostic once and verify JSON.stringify, Common.Ajax callbacks and expected HTTP 401 in Haiwell logs.
+- [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before setting ENERGY_MAPPING_CONFIRMED=true.
