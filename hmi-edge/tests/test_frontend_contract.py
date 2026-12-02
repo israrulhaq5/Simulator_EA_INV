@@ -250,6 +250,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("8081 is POST-only ingest", diagnostic)
         self.assertIn("options.success = diagnosticHealthCallback", diagnostic)
         self.assertIn("responseData.ok === true", diagnostic)
+        self.assertIn("Status Code:\\s*", diagnostic)
         self.assertNotIn("options.data", diagnostic)
         self.assertNotIn("options.error", diagnostic)
         self.assertNotIn("/api/ingest", diagnostic)
