@@ -233,6 +233,20 @@ pass('Haiwell error-string HTTP status prevents retrying authentication failures
   assert.equal(retry.requests.length, 2);
 });
 
+pass('HTTP 408 and 429 status strings remain retryable', () => {
+  [408, 429].forEach((status) => {
+    const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+    runtime.requests[0].success(null, { status: String(status) }, { ok: false });
+    assert.equal(runtime.requests.length, 2);
+  });
+});
+
+pass('HTTP 400 error-string validation failures are not retried', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+  runtime.requests[0].success('Status Code: 400 Bad Request', null, null);
+  assert.equal(runtime.requests.length, 1);
+});
+
 pass('retry limit is initial request plus two retries', () => {
   const runtime = makeRuntime({ enabled: true, snapshot: sample() });
   runtime.requests[0].success(new Error('offline'), null, null);
