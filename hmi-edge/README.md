@@ -63,7 +63,10 @@ The deployed application is in HMI Push mode and waits for the first real HMI pa
 ## Haiwell integration
 
 Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)  
+One-shot no-token connectivity probe: [web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js)  
 Mapping reference: [docs/HAIWELL-TAG-MAPPING.md](docs/HAIWELL-TAG-MAPPING.md)
+
+The connectivity probe is run once from Haiwell Script Editor (never cyclically). It sends an intentionally unauthenticated, empty diagnostic payload to TCP/8081; expected HTTP 401 confirms the source IP, endpoint, JSON serialization and callback path while token enforcement prevents any historian sample from being stored.
 
 The template uses the Haiwell Common.Ajax(options) signature and matches the native PV-DG groups CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA. It handles one- and two-analyzer routing, gates each source by communication/validity state, and keeps inverter values disabled until provisional scale factors are verified. It performs no meter writes, inverter control or HMI variable writes.
 
@@ -92,7 +95,7 @@ Startup supervisor: [deploy/Start-Windows-HMI-Edge.ps1](deploy/Start-Windows-HMI
 
 Run the installer from an elevated PowerShell session on the target PC, or use the approved Mac-to-Windows SSH workflow. The installer pins a tested source release, runs Python compilation and tests before installation, preserves the Data directory, repairs persistent file ACLs safely, configures the three listeners and scoped Firewall rules, registers the startup/restart task, and checks WebView read-only behavior, ingest authentication, SQLite integrity and existing Simulator listener reachability.
 
-The live Windows installation was verified on 2026-12-01. The actual Haiwell HMI WebView and first real HMI payload are still field-acceptance gates. See the project context, development plan, live TODO and acceptance record.
+The live Windows installation was verified on 2026-12-01. On 2026-12-02, the owner confirmed Mac Chrome access from 192.168.100.75 and actual Haiwell WebView rendering from .139; both dashboards still display waiting / zero samples. The first real HMI payload remains a field-acceptance gate. Run the one-shot connectivity diagnostic before configuring the private token and enabling cyclic push. See the project context, development plan, live TODO and acceptance record.
 
 ## Safety and separation
 
