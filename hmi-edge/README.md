@@ -101,10 +101,11 @@ Requirements: Python 3.9+; the application uses the Python standard library.
 
 Local demo defaults to loopback port 8080. The Modbus bench uses its own local simulator/port. Do not run the local default listener on the Windows Simulator host where port 8080 is already occupied; use an isolated machine or set the local admin port explicitly.
 
-Latest exact-head self-hosted Mac runs passed on commit `a587b113559f21203ada0f8ae01328ff1e2969c8`:
-- [HMI AIO exact-head browser acceptance — 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018)
-- [HMI AIO exact-head Simulator Backend CI — 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044)
-- [Chromium evidence artifact — 15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481)
+Latest self-hosted Mac verification:
+- [HMI AIO Chromium browser acceptance — 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`.
+- [Simulator Backend CI — 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on documentation head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`.
+- [Chromium evidence artifact — 15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
+- Backend workflow confirms 33/33 HMI Edge Python tests, frontend production build and the 21-case Haiwell ES3/runtime matrix PASS. The matrix includes status fields returned in Haiwell error objects.
 
 ## Windows installation and upgrade
 
@@ -128,7 +129,7 @@ The live Windows installation was verified on 2026-12-01. On 2026-12-02, the own
 - Never commit or share the Haiwell LAN access password; verify it is non-empty locally before remote/LAN access.
 
 
-HMI AIO generic integration v1.0 and the callback hardening are committed on `orange-pi/sqlite` at exact-head `a587b113559f21203ada0f8ae01328ff1e2969c8`. Exact-head self-hosted Mac backend CI [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and Chromium browser acceptance [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) both PASS. The automated runtime matrix covers payload shape, callback status strings, missing/partial values, explicit zero, UTF-8 framing, retry bounds, duplicate acknowledgements and byte-identical downloadable script. This is software acceptance only: native project compile confirmation, production variable binding and first authenticated real sample remain field gates.
+HMI AIO generic integration v1.0 and callback hardening are committed on `orange-pi/sqlite` at code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`. Backend CI [46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) and Chromium browser acceptance [46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) both PASS; see the links above for the exact tested commits. The 21-case runtime matrix covers payload shape, callback status strings and objects, missing/partial values, explicit zero, UTF-8 framing, retry bounds, duplicate acknowledgements and byte-identical downloadable script. This is software acceptance only: native project compile confirmation, production variable binding and first authenticated real sample remain field gates.
 
 
 ### Actual Haiwell transport test — 2026-12-02

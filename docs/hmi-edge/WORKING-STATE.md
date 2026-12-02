@@ -1,9 +1,10 @@
 # HMI Edge — Current Working State
 
-**Last reconciled:** 2026-12-02 15:09 PKT  
+**Last reconciled:** 2026-12-02  
 **Repository:** https://github.com/israrulhaq5/Simulator_EA_INV  
 **Branch:** `orange-pi/sqlite`  
-**Verified exact-head commit:** `a587b113559f21203ada0f8ae01328ff1e2969c8`  
+**Latest code commit:** `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`  
+**Latest documentation/branch head at verification:** `ee077c1c9e6260ea8cef8a558d6da810c0107a95`  
 **Tracking issue:** [#48 — HMI AIO Edge integration](https://github.com/israrulhaq5/Simulator_EA_INV/issues/48)
 
 This is the concise current handoff. For historical design decisions, read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md); for the full checklist, read [TODO.md](TODO.md); for sequencing, read [PLAN.md](PLAN.md).
@@ -18,13 +19,13 @@ This is the concise current handoff. For historical design decisions, read [PROJ
 | Versioned contract | Contract v1.0 uses deployed Edge `values` field; no backend/database migration | PASS |
 | Payload safety | Missing values omitted; explicit zero preserved; partial quality; bounded 64 KiB body | PASS |
 | Transport | Haiwell `Common.Ajax(options)`, raw JSON, UTF-8 byte Content-Length, Connection close, private X-API-Key header | PASS |
-| Callback handling | Status parsed from response objects or Haiwell error strings; 401/400 terminal; 408/429/5xx retryable within bound | PASS |
+| Callback handling | Status parsed from response objects, Haiwell error objects and error strings; 400/401 terminal; 408/429/5xx retryable within bound | PASS |
 | Duplicate/retry safety | Retries reuse same event ID/body; duplicate acknowledgement terminal | PASS |
 | Script distribution | Active web script and dashboard download copy have identical blob SHA | PASS |
 | Python HMI Edge tests | 33/33 | PASS |
 | Haiwell ES3/runtime matrix | Includes download-copy parity and status-string cases | PASS |
-| Backend/frontend Mac CI | [Run 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) on exact HEAD | PASS |
-| Chromium browser acceptance | [Run 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) on exact HEAD; evidence artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481) | PASS |
+| Backend/frontend Mac CI | [Run 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on documentation/branch head `ee077c1c9e6260ea8cef8a558d6da810c0107a95` | PASS |
+| Chromium browser acceptance | [Run 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; evidence artifact [15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716) | PASS |
 | Windows host and dashboard | Host-side installation/persistence checks recorded; Mac Chrome and Haiwell WebView rendering reported by owner | PASS, as reported |
 | HMI AIO test variable | `EDGE_TEST.TestValue` read; changes reflected in logs and JSON generation (262–263 bytes) | TEST PROBE PASS |
 | Native HMI AIO project compile | Drive contains updated `.hwdev` and `.hwrun` artifacts; no compiler log/result independently inspected | NOT YET ACCEPTED |
@@ -43,11 +44,12 @@ This is the concise current handoff. For historical design decisions, read [PROJ
 
 ## Exact-head CI evidence
 
-Both workflows below ran against `a587b113559f21203ada0f8ae01328ff1e2969c8` on the self-hosted macOS ARM64 runner:
+Latest self-hosted macOS ARM64 verification:
 
-- [Simulator Backend CI — 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044): PASS. Backend lint/regression tests, frontend production build, HMI Edge shell/Python checks, 33 Python tests and Haiwell ES3/runtime matrix passed.
-- [HMI Edge Chromium browser acceptance — 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018): PASS. LAN route diagnosis, isolated Playwright setup, Chromium acceptance, evidence upload and cleanup passed.
-- Browser evidence artifact: [hmi-edge-browser-a587b113559f21203ada0f8ae01328ff1e2969c8-1](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+- [Simulator Backend CI — 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053): PASS on documentation/branch head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`. Backend lint/regression tests, frontend production build, HMI Edge shell/Python checks, 33 Python tests and the generic Haiwell ES3/runtime matrix passed.
+- [HMI Edge Chromium browser acceptance — 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960): PASS on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`. LAN route diagnosis, isolated Playwright setup, Chromium acceptance, evidence upload and cleanup passed.
+- Browser evidence artifact: [hmi-edge-browser-f6b515983412f62ce8fa47abd9fa261c2ac5cf4a-1](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
+- The 21-case generic ES3/runtime matrix includes status extraction from Haiwell error objects as well as response objects/error strings.
 
 ## Windows deployment and network boundaries
 
@@ -103,7 +105,7 @@ The files were inspected only as opaque binary artifacts; their internal project
 
 ## Work completed in this continuation
 
-- Fixed HTTP status parsing for Haiwell callbacks that provide status in an error string.
+- Fixed HTTP status parsing for Haiwell callbacks that provide status in an error string or an error object (`status` / `statusCode`).
 - Added terminal rejection logging so HTTP 400/401 failures are visible without retrying.
 - Added regression tests for 401/400 terminal handling and 408/429/503 retry handling.
 - Synchronized active and downloadable integration scripts byte-for-byte and enforced parity in tests.

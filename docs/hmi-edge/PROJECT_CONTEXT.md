@@ -69,7 +69,7 @@ Active script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js. Its dashboard download 
 - Native mapping is isolated in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); it returns null until the actual HMI AIO variable map is supplied.
 - Push and mapping gates default false. Missing values are omitted; missing metrics downgrade good to partial; explicit numeric zero remains valid.
 - Owner-side runtime probe confirmed reads of `EDGE_TEST.TestValue` (65.76, 369.25 and 7452.55) and local JSON payload generation (262–263 bytes). This is a test probe, not the final production variable map; no POST was sent.
-- Common.Ajax uses raw JSON, UTF-8 byte Content-Length, Connection close and X-API-Key. Bounded retries reuse the same event ID/body; HTTP status parsing also handles Haiwell error-string callbacks.
+- Common.Ajax uses raw JSON, UTF-8 byte Content-Length, Connection close and X-API-Key. Bounded retries reuse the same event ID/body; HTTP status parsing also handles Haiwell error-string and error-object callbacks.
 - PR #44 Windows installer/ACL/HTTP fixes are preserved. PR #46's PV-DG adapter is historical only.
 - No Windows runtime/config/token/database, Simulator listener, native project or Historian feature was changed.
 
@@ -132,13 +132,13 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 
 ### HMI AIO generic integration — latest exact-head software acceptance
 
-- Verified source head: `a587b113559f21203ada0f8ae01328ff1e2969c8` on `orange-pi/sqlite`.
-- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044).
-- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
-- Python HMI Edge suite: 33/33 tests PASS; generic Haiwell ES3/runtime matrix PASS; frontend production build PASS.
-- Browser evidence artifact: [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+- HMI Edge code head: `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`; documentation/branch head at final backend verification: `ee077c1c9e6260ea8cef8a558d6da810c0107a95`.
+- [Simulator Backend CI — self-hosted Mac ARM64 — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on the documentation/branch head.
+- [HMI Edge Chromium browser acceptance — self-hosted Mac — PASS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on the latest HMI Edge code head.
+- Python HMI Edge suite: 33/33 tests PASS; 21-case generic Haiwell ES3/runtime matrix PASS; frontend production build PASS.
+- Browser evidence artifact: [15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
 - Active web script and dashboard download copy have identical blob SHA `ad7f4379dbd5dc534b6a167a7b5e6927fc7bb700`.
-- Additional callback tests cover HTTP 401/400 terminal handling and HTTP 408/429/503 retry behavior when Haiwell returns the status in an error string.
+- Additional callback tests cover HTTP 401/400 terminal handling and HTTP 408/429/503 retry behavior when Haiwell returns the status in an error string or error object.
 - The blank native HMI AIO project is not compiled by Mac CI.
 
 ### Remaining field/security gates

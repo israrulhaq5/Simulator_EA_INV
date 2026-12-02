@@ -28,10 +28,10 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] Isolate native binding in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default adapter returns null and references no undefined native variables.
 - [x] Preserve private token handling, 64 KiB payload cap, UTF-8 byte Content-Length, event dedupe/retry and partial/no-zero safeguards.
 - [x] Add deterministic ES3/runtime tests for payload shape, callbacks, missing/partial values, explicit zero, retry bounds, duplicate acknowledgement, request framing and legacy-tag absence.
-- [x] Correct HTTP status extraction for Haiwell error-string callbacks; HTTP 400/401 are terminal, while 408/429/5xx remain retryable within the bound.
+- [x] Correct HTTP status extraction for Haiwell error-string and error-object callbacks; HTTP 400/401 are terminal, while 408/429/5xx remain retryable within the bound.
 - [x] Log terminal HTTP rejection outcomes without logging the token, payload or raw response.
 - [x] Synchronize the downloadable docs script with the active web script and enforce byte-for-byte equality in regression tests.
-- [x] Run exact-head self-hosted Mac tests and Chromium browser acceptance on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend CI 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), both PASS. Browser evidence artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481).
+- [x] Run exact-head self-hosted Mac tests and Chromium browser acceptance: [Backend CI 46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) PASS on documentation head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`; [Browser 46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) PASS on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`. Browser evidence artifact [15594840716](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960/artifacts/15594840716).
 - [x] Owner-side test binding `EDGE_TEST.TestValue` was read on the Haiwell runtime; manual value changes were reflected in adapter logs and JSON payload generation (262–263 bytes). This is not a production mapping.
 - [ ] Obtain owner-confirmed native HMI AIO compile result/log for the current project revision. Drive metadata shows `.hwdev` and `.hwrun` artifacts modified at 14:29 PKT, but artifact presence alone is not accepted as compiler proof.
 - [ ] Confirm the actual production variable map and bind only those real tags in `HMI_AIO_NATIVE_ADAPTER.readSnapshot()`.
@@ -134,6 +134,6 @@ Host-side software, WebView reachability and exact-head Mac CI/browser acceptanc
 - Active generic script and dashboard download copy are byte-identical; regression test enforces parity.
 - Contract documentation: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
 - Automated implementation checks: hmi-edge/tests/haiwell_integration.test.cjs and frontend contract tests.
-- Exact-head self-hosted Mac CI and Chromium browser acceptance PASS on `a587b113559f21203ada0f8ae01328ff1e2969c8`: backend run [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044), browser run [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
+- Exact-head self-hosted Mac CI and Chromium browser acceptance PASS: backend run [46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) on docs head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`, browser run [46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) on code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`.
 - Owner-side test variable read and JSON payload construction are verified; this is not production tag mapping.
 - Native compile confirmation, production tag binding, first authenticated real payload and cyclic-task approval remain open acceptance gates.

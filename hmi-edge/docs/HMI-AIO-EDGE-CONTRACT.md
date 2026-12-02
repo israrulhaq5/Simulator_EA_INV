@@ -67,7 +67,7 @@ The request format follows the verified Haiwell Common.Ajax callback/option shap
 
 ## Retry and duplicate behavior
 
-- Transient callback errors, HTTP 408/429 and HTTP 5xx responses are retried at most twice after the initial attempt.
+- Transient callback errors, HTTP 408/429 and HTTP 5xx responses are retried at most twice after the initial attempt. HTTP status is parsed from response objects, error objects (`status`/`statusCode`) and Haiwell error strings.
 - Authentication/validation failures such as HTTP 401 are not retried.
 - Every retry reuses the exact serialized body and original event_id.
 - Edge deduplication acknowledges an already accepted event as duplicate=true; that acknowledgement is terminal and is not retried.
@@ -87,7 +87,7 @@ Do not add old PV-DG variables to HMI AIO. Do not enable the push/mapping flags 
 - The actual Haiwell runtime has read the test variable EDGE_TEST.TestValue; changing test values appeared in the adapter log and local JSON payload construction (262–263 bytes). This is a test probe, not the production variable map.
 - Actual Haiwell GET /api/health on port 8082 returned HTTP 200.
 - The one-shot tokenless JSON POST to port 8081 returned HTTP 401 after Edge parsed the JSON body and rejected the missing API token. It contained no measurements and created no sample.
-- Exact-head self-hosted Mac Backend CI [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and Chromium browser acceptance [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) PASS on a587b113559f21203ada0f8ae01328ff1e2969c8.
+- Exact-head self-hosted Mac Backend CI [46861482053](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861482053) PASS on documentation head `ee077c1c9e6260ea8cef8a558d6da810c0107a95`; Chromium browser acceptance [46861048960](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46861048960) PASS on HMI Edge code head `f6b515983412f62ce8fa47abd9fa261c2ac5cf4a`.
 - The native Drive folder now contains updated .hwdev and .hwrun artifacts, but their presence is not accepted as compiler evidence without the Haiwell compile result/log.
 
 No authenticated production POST has been accepted. Keep both production gates false until native compile, actual production tag binding and a manually triggered authenticated real sample are verified and the owner approves.
