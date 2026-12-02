@@ -16,11 +16,11 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 
 ## P0 — ACTIVE: HMI AIO Edge integration
 
-- [ ] Publish a stable project-neutral JSON contract for site/source/timestamp/event_id/quality/metrics.
-- [ ] Deliver a new ES3-compatible HMI AIO script with no references to old PV-DG tags.
-- [ ] Keep native variable reads in an isolated adapter section and bind only after the owner provides the actual HMI AIO variable map.
+- [x] Publish versioned contract v1.0 for site/source/timestamp/event_id/quality and keyed numeric metrics (deployed API field: values).
+- [x] Deliver generic ES3 HMI AIO script; active script contains no PV-DG tag references.
+- [x] Isolate native reads in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default returns null and binds no undefined variables.
 - [ ] Preserve Common.Ajax(options), explicit UTF-8 Content-Length, token header, payload limit, retry/deduplication and safe error handling.
-- [ ] Add tests for syntax, callback success/error paths, empty/missing values, partial quality, no-zero substitution, payload framing and legacy-tag absence.
+- [x] Add deterministic tests for ES3 profile, callbacks, missing/partial values, explicit zero, payload framing, retry bounds, duplicates and legacy-tag absence.
 - [ ] Run exact-head self-hosted Mac CI and browser acceptance.
 - [ ] Provide the owner with the exact updated script link and the short local import/compile steps.
 - [ ] Owner imports the new script into HMI AIO and compiles it locally.
@@ -148,3 +148,10 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 
 
 Current field gate: transport/body parsing is accepted, but no authenticated production sample has been accepted. The next work is to import/verify the native tag groups used by the template (CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6, INV_DATA), inspect live EM500 values/units and communication state, configure the private token only in the native HMI project, then obtain owner approval before enabling HMI_MAPPING_CONFIRMED. Keep inverter and energy mapping gates false until their separate scale/routing fixes are accepted.
+
+## Implementation evidence — 2026-12-02
+
+- Generic script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js (matching dashboard copy in hmi-edge/docs/).
+- Contract: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
+- Exact-head Mac CI and browser acceptance: pending run for the implementation commit.
+- Owner-side compile and first authenticated real HMI AIO sample remain pending; cyclic push remains disabled.

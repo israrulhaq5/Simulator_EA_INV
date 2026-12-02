@@ -1,4 +1,6 @@
-# Haiwell → HMI Edge mapping (read-only)
+# LEGACY REFERENCE ONLY — PV-DG Haiwell → HMI Edge mapping
+
+> **Important:** This document records the old PV-DG project's native tag model. It is retained for historical audit only. Do not use this mapping in the blank HMI AIO project, do not paste its adapter into HMI AIO, and do not create legacy tags to satisfy it. The active HMI AIO contract is [HMI-AIO-EDGE-CONTRACT.md](HMI-AIO-EDGE-CONTRACT.md).
 
 ## Source of truth
 

@@ -41,9 +41,15 @@ class FrontendContractTests(unittest.TestCase):
         html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
         self.assertEqual(public_script, documented_script)
         self.assertIn('href="/HAIWELL_AJAX_INTEGRATION.js"', html)
-        self.assertIn("Common.Ajax(options)", public_script.decode("utf-8"))
-        self.assertIn("HMI_MAPPING_CONFIRMED = false", public_script.decode("utf-8"))
-        self.assertIn("http://192.168.100.189:8081/api/ingest", public_script.decode("utf-8"))
+        script = public_script.decode("utf-8")
+        self.assertIn("Common.Ajax(options)", script)
+        self.assertIn("EDGE_PUSH_ENABLED = false", script)
+        self.assertIn("EDGE_MAPPING_CONFIRMED = false", script)
+        self.assertIn("HMI_AIO_NATIVE_ADAPTER", script)
+        self.assertIn('payload.schema_version = "1.0"', script)
+        self.assertIn("http://192.168.100.189:8081/api/ingest", script)
+        self.assertNotRegex(script, r"\$(?:CONFIG|Wapda|Gen|GRID|GEN|INV\d|INV_DATA)")
+        self.assertNotRegex(script, r"\b(?:TARIFF_STATUS|GEN1_STS|GRID_STS)\b")
 
     def test_windows_host_deployment_isolated_from_simulator(self):
         installer = (ROOT / "deploy" / "Install-Windows-HMI-Edge.ps1").read_text(encoding="utf-8")

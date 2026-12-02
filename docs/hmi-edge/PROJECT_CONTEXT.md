@@ -53,6 +53,19 @@ Production mode is hmi_push. Demo and Modbus TCP modes remain useful for isolate
 - Health/status/history/analytics APIs and stale-data handling.
 - Read-only HMI WebView listener separate from administration and ingestion.
 
+
+## HMI AIO generic Edge contract — implementation handoff
+
+Active script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js. Its dashboard download copy in hmi-edge/docs/ is byte-identical. Contract: [HMI-AIO-EDGE-CONTRACT.md](../../hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md).
+
+- Payload version 1.0: site, source, Unix-millisecond timestamp, event_id, quality and keyed values metrics (finite numeric value, unit, label).
+- The deployed Edge v2 endpoint expects the field name values; this is the keyed metrics map and preserves compatibility without backend/database migration.
+- Native mapping is isolated in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); it returns null until the actual HMI AIO variable map is supplied.
+- Push and mapping gates default false. Missing values are omitted; missing metrics downgrade good to partial; explicit numeric zero remains valid.
+- Common.Ajax uses raw JSON, UTF-8 byte Content-Length, Connection close and X-API-Key. Bounded retries reuse the same event ID/body.
+- PR #44 Windows installer/ACL/HTTP fixes are preserved. PR #46's PV-DG adapter is historical only.
+- No Windows runtime/config/token/database, Simulator listener, native project or Historian feature was changed.
+
 ## Network topology
 
 | Service | Bind / address | Port | Access |

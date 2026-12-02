@@ -72,6 +72,21 @@ The template uses the Haiwell Common.Ajax(options) signature and matches the nat
 
 HMI_MAPPING_CONFIRMED=false remains the global safe default and the token is a placeholder in the repository template. After live EM500 values/units and the Common.Ajax callback are verified, enable this flag only with owner approval. INVERTER_MAPPING_CONFIRMED=false is a separate gate because the native Inv_Mov scale profiles are explicitly provisional; do not enable it until each inverter model and scale is confirmed. ENERGY_MAPPING_CONFIRMED=false is a third gate because native Energy64Bit currently writes export counters as zero and does not route one-analyzer GEN energy correctly; do not enable it until routing, 64-bit word order and scale are verified. Configure the private token only in the native HMI environment. Do not enable an illustrative Modbus map for real equipment.
 
+
+## HMI AIO integration (contract v1.0)
+
+The active [Haiwell ES3 integration script](web/HAIWELL_AJAX_INTEGRATION.js) sends a versioned snapshot to the existing authenticated HMI Push endpoint using the verified Common.Ajax(options) transport.
+
+- Contract and local import steps: [HMI AIO Edge contract](docs/HMI-AIO-EDGE-CONTRACT.md).
+- Native binding is isolated in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); it intentionally returns null until the real HMI AIO variable map is supplied.
+- EDGE_PUSH_ENABLED and EDGE_MAPPING_CONFIRMED both default to false. No native tags are assumed and the default template sends no sample.
+- The deployed API's values object is the keyed metrics map. Each metric has a finite numeric value, unit and optional label.
+- Missing values are omitted and downgrade good quality to partial; explicit measured zero is preserved.
+- Retries are bounded and reuse the exact event ID/body so Edge deduplication remains effective.
+- The old PV-DG tag map is historical reference only and must not be copied into blank HMI AIO.
+
+Windows installation, token, SQLite data and existing Simulator listeners are unchanged. Local Haiwell compile and first authenticated real sample remain owner-side acceptance gates.
+
 ## Local development and tests
 
 Requirements: Python 3.9+; the application uses the Python standard library.

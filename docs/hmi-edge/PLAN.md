@@ -22,11 +22,11 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 
 ## Active Phase — HMI AIO Edge integration
 
-- [ ] Define and document a stable, project-neutral Edge JSON payload contract (site, source, timestamp, event ID, quality and named metrics with value/unit).
+- [x] Define contract v1.0: site/source/Unix-ms timestamp/event_id/quality plus keyed values metrics with finite numeric value, unit and label; retain deployed Edge v2 field name for compatibility.
 - [ ] Produce a clean HMI AIO Script Task template that uses only the verified `Common.Ajax(options)` transport and contains no references to PV-DG-only tags.
-- [ ] Keep native tag binding isolated in a clearly marked adapter section; do not reference variables until the owner supplies/creates the HMI AIO variable map.
-- [ ] Preserve token, payload-size, UTF-8 Content-Length, duplicate/retry and partial/stale-data safeguards.
-- [ ] Add ES3 syntax/runtime tests proving the generic transport has no unresolved legacy variable references and cannot turn missing sources into false zero values.
+- [x] Isolate native binding in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default adapter returns null and references no undefined native variables.
+- [x] Preserve private token handling, 64 KiB payload cap, UTF-8 byte Content-Length, event dedupe/retry and partial/no-zero safeguards.
+- [x] Add deterministic ES3/runtime tests for payload shape, callbacks, missing/partial values, explicit zero, retry bounds, duplicate acknowledgement, request framing and legacy-tag absence.
 - [ ] Run exact-head self-hosted Mac tests and browser acceptance; publish the updated script and one-click/local import instructions.
 - [ ] Owner imports the delivered script into HMI AIO, binds only the actual local variable names, compiles and supplies the compile/runtime result.
 - [ ] Verify one authenticated real HMI AIO sample reaches Edge and appears on the live dashboard. Keep cyclic production push disabled until this passes.
@@ -120,3 +120,11 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 ## Release gate
 
 Host-side software and Windows deployment are complete only to the level of the verified checks above. Field acceptance is not complete until the real Haiwell panel opens the WebView and sends a verified first payload. Firewall enforcement and runtime-identity hardening remain explicit security gates.
+
+## HMI AIO coding delivery — 2026-12-02
+
+- Active generic script and dashboard download copy are byte-identical.
+- Contract documentation: hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md.
+- Automated implementation checks: hmi-edge/tests/haiwell_integration.test.cjs and frontend contract tests.
+- Exact-head self-hosted Mac CI and Chromium browser acceptance are mandatory before the coding phase is marked complete.
+- Owner-side Haiwell compile, actual native variable binding, first authenticated real payload and cyclic-task approval remain open acceptance gates.

@@ -10,208 +10,229 @@ const source = fs.readFileSync(
   'utf8'
 );
 
-function meter(power, energy) {
-  return {
-    V12: 400, V23: 401, V31: 399,
-    A1: 10, A2: 11, A3: 12,
-    P1: power / 3, P2: power / 3, P3: power / 3, PT: power,
-    Q1: 1, Q2: 1, Q3: 1, QT: 3,
-    PF1: 0.98, PF2: 0.98, PF3: 0.98, PFT: 0.98,
-    HZ: 50, Grid_IMP: energy, Grid_EXP: energy / 10
-  };
-}
-
-function fixture() {
-  const config = {
-    ANALYZER: 1, GRID_STS: 1, GEN1_STS: 1,
-    INV1_STS: 0, INV2_STS: 0, INV3_STS: 0,
-    INV4_STS: 0, INV5_STS: 0, INV6_STS: 0
-  };
-  const inverterData = {};
-  const inverterGroups = {};
-  for (let i = 1; i <= 6; i += 1) {
-    inverterGroups['$INV' + i] = { _commStatus: 1 };
-    inverterData['INV' + i + '_Data_Valid'] = 1;
-    inverterData['INV' + i + '_P'] = i * 10;
-    inverterData['INV' + i + '_PF'] = 0.98;
-    inverterData['INV' + i + '_HZ'] = 50;
-    inverterData['INV' + i + '_DY'] = i * 1.5;
-    inverterData['INV' + i + '_TY'] = i * 100;
-  }
-  return {
-    $CONFIG: config,
-    $Wapda: { _commStatus: 1, TARIFF_STATUS: 0 },
-    $Gen: { _commStatus: 1 },
-    $GRID: meter(120, 1200),
-    $GEN: meter(80, 800),
-    $INV_DATA: inverterData,
-    ...inverterGroups
-  };
-}
-
-function run(input, inverterConfirmed, useSafeDefaults) {
-  let captured = null;
+function makeRuntime(options = {}) {
+  const requests = [];
+  const logs = [];
   let runnable = source;
-  if (!useSafeDefaults) {
+  if (options.enabled) {
     runnable = runnable
-      .replace('var HMI_MAPPING_CONFIRMED = false;', 'var HMI_MAPPING_CONFIRMED = true;')
+      .replace('var EDGE_PUSH_ENABLED = false;', 'var EDGE_PUSH_ENABLED = true;')
+      .replace('var EDGE_MAPPING_CONFIRMED = false;', 'var EDGE_MAPPING_CONFIRMED = true;')
       .replace(
-        'var INVERTER_MAPPING_CONFIRMED = false;',
-        'var INVERTER_MAPPING_CONFIRMED = ' + (inverterConfirmed ? 'true' : 'false') + ';'
+        'var EDGE_API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";',
+        'var EDGE_API_TOKEN = "unit-test-token-0123456789";'
       )
       .replace(
-        'var API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";',
-        'var API_TOKEN = "unit-test-token-0123456789";'
+        'readSnapshot: function () {\n        return null;\n    }',
+        'readSnapshot: function () {\n        return HMI_AIO_TEST_SNAPSHOT;\n    }'
       );
   }
-  const sandbox = Object.assign({}, input, {
-    Common: {
-      logger: { log() {} },
-      Ajax(options) { captured = options; }
-    }
-  });
-  vm.runInNewContext(runnable, sandbox, { timeout: 1000 });
-  if (!captured) return null;
-  return { request: captured, payload: JSON.parse(captured.data) };
-}
-
-function setEnabledInverters(input, indexes) {
-  for (const index of indexes) {
-    input.$CONFIG['INV' + index + '_STS'] = 1;
+  if (options.adapterThrows) {
+    runnable = runnable.replace(
+      'readSnapshot: function () {\n        return HMI_AIO_TEST_SNAPSHOT;\n    }',
+      'readSnapshot: function () {\n        throw new Error("test adapter error");\n    }'
+    );
   }
+  if (options.maxBytes) {
+    runnable = runnable.replace(
+      'var EDGE_MAX_PAYLOAD_BYTES = 65536;',
+      'var EDGE_MAX_PAYLOAD_BYTES = ' + String(options.maxBytes) + ';'
+    );
+  }
+  const sandbox = {
+    HMI_AIO_TEST_SNAPSHOT: options.snapshot || null,
+    Common: {
+      logger: { log(...args) { logs.push(args.map(String).join(' ')); } },
+      Ajax(request) { requests.push(request); }
+    }
+  };
+  vm.runInNewContext(runnable, sandbox, { timeout: 1000 });
+  return { sandbox, requests, logs };
 }
 
-function test(name, fn) {
+function sample(overrides = {}) {
+  return Object.assign({
+    site: 'Plant A',
+    source: 'Haiwell-HMI-AIO',
+    timestamp: 1796200000000,
+    quality: 'good',
+    metrics: [
+      { key: 'active_power', value: 12.5, unit: 'kW', label: 'Active power' },
+      { key: 'line_voltage', value: 400.2, unit: 'V', label: 'Line voltage' }
+    ]
+  }, overrides);
+}
+
+function pass(name, fn) {
   fn();
   process.stdout.write('PASS ' + name + '\n');
 }
 
-test('safe defaults keep production push disabled', () => {
-  assert.equal(run(fixture(), false, true), null);
+pass('ES3 syntax profile and no legacy PV-DG/native tag references', () => {
+  assert.doesNotMatch(source, /\b(?:const|let|class)\b|=>/);
+  assert.equal(source.indexOf(String.fromCharCode(96)), -1);
+  assert.doesNotMatch(source, /\$(?:CONFIG|Wapda|Gen|GRID|GEN|INV\d|INV_DATA)/);
+  assert.doesNotMatch(source, /\b(?:Wapda|INV_DATA|TARIFF_STATUS|GEN1_STS|GRID_STS)\b/);
+  assert.match(source, /Common\.Ajax\(options\)/);
+  assert.match(source, /readSnapshot: function \(\)/);
+  assert.match(source, /return null;/);
+  new vm.Script(source);
 });
 
-test('one-analyzer tariff 0 publishes only routed GRID values', () => {
-  const input = fixture();
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power.value, 120);
-  assert.equal(result.payload.values.generator_power, undefined);
-  assert.equal(result.payload.values.energy_import, undefined);
-  assert.equal(result.payload.values.energy_export, undefined);
-  assert.equal(result.payload.values.load_power.value, 120);
-  assert.equal(result.payload.quality, 'good');
+pass('safe defaults do not call Common.Ajax', () => {
+  const runtime = makeRuntime({ snapshot: sample() });
+  assert.equal(runtime.requests.length, 0);
+  assert.ok(runtime.logs.some((line) => line.includes('Push disabled')));
 });
 
-test('one-analyzer tariff 1 publishes only routed GEN values', () => {
-  const input = fixture();
-  input.$Wapda.TARIFF_STATUS = 1;
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.generator_power.value, 80);
-  assert.equal(result.payload.values.grid_power, undefined);
-  assert.equal(result.payload.values.gen_energy_import, undefined);
-  assert.equal(result.payload.values.gen_energy_export, undefined);
-  assert.equal(result.payload.values.energy_import, undefined);
-  assert.equal(result.payload.values.load_power.value, 80);
-  assert.equal(result.payload.quality, 'good');
+pass('unmapped adapter and all-missing metrics never send false zeroes', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: null });
+  assert.equal(runtime.requests.length, 0);
+  const built = runtime.sandbox.edgeBuildPayload({
+    site: 'Plant A', source: 'HMI-AIO', timestamp: 1796200000000,
+    quality: 'good',
+    metrics: [
+      { key: 'active_power', value: null, unit: 'kW' },
+      { key: 'line_voltage', value: undefined, unit: 'V' }
+    ]
+  });
+  assert.equal(built, null);
 });
 
-test('two-analyzer mode sums GRID and GEN only when both are valid', () => {
-  const input = fixture();
-  input.$CONFIG.ANALYZER = 2;
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power.value, 120);
-  assert.equal(result.payload.values.generator_power.value, 80);
-  assert.equal(result.payload.values.load_power.value, 200);
-  assert.equal(result.payload.quality, 'good');
+pass('versioned payload has site, source, timestamp, event ID and keyed metrics', () => {
+  const runtime = makeRuntime();
+  const payload = runtime.sandbox.edgeBuildPayload(sample());
+  assert.equal(payload.schema_version, '1.0');
+  assert.equal(payload.site, 'Plant A');
+  assert.equal(payload.source, 'Haiwell-HMI-AIO');
+  assert.equal(payload.timestamp, 1796200000000);
+  assert.ok(payload.event_id.length > 0);
+  assert.equal(payload.quality, 'good');
+  assert.deepEqual(JSON.parse(JSON.stringify(payload.values)), {
+    active_power: { value: 12.5, unit: 'kW', label: 'Active power' },
+    line_voltage: { value: 400.2, unit: 'V', label: 'Line voltage' }
+  });
 });
 
-test('offline configured generator is partial and is never replaced with zero', () => {
-  const input = fixture();
-  input.$CONFIG.ANALYZER = 2;
-  input.$Gen._commStatus = 0;
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power.value, 120);
-  assert.equal(result.payload.values.generator_power, undefined);
-  assert.equal(result.payload.values.load_power, undefined);
-  assert.equal(result.payload.quality, 'partial');
+pass('missing and invalid values are omitted and downgrade good quality to partial', () => {
+  const runtime = makeRuntime();
+  const payload = runtime.sandbox.edgeBuildPayload(sample({
+    metrics: [
+      { key: 'active_power', value: 0, unit: 'kW' },
+      { key: 'missing_metric', value: null, unit: 'V' },
+      { key: 'invalid_metric', value: '12.3', unit: 'kW' }
+    ]
+  }));
+  assert.equal(payload.quality, 'partial');
+  assert.deepEqual(Object.keys(payload.values), ['active_power']);
+  assert.equal(payload.values.active_power.value, 0);
 });
 
-test('six enabled, valid inverters are included and aggregated', () => {
-  const input = fixture();
-  input.$CONFIG.ANALYZER = 2;
-  setEnabledInverters(input, [1, 2, 3, 4, 5, 6]);
-  const result = run(input, true, false);
-  assert.equal(result.payload.values.inverter6_power.value, 60);
-  assert.equal(result.payload.values.solar_power.value, 210);
-  assert.equal(result.payload.values.load_power.value, 410);
-  assert.equal(result.payload.quality, 'good');
-  assert.ok(Object.keys(result.payload.values).length < 100);
+pass('explicit measured zero is retained; missing source is not converted to zero', () => {
+  const runtime = makeRuntime();
+  const payload = runtime.sandbox.edgeBuildPayload(sample({
+    metrics: [
+      { key: 'grid_power', value: 0, unit: 'kW' },
+      { key: 'generator_power', value: null, unit: 'kW' }
+    ]
+  }));
+  assert.equal(payload.values.grid_power.value, 0);
+  assert.equal(payload.values.generator_power, undefined);
+  assert.equal(payload.quality, 'partial');
 });
 
-test('provisional inverter scale profiles stay blocked by default', () => {
-  const input = fixture();
-  input.$CONFIG.INV1_STS = 1;
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.inverter1_power, undefined);
-  assert.equal(result.payload.values.solar_power, undefined);
-  assert.equal(result.payload.values.load_power, undefined);
-  assert.equal(result.payload.quality, 'partial');
+pass('source-declared bad quality is never upgraded', () => {
+  const runtime = makeRuntime();
+  assert.equal(runtime.sandbox.edgeBuildPayload(sample({ quality: 'bad' })).quality, 'bad');
 });
 
-test('invalid enabled inverter blocks solar and total-load aggregates', () => {
-  const input = fixture();
-  input.$CONFIG.INV1_STS = 1;
-  input.$INV_DATA.INV1_Data_Valid = 0;
-  const result = run(input, true, false);
-  assert.equal(result.payload.values.inverter1_power, undefined);
-  assert.equal(result.payload.values.solar_power, undefined);
-  assert.equal(result.payload.values.load_power, undefined);
-  assert.equal(result.payload.quality, 'partial');
+pass('invalid and duplicate metric keys are omitted and mark sample partial', () => {
+  const runtime = makeRuntime();
+  const payload = runtime.sandbox.edgeBuildPayload(sample({
+    metrics: [
+      { key: 'valid_key', value: 1, unit: 'kW' },
+      { key: 'not-valid', value: 2, unit: 'kW' },
+      { key: 'valid_key', value: 3, unit: 'kW' }
+    ]
+  }));
+  assert.equal(payload.quality, 'partial');
+  assert.deepEqual(Object.keys(payload.values), ['valid_key']);
+  assert.equal(payload.values.valid_key.value, 1);
 });
 
-test('unknown one-analyzer tariff does not create a false zero sample', () => {
-  const input = fixture();
-  input.$Wapda.TARIFF_STATUS = 2;
-  assert.equal(run(input, false, false), null);
+pass('request framing uses raw JSON and explicit UTF-8 byte Content-Length', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample({ site: 'موقع A' }) });
+  assert.equal(runtime.requests.length, 1);
+  const request = runtime.requests[0];
+  assert.equal(request.method, 'post');
+  assert.equal(request.url, 'http://192.168.100.189:8081/api/ingest');
+  assert.equal(request.headers['Content-Type'], 'application/json; charset=UTF-8');
+  assert.equal(request.headers['Content-Length'], String(Buffer.byteLength(request.data, 'utf8')));
+  assert.equal(request.headers.Connection, 'close');
+  assert.equal(request.headers['X-API-Key'], 'unit-test-token-0123456789');
+  assert.deepEqual(JSON.parse(request.data).values.active_power, {
+    value: 12.5, unit: 'kW', label: 'Active power'
+  });
 });
 
-test('unverified EM500 energy counters are omitted', () => {
-  const input = fixture();
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.energy_import, undefined);
-  assert.equal(result.payload.values.energy_export, undefined);
-  assert.equal(result.payload.values.gen_energy_import, undefined);
-  assert.equal(result.payload.values.gen_energy_export, undefined);
+pass('success callback accepts the Edge acknowledgement without retry', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+  runtime.requests[0].success(null, { status: 200 }, JSON.stringify({
+    ok: true, accepted: true, duplicate: false, metrics: 2
+  }));
+  assert.equal(runtime.requests.length, 1);
+  assert.ok(runtime.logs.some((line) => line.includes('accepted')));
 });
 
-test('meter engineering values pass through without a second scale', () => {
-  const input = fixture();
-  input.$GRID.PT = 123.456;
-  const result = run(input, false, false);
-  assert.equal(result.payload.values.grid_power.value, 123.456);
+pass('duplicate acknowledgement is terminal and is not retried', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+  runtime.requests[0].success(null, { status: 200 }, JSON.stringify({
+    ok: true, accepted: false, duplicate: true, metrics: 2
+  }));
+  assert.equal(runtime.requests.length, 1);
+  assert.ok(runtime.logs.some((line) => line.includes('Duplicate event')));
 });
 
-test('production push sends explicit UTF-8 Content-Length and raw JSON body', () => {
-  const input = fixture();
-  const result = run(input, false, false);
-  assert.equal(result.request.headers['Content-Length'], String(Buffer.byteLength(result.request.data, 'utf8')));
-  assert.equal(result.request.headers['Content-Type'], 'application/json; charset=UTF-8');
-  assert.equal(result.request.headers.Connection, 'close');
-  assert.equal(result.request.headers['X-API-Key'], 'unit-test-token-0123456789');
-  assert.equal(result.payload.values.grid_power.value, 120);
+pass('transient callback error retries the exact same event ID and body', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+  const firstBody = runtime.requests[0].data;
+  const firstEvent = JSON.parse(firstBody).event_id;
+  runtime.requests[0].success(new Error('temporary network failure'), null, null);
+  assert.equal(runtime.requests.length, 2);
+  assert.equal(runtime.requests[1].data, firstBody);
+  assert.equal(JSON.parse(runtime.requests[1].data).event_id, firstEvent);
+  runtime.requests[1].success(null, { status: 200 }, { ok: true, accepted: true });
+  assert.equal(runtime.requests.length, 2);
 });
 
-test('source contract uses native groups and contains no stale GEN1/GEN2 group references', () => {
-  assert.match(source, /\$Wapda\._commStatus/);
-  assert.match(source, /\$Gen\._commStatus/);
-  assert.match(source, /\$GRID\.PT/);
-  assert.match(source, /\$GEN\.PT/);
-  assert.match(source, /\$INV_DATA\.INV6_P/);
-  assert.doesNotMatch(source, /\$GEN1\./);
-  assert.doesNotMatch(source, /\$GEN2\./);
-  assert.match(source, /var HMI_MAPPING_CONFIRMED = false;/);
-  assert.match(source, /var INVERTER_MAPPING_CONFIRMED = false;/);
-  assert.match(source, /var ENERGY_MAPPING_CONFIRMED = false;/);
-  assert.match(source, /ENERGY_MAPPING_CONFIRMED === true/);
+pass('HTTP 503 retries but authentication 401 does not', () => {
+  const retry = makeRuntime({ enabled: true, snapshot: sample() });
+  retry.requests[0].success(null, { status: 503 }, { ok: false });
+  assert.equal(retry.requests.length, 2);
+  const auth = makeRuntime({ enabled: true, snapshot: sample() });
+  auth.requests[0].success(new Error('unauthorized'), { status: 401 }, { ok: false });
+  assert.equal(auth.requests.length, 1);
 });
 
-process.stdout.write('Haiwell integration runtime matrix: PASS\n');
+pass('retry limit is initial request plus two retries', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample() });
+  runtime.requests[0].success(new Error('offline'), null, null);
+  runtime.requests[1].success(new Error('offline'), null, null);
+  runtime.requests[2].success(new Error('offline'), null, null);
+  assert.equal(runtime.requests.length, 3);
+  assert.ok(runtime.logs.some((line) => line.includes('Retry limit reached')));
+});
+
+pass('payload size limit rejects oversized JSON before transport', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample(), maxBytes: 20 });
+  assert.equal(runtime.requests.length, 0);
+  assert.ok(runtime.logs.some((line) => line.includes('64 KiB')));
+});
+
+pass('native adapter exception is isolated and no request is sent', () => {
+  const runtime = makeRuntime({ enabled: true, snapshot: sample(), adapterThrows: true });
+  assert.equal(runtime.requests.length, 0);
+  assert.ok(runtime.logs.some((line) => line.includes('Native adapter read failed')));
+});
+
+process.stdout.write('HMI AIO generic integration matrix: PASS\n');

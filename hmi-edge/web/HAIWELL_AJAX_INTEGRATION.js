@@ -1,186 +1,69 @@
-// =====================================================================
-// AUTOMATRIX HMI EDGE — HAIWELL COMMON.AJAX PUSH
-// ES3-compatible. Schedule this script every 5 seconds in Haiwell.
-// Read-only snapshot of the current PV-DG native tag model.
-// No Modbus writes, inverter commands, or HMI variable writes.
-// =====================================================================
-
+// AUTOMATRIX HMI AIO — generic HMI Edge push (Haiwell ES3)
+// No native tag names are assumed. Keep both gates false until the actual
+// HMI AIO variable map is bound, locally compiled and a real sample accepted.
 var EDGE_URL = "http://192.168.100.189:8081/api/ingest";
-var API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";
-var SITE_NAME = "Main Site";
-var HMI_MAPPING_CONFIRMED = false;
-var INVERTER_MAPPING_CONFIRMED = false;
-var ENERGY_MAPPING_CONFIRMED = false;
+var EDGE_API_TOKEN = "PASTE_THE_EDGE_INGEST_TOKEN_HERE";
+var EDGE_SITE = "Main Site";
+var EDGE_SOURCE = "Haiwell-HMI-AIO";
+var EDGE_PUSH_ENABLED = false;
+var EDGE_MAPPING_CONFIRMED = false;
+var EDGE_MAX_PAYLOAD_BYTES = 65536;
+var EDGE_MAX_METRICS = 100;
+var EDGE_MAX_RETRIES = 2;
+var EDGE_EVENT_SEQUENCE = 0;
+var EDGE_IN_FLIGHT = false;
+
+// HMI AIO NATIVE VARIABLE ADAPTER — only place to bind local tags.
+// It intentionally returns null until the real native variable map is known.
+// Do not paste PV-DG tags here or create legacy variables to satisfy this.
+var HMI_AIO_NATIVE_ADAPTER = {
+    readSnapshot: function () {
+        return null;
+    }
+};
 
 function edgeLog(message) {
-    try { Common.logger.log("%s %s", "[AUTOMATRIX EDGE]", String(message)); } catch (e) {}
-}
-
-function numeric(value) {
-    if (value === null || typeof value === "undefined" || value === "") { return false; }
-    return isFinite(Number(value));
-}
-
-function enabled(value) {
-    return value === true || value === 1 || value === "1" ||
-           value === "true" || value === "TRUE";
-}
-
-function online(value) {
-    return enabled(value) || value === "online" || value === "ONLINE";
-}
-
-function average3(a, b, c) {
-    if (!numeric(a) || !numeric(b) || !numeric(c)) { return null; }
-    return (Number(a) + Number(b) + Number(c)) / 3;
-}
-
-function addMetric(values, key, label, value, unit) {
-    if (!numeric(value)) { return; }
-    values[key] = { value: Number(value), label: label, unit: unit };
-}
-
-function countMetrics(values) {
-    var count = 0;
-    var key;
-    for (key in values) {
-        if (Object.prototype.hasOwnProperty.call(values, key)) { count = count + 1; }
-    }
-    return count;
-}
-
-function meterFrameValid(group) {
-    return numeric(group.V12) && numeric(group.V23) && numeric(group.V31) &&
-           numeric(group.A1) && numeric(group.A2) && numeric(group.A3) &&
-           numeric(group.PT) && numeric(group.PFT) && numeric(group.HZ);
-}
-
-function addMeterMetrics(values, prefix, group, isGrid, addSummary) {
-    var voltage = average3(group.V12, group.V23, group.V31);
-    var current = average3(group.A1, group.A2, group.A3);
-    var activePower = Number(group.PT);
-    var reactivePower = numeric(group.QT) ? Number(group.QT) : null;
-
-    addMetric(values, prefix + "_voltage", prefix + " average line voltage", voltage, "V");
-    addMetric(values, prefix + "_current", prefix + " average phase current", current, "A");
-    addMetric(values, prefix + "_voltage_v12", prefix + " voltage V12", group.V12, "V");
-    addMetric(values, prefix + "_voltage_v23", prefix + " voltage V23", group.V23, "V");
-    addMetric(values, prefix + "_voltage_v31", prefix + " voltage V31", group.V31, "V");
-    addMetric(values, prefix + "_current_a1", prefix + " current A1", group.A1, "A");
-    addMetric(values, prefix + "_current_a2", prefix + " current A2", group.A2, "A");
-    addMetric(values, prefix + "_current_a3", prefix + " current A3", group.A3, "A");
-    addMetric(values, prefix + "_power_p1", prefix + " active power P1", group.P1, "kW");
-    addMetric(values, prefix + "_power_p2", prefix + " active power P2", group.P2, "kW");
-    addMetric(values, prefix + "_power_p3", prefix + " active power P3", group.P3, "kW");
-    addMetric(values, prefix + "_reactive_power", prefix + " total reactive power", group.QT, "kvar");
-    addMetric(values, prefix + "_reactive_power_q1", prefix + " reactive power Q1", group.Q1, "kvar");
-    addMetric(values, prefix + "_reactive_power_q2", prefix + " reactive power Q2", group.Q2, "kvar");
-    addMetric(values, prefix + "_reactive_power_q3", prefix + " reactive power Q3", group.Q3, "kvar");
-    addMetric(values, prefix + "_power_factor", prefix + " total power factor", group.PFT, "PF");
-    addMetric(values, prefix + "_frequency", prefix + " frequency", group.HZ, "Hz");
-
-    if (isGrid) {
-        addMetric(values, "grid_power", "Grid active power", group.PT, "kW");
-    } else {
-        addMetric(values, "generator_power", "Generator active power", group.PT, "kW");
-    }
-
-    // Native Energy64Bit currently hardcodes export to zero and does not
-    // route one-analyzer Wapda energy into GEN. Keep energy counters blocked
-    // until the native counter routing, scale and word order are verified.
-    if (ENERGY_MAPPING_CONFIRMED === true) {
-        if (isGrid) {
-            addMetric(values, "energy_import", "Grid import energy", group.Grid_IMP, "kWh");
-            addMetric(values, "energy_export", "Grid export energy", group.Grid_EXP, "kWh");
-        } else {
-            addMetric(values, "gen_energy_import", "Generator meter import energy counter", group.Grid_IMP, "kWh");
-            addMetric(values, "gen_energy_export", "Generator meter export energy counter", group.Grid_EXP, "kWh");
+    try {
+        if (typeof Common !== "undefined" && Common.logger &&
+            typeof Common.logger.log === "function") {
+            Common.logger.log("%s %s", "[AUTOMATRIX EDGE]", String(message));
         }
-    }
-
-    if (addSummary) {
-        addMetric(values, "voltage", "Selected meter average line voltage", voltage, "V");
-        addMetric(values, "current", "Selected meter average phase current", current, "A");
-        addMetric(values, "frequency", "Selected meter frequency", group.HZ, "Hz");
-        addMetric(values, "power_factor", "Selected meter total power factor", group.PFT, "PF");
-        addMetric(values, "reactive_power", "Selected meter total reactive power", group.QT, "kvar");
-        if (numeric(group.PT) && numeric(group.QT)) {
-            addMetric(
-                values,
-                "apparent_power",
-                "Selected meter apparent power",
-                Math.sqrt(activePower * activePower + reactivePower * reactivePower),
-                "kVA"
-            );
-        }
+    } catch (ignored) {
     }
 }
 
-function addInverterMetrics(values, state, index, isEnabled, commState, dataValid, power, pf, hz, dailyEnergy, totalEnergy) {
-    if (!enabled(isEnabled)) { return; }
-
-    state.expected = state.expected + 1;
-
-    if (INVERTER_MAPPING_CONFIRMED !== true ||
-        !online(commState) ||
-        !online(dataValid) ||
-        !numeric(power) ||
-        !numeric(pf) ||
-        !numeric(hz) ||
-        !numeric(dailyEnergy) ||
-        !numeric(totalEnergy)) {
-        state.complete = false;
-        return;
-    }
-
-    addMetric(values, "inverter" + index + "_power", "Inverter " + index + " active power", power, "kW");
-    addMetric(values, "inverter" + index + "_power_factor", "Inverter " + index + " power factor", pf, "PF");
-    addMetric(values, "inverter" + index + "_frequency", "Inverter " + index + " frequency", hz, "Hz");
-    addMetric(values, "inverter" + index + "_daily_energy", "Inverter " + index + " daily yield", dailyEnergy, "kWh");
-    addMetric(values, "inverter" + index + "_total_energy", "Inverter " + index + " lifetime yield", totalEnergy, "kWh");
-
-    state.valid = state.valid + 1;
-    state.solarPower = state.solarPower + Number(power);
+function edgeIsArray(value) {
+    return Object.prototype.toString.call(value) === "[object Array]";
 }
 
-function onEdgeResponse(err, res, data) {
-    if (err) {
-        edgeLog("Upload failed: " + String(err));
-        return;
-    }
-    var result = data;
-    if (typeof data === "string") {
-        try { result = JSON.parse(data); }
-        catch (parseError) { edgeLog("Invalid response: " + String(parseError)); return; }
-    }
-    if (!result || result.ok !== true) {
-        edgeLog("Edge rejected payload: " + String(data));
-        return;
-    }
-    if (result.duplicate === true) {
-        edgeLog("Duplicate sample ignored.");
-        return;
-    }
-    edgeLog("Accepted " + String(result.metrics) + " metrics.");
+function edgeIsFiniteNumber(value) {
+    return typeof value === "number" && isFinite(value);
 }
 
-function utf8ByteLength(value) {
+function edgeTrim(value) {
+    return String(value).replace(/^\s+|\s+$/g, "");
+}
+
+function edgeValidKey(value) {
+    return /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(String(value));
+}
+
+function edgeUtf8ByteLength(value) {
     var bytes = 0;
-    var i = 0;
+    var index = 0;
     var code = 0;
     var next = 0;
-
-    for (i = 0; i < value.length; i++) {
-        code = value.charCodeAt(i);
+    for (index = 0; index < value.length; index = index + 1) {
+        code = value.charCodeAt(index);
         if (code < 128) {
             bytes = bytes + 1;
         } else if (code < 2048) {
             bytes = bytes + 2;
-        } else if (code >= 55296 && code <= 56319 && i + 1 < value.length) {
-            next = value.charCodeAt(i + 1);
+        } else if (code >= 55296 && code <= 56319 && index + 1 < value.length) {
+            next = value.charCodeAt(index + 1);
             if (next >= 56320 && next <= 57343) {
                 bytes = bytes + 4;
-                i = i + 1;
+                index = index + 1;
             } else {
                 bytes = bytes + 3;
             }
@@ -191,150 +74,269 @@ function utf8ByteLength(value) {
     return bytes;
 }
 
-function pushToAutomatrixEdge() {
-    if (HMI_MAPPING_CONFIRMED !== true) {
-        edgeLog("Push disabled. Verify live meter tag values and units, then set HMI_MAPPING_CONFIRMED=true.");
-        return;
-    }
-    if (API_TOKEN === "PASTE_THE_EDGE_INGEST_TOKEN_HERE" || API_TOKEN.length < 16) {
-        edgeLog("Push disabled. Configure the same private 16+ character token in Edge settings and this script.");
-        return;
-    }
-
+function edgeBuildPayload(snapshot) {
+    var payload = {};
     var values = {};
-    var quality = "good";
-    var analyzerMode = numeric($CONFIG.ANALYZER) ? Number($CONFIG.ANALYZER) : -1;
-    var meterExpected = 0;
-    var meterValid = 0;
-    var meterPower = 0;
-    var summaryAdded = false;
-    var meterComplete = true;
+    var metrics;
+    var metric;
+    var key;
+    var unit;
+    var label;
+    var quality;
+    var timestamp;
+    var site;
+    var source;
+    var count = 0;
+    var missing = false;
+    var index;
 
-    // Native project topology:
-    // one analyzer: Wapda + TARIFF_STATUS routes into GRID or GEN.
-    // two analyzers: Wapda routes into GRID and Gen routes into GEN.
-    if (analyzerMode === 1) {
-        if (enabled($CONFIG.GRID_STS)) {
-            meterExpected = 1;
-            if (online($Wapda._commStatus)) {
-                var tariffStatus = numeric($Wapda.TARIFF_STATUS) ? Number($Wapda.TARIFF_STATUS) : -1;
-                if (tariffStatus === 0 && meterFrameValid($GRID)) {
-                    addMeterMetrics(values, "grid", $GRID, true, true);
-                    meterPower = meterPower + Number($GRID.PT);
-                    meterValid = 1;
-                    summaryAdded = true;
-                } else if (tariffStatus === 1 && meterFrameValid($GEN)) {
-                    addMeterMetrics(values, "generator", $GEN, false, true);
-                    meterPower = meterPower + Number($GEN.PT);
-                    meterValid = 1;
-                    summaryAdded = true;
-                } else {
-                    meterComplete = false;
-                }
-            } else {
-                meterComplete = false;
-            }
-        } else {
-            meterComplete = false;
-        }
-    } else if (analyzerMode !== -1) {
-        if (enabled($CONFIG.GRID_STS)) {
-            meterExpected = meterExpected + 1;
-            if (online($Wapda._commStatus) && meterFrameValid($GRID)) {
-                addMeterMetrics(values, "grid", $GRID, true, true);
-                meterPower = meterPower + Number($GRID.PT);
-                meterValid = meterValid + 1;
-                summaryAdded = true;
-            } else {
-                meterComplete = false;
-            }
-        }
-
-        if (enabled($CONFIG.GEN1_STS)) {
-            meterExpected = meterExpected + 1;
-            if (online($Gen._commStatus) && meterFrameValid($GEN)) {
-                addMeterMetrics(values, "generator", $GEN, false, !summaryAdded);
-                meterPower = meterPower + Number($GEN.PT);
-                meterValid = meterValid + 1;
-                summaryAdded = true;
-            } else {
-                meterComplete = false;
-            }
-        }
-
-        if (meterExpected === 0) { meterComplete = false; }
-    } else {
-        meterComplete = false;
+    if (!snapshot || typeof snapshot !== "object") {
+        return null;
+    }
+    metrics = snapshot.metrics;
+    if (!edgeIsArray(metrics) || metrics.length < 1 ||
+        metrics.length > EDGE_MAX_METRICS) {
+        return null;
     }
 
-    if (meterExpected === 0 || meterValid !== meterExpected) { quality = "partial"; }
-    if (!meterComplete) { quality = "partial"; }
-
-    // INV_DATA is the native internal group. INVx._commStatus is the
-    // external device state; INVx_Data_Valid gates the converted values.
-    // The current Inv_Mov scale arrays are explicitly provisional.
-    var inverterState = { expected: 0, valid: 0, complete: true, solarPower: 0 };
-
-    addInverterMetrics(values, inverterState, 1, $CONFIG.INV1_STS, $INV1._commStatus, $INV_DATA.INV1_Data_Valid, $INV_DATA.INV1_P, $INV_DATA.INV1_PF, $INV_DATA.INV1_HZ, $INV_DATA.INV1_DY, $INV_DATA.INV1_TY);
-    addInverterMetrics(values, inverterState, 2, $CONFIG.INV2_STS, $INV2._commStatus, $INV_DATA.INV2_Data_Valid, $INV_DATA.INV2_P, $INV_DATA.INV2_PF, $INV_DATA.INV2_HZ, $INV_DATA.INV2_DY, $INV_DATA.INV2_TY);
-    addInverterMetrics(values, inverterState, 3, $CONFIG.INV3_STS, $INV3._commStatus, $INV_DATA.INV3_Data_Valid, $INV_DATA.INV3_P, $INV_DATA.INV3_PF, $INV_DATA.INV3_HZ, $INV_DATA.INV3_DY, $INV_DATA.INV3_TY);
-    addInverterMetrics(values, inverterState, 4, $CONFIG.INV4_STS, $INV4._commStatus, $INV_DATA.INV4_Data_Valid, $INV_DATA.INV4_P, $INV_DATA.INV4_PF, $INV_DATA.INV4_HZ, $INV_DATA.INV4_DY, $INV_DATA.INV4_TY);
-    addInverterMetrics(values, inverterState, 5, $CONFIG.INV5_STS, $INV5._commStatus, $INV_DATA.INV5_Data_Valid, $INV_DATA.INV5_P, $INV_DATA.INV5_PF, $INV_DATA.INV5_HZ, $INV_DATA.INV5_DY, $INV_DATA.INV5_TY);
-    addInverterMetrics(values, inverterState, 6, $CONFIG.INV6_STS, $INV6._commStatus, $INV_DATA.INV6_Data_Valid, $INV_DATA.INV6_P, $INV_DATA.INV6_PF, $INV_DATA.INV6_HZ, $INV_DATA.INV6_DY, $INV_DATA.INV6_TY);
-
-    if (inverterState.expected === 0) {
-        if (meterComplete && meterExpected > 0) {
-            addMetric(values, "solar_power", "Solar power (no enabled inverter)", 0, "kW");
-        }
-    } else if (inverterState.complete && inverterState.valid === inverterState.expected) {
-        addMetric(values, "solar_power", "Combined solar power", inverterState.solarPower, "kW");
-    } else {
+    quality = snapshot.quality;
+    if (quality !== "good" && quality !== "partial" && quality !== "bad") {
         quality = "partial";
     }
 
-    // Match native TOTAL_LOAD = TOTAL_GRID + TOTAL_GEN + TOTAL_SOLAR.
-    // Never publish a total when an enabled source is offline or unverified.
-    if (meterComplete && meterExpected > 0 &&
-        inverterState.complete && inverterState.valid === inverterState.expected) {
-        var totalLoad = meterPower + inverterState.solarPower;
-        addMetric(values, "load_power", "Total load (GRID + GEN + solar)", totalLoad, "kW");
-        addMetric(values, "active_power", "Total load (GRID + GEN + solar)", totalLoad, "kW");
+    for (index = 0; index < metrics.length; index = index + 1) {
+        metric = metrics[index];
+        if (!metric || typeof metric !== "object") {
+            missing = true;
+            continue;
+        }
+        key = edgeTrim(metric.key === null || typeof metric.key === "undefined" ? "" : metric.key);
+        if (!edgeValidKey(key) || Object.prototype.hasOwnProperty.call(values, key)) {
+            missing = true;
+            continue;
+        }
+        if (!edgeIsFiniteNumber(metric.value)) {
+            missing = true;
+            continue;
+        }
+        unit = metric.unit === null || typeof metric.unit === "undefined" ? "" : edgeTrim(metric.unit);
+        label = metric.label === null || typeof metric.label === "undefined" ? key : edgeTrim(metric.label);
+        if (unit.length > 12) {
+            unit = unit.substring(0, 12);
+            missing = true;
+        }
+        if (label.length > 48) {
+            label = label.substring(0, 48);
+        }
+        values[key] = { value: metric.value, unit: unit, label: label };
+        count = count + 1;
     }
 
-    if (countMetrics(values) === 0) {
-        edgeLog("No valid online measurements; upload skipped.");
-        return;
+    if (count < 1) {
+        return null;
+    }
+    if (missing && quality === "good") {
+        quality = "partial";
     }
 
-    var timestamp = new Date().getTime();
-    var payload = {};
-    payload.site = SITE_NAME;
-    payload.source = "Haiwell-HMI";
+    timestamp = edgeIsFiniteNumber(snapshot.timestamp) ? snapshot.timestamp : (new Date()).getTime();
+    site = snapshot.site === null || typeof snapshot.site === "undefined" ? EDGE_SITE : edgeTrim(snapshot.site);
+    source = snapshot.source === null || typeof snapshot.source === "undefined" ? EDGE_SOURCE : edgeTrim(snapshot.source);
+    if (site.length < 1) {
+        site = EDGE_SITE;
+        quality = "partial";
+    }
+    if (source.length < 1) {
+        source = EDGE_SOURCE;
+        quality = "partial";
+    }
+    if (site.length > 64) {
+        site = site.substring(0, 64);
+        quality = "partial";
+    }
+    if (source.length > 48) {
+        source = source.substring(0, 48);
+        quality = "partial";
+    }
+
+    EDGE_EVENT_SEQUENCE = EDGE_EVENT_SEQUENCE + 1;
+    payload.schema_version = "1.0";
+    payload.site = site;
+    payload.source = source;
     payload.timestamp = timestamp;
-    payload.event_id = "haiwell-" + String(timestamp);
+    payload.event_id = source + "-" + String(timestamp) + "-" + String(EDGE_EVENT_SEQUENCE);
     payload.quality = quality;
+    // The installed Edge v2 API calls its keyed metrics map "values".
     payload.values = values;
+    return payload;
+}
 
-    var options = {};
-    var jsonBody = JSON.stringify(payload);
-    var jsonBytes = utf8ByteLength(jsonBody);
-    if (jsonBytes < 1 || jsonBytes > 65536) {
-        edgeLog("Upload skipped. JSON body length is outside the Edge 64 KiB limit.");
+function edgeResponseStatus(response) {
+    if (!response || typeof response !== "object") {
+        return 0;
+    }
+    if (edgeIsFiniteNumber(response.status)) {
+        return response.status;
+    }
+    if (edgeIsFiniteNumber(response.statusCode)) {
+        return response.statusCode;
+    }
+    if (edgeIsFiniteNumber(response.responseCode)) {
+        return response.responseCode;
+    }
+    return 0;
+}
+
+function edgeRetryable(error, response, result) {
+    var status = edgeResponseStatus(response);
+    if (status === 408 || status === 429) {
+        return true;
+    }
+    if (status >= 500 && status <= 599) {
+        return true;
+    }
+    if (status >= 400 && status < 500) {
+        return false;
+    }
+    if (error) {
+        return true;
+    }
+    return false;
+}
+
+function edgeHandleResponse(error, response, data, payload, body, attempt) {
+    var result = data;
+    var shouldRetry = false;
+
+    if (error) {
+        edgeLog("Transport callback reported an error.");
+        shouldRetry = edgeRetryable(error, response, null);
+    } else {
+        if (typeof result === "string") {
+            try {
+                result = JSON.parse(result);
+            } catch (parseError) {
+                edgeLog("Edge returned an unreadable response.");
+                shouldRetry = true;
+            }
+        } else if (typeof result === "undefined" && response &&
+                   typeof response === "object" &&
+                   (response.ok === true || response.ok === false)) {
+            result = response;
+        }
+
+        if (!shouldRetry && result && result.ok === true) {
+            if (result.duplicate === true) {
+                edgeLog("Duplicate event acknowledged; no additional retry.");
+            } else {
+                edgeLog("Edge accepted the HMI AIO sample.");
+            }
+            EDGE_IN_FLIGHT = false;
+            return;
+        }
+        if (!shouldRetry) {
+            shouldRetry = edgeRetryable(null, response, result);
+            if (!shouldRetry) {
+                edgeLog("Edge rejected the HMI AIO sample; check status and configuration.");
+            }
+        }
+    }
+
+    EDGE_IN_FLIGHT = false;
+    if (shouldRetry && attempt < EDGE_MAX_RETRIES) {
+        edgeLog("Retrying the same event with its original event ID.");
+        edgeTransmit(payload, body, attempt + 1);
         return;
     }
+    if (shouldRetry) {
+        edgeLog("Retry limit reached; the next scheduled run may send a new sample.");
+    }
+}
+
+function edgeTransmit(payload, body, attempt) {
+    var options = {};
+    var completed = false;
+    if (EDGE_IN_FLIGHT) {
+        return;
+    }
+    if (typeof Common === "undefined" || typeof Common.Ajax !== "function") {
+        edgeLog("Common.Ajax is unavailable; upload skipped.");
+        return;
+    }
+
+    EDGE_IN_FLIGHT = true;
     options.method = "post";
     options.url = EDGE_URL;
     options.headers = {
         "Accept": "application/json",
         "Content-Type": "application/json; charset=UTF-8",
-        "Content-Length": String(jsonBytes),
+        "Content-Length": String(edgeUtf8ByteLength(body)),
         "Connection": "close",
-        "X-API-Key": API_TOKEN
+        "X-API-Key": EDGE_API_TOKEN
     };
-    options.data = jsonBody;
-    options.success = onEdgeResponse;
-    try { Common.Ajax(options); }
-    catch (e) { edgeLog("Ajax exception: " + String(e.message)); }
+    options.data = body;
+    options.success = function (error, response, data) {
+        if (completed) {
+            return;
+        }
+        completed = true;
+        edgeHandleResponse(error, response, data, payload, body, attempt);
+    };
+    try {
+        Common.Ajax(options);
+    } catch (ajaxError) {
+        if (!completed) {
+            completed = true;
+            edgeHandleResponse(ajaxError, null, null, payload, body, attempt);
+        }
+    }
 }
 
+function pushToAutomatrixEdge() {
+    var snapshot;
+    var payload;
+    var body;
+    var bytes;
+
+    if (EDGE_PUSH_ENABLED !== true || EDGE_MAPPING_CONFIRMED !== true) {
+        edgeLog("Push disabled. Keep disabled until the HMI AIO adapter is mapped and verified.");
+        return;
+    }
+    if (EDGE_API_TOKEN === "PASTE_THE_EDGE_INGEST_TOKEN_HERE" ||
+        typeof EDGE_API_TOKEN !== "string" || EDGE_API_TOKEN.length < 16) {
+        edgeLog("Push disabled. Configure the private 16+ character token locally.");
+        return;
+    }
+    if (EDGE_IN_FLIGHT) {
+        edgeLog("Previous request is still in flight; this cycle is skipped.");
+        return;
+    }
+    if (!HMI_AIO_NATIVE_ADAPTER ||
+        typeof HMI_AIO_NATIVE_ADAPTER.readSnapshot !== "function") {
+        edgeLog("Native adapter is not configured; upload skipped.");
+        return;
+    }
+    try {
+        snapshot = HMI_AIO_NATIVE_ADAPTER.readSnapshot();
+    } catch (adapterError) {
+        edgeLog("Native adapter read failed; upload skipped.");
+        return;
+    }
+
+    payload = edgeBuildPayload(snapshot);
+    if (!payload) {
+        edgeLog("No valid native metrics; upload skipped without zero substitution.");
+        return;
+    }
+    body = JSON.stringify(payload);
+    bytes = edgeUtf8ByteLength(body);
+    if (bytes < 1 || bytes > EDGE_MAX_PAYLOAD_BYTES) {
+        edgeLog("Payload is outside the configured 64 KiB request limit.");
+        return;
+    }
+    edgeTransmit(payload, body, 0);
+}
+
+// One invocation takes one snapshot and performs bounded retries.
+// Schedule cyclic execution only after local compile and first real sample.
 pushToAutomatrixEdge();
