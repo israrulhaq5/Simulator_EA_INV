@@ -245,6 +245,10 @@ class FrontendContractTests(unittest.TestCase):
     def test_haiwell_connectivity_diagnostic_is_one_shot_and_never_authenticates_or_stores(self):
         diagnostic = (ROOT / "web" / "HAIWELL_CONNECTIVITY_DIAGNOSTIC.js").read_text(encoding="utf-8")
         self.assertIn("JSON.stringify", diagnostic)
+        self.assertIn("diagnosticNativeTagSnapshot", diagnostic)
+        self.assertIn('"TARIFF_STATUS"', diagnostic)
+        self.assertIn('"Grid_IMP"', diagnostic)
+        self.assertIn('"INV6_Data_Valid"', diagnostic)
         self.assertIn("Common.Ajax(options)", diagnostic)
         self.assertIn('http://192.168.100.189:8081/api/ingest', diagnostic)
         self.assertIn("options.success = diagnosticResponse", diagnostic)
