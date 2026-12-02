@@ -16,7 +16,7 @@ Administration is separate on 127.0.0.1:18080. The HMI Push listener is ingest-o
 | HMI Push | 0.0.0.0 | 8081 | Token + peer allowlist |
 | HMI WebView | 0.0.0.0 | 8082 | GET-only + peer allowlist |
 
-The current allowed HMI peer is 192.168.100.139. The WebView frame ancestor is http://192.168.100.139.
+The HMI ingest allowlist is restricted to 127.0.0.1 and 192.168.100.139. The WebView allowlist includes 127.0.0.1, the HMI 192.168.100.139 and the explicitly authorized Mac browser 192.168.100.75. The WebView frame ancestor is http://192.168.100.139. The Mac IP is not allowed on ingest.
 
 ## Runtime and persistence
 
@@ -27,7 +27,7 @@ The current allowed HMI peer is 192.168.100.139. The WebView frame ancestor is h
 
 The deployed task runs as SYSTEM. A least-privilege identity is not yet achieved and remains a security-hardening item.
 
-The installer creates inbound TCP allow rules for 8081 and 8082 limited to 192.168.100.139. The target Windows Firewall profile is reported disabled, so those rules are not currently enforced. Enable Firewall and verify the effective policy before treating the host firewall as a security boundary.
+The installer creates inbound TCP allow rules for 8081 and 8082 limited to 192.168.100.139; the WebView authorization helper adds 192.168.100.75 only to the WebView/8082 rule. The Windows Firewall profile was reported disabled and has not been re-verified in this continuation, so do not treat those rules as effective until the profile and effective policy are checked. The helper did not enable Firewall.
 
 ## Application modes
 
@@ -35,8 +35,10 @@ The installer creates inbound TCP allow rules for 8081 and 8082 limited to 192.1
 - HMI Push: production Windows host mode. It waits for the first real Haiwell payload and does not synthesize readings.
 - Modbus TCP: optional read-only bench mode; default register map is illustrative and is not a production meter map.
 
-## Native HMI contract
+## HMI AIO native integration contract
 
-The native script template uses Common.Ajax(options) and reads existing external groups GRID, GEN1, GEN2, INV1 and INV2. It has no write/control operations. HMI_MAPPING_CONFIRMED=false remains the safe default until live tags, units and scales are checked.
+The active HMI AIO script is project-neutral and uses `Common.Ajax(options)`. Its only native mapping boundary is `HMI_AIO_NATIVE_ADAPTER.readSnapshot()`, which returns `null` by default and contains no assumptions about the old PV-DG groups. `EDGE_PUSH_ENABLED=false` and `EDGE_MAPPING_CONFIRMED=false` are the safe defaults. Missing values are omitted, explicit numeric zero is preserved, and unavailable values never become fabricated zeroes.
 
-The native HMI AIO.hwdev, its runtime databases and native Script Tasks belong to the separate Haiwell project lane. HMI Edge owns only its independent Python application and SQLite database.
+The deployed Edge v2 ingest API accepts the versioned HMI AIO payload using the existing `values` object as the keyed metrics map; no backend/database migration is required. The private token is sent in `X-API-Key` and must remain local to the native HMI configuration.
+
+The owner has verified a test variable `EDGE_TEST.TestValue` can be read and JSON can be generated. This is not the production variable map and does not prove authenticated ingestion. The blank native `HMI AIO.hwdev`, its Runtime/TempRuntime artifacts and Script Tasks belong to the separate owner-controlled Haiwell project lane. HMI Edge owns only its independent Python application and SQLite database. Do not modify native binaries from this repository.
