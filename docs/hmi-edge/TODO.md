@@ -80,7 +80,7 @@ Latest exact-head verification commit: `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2
 - [x] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75; Windows reports `HMI EDGE WEBVIEW ACCESS: PASS`.
 - [x] Confirm Mac Chrome dashboard loads at .189:8082 after `.75` was added to the WebView allowlist (owner screenshot).
 - [x] Confirm the Haiwell HMI `.139` WebView loads the same dashboard (owner screenshot).
-- [x] Confirm exact-head Chromium dashboard navigation, charts, trends, analytics, CSV, mobile viewport and browser-error checks in [run 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018).
+- [x] Confirm exact-head Chromium dashboard navigation, charts, trends, analytics, CSV, mobile viewport and browser-error checks in [run 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302).
 - [ ] Owner confirms any remaining Chrome-session-specific workflows if required.
 
 ## P0 — security gates before relying on the LAN listeners
@@ -165,6 +165,6 @@ Current HMI AIO field gate: the generic script and contract pass software CI, bu
 
 - Generic script: `hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js` (matching dashboard copy in `hmi-edge/docs/`).
 - Contract: `hmi-edge/docs/HMI-AIO-EDGE-CONTRACT.md`.
-- Exact-head Mac CI and browser acceptance PASS on `a587b113559f21203ada0f8ae01328ff1e2969c8`: [Backend 46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044), [Browser 46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018), artifact [15590794481](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018/artifacts/15590794481). Python HMI Edge tests 33/33 PASS; 21-case generic ES3/runtime matrix PASS; frontend build and Chromium acceptance PASS.
+- Exact-head Mac CI and browser acceptance PASS on `36cb0fc2c3d8f59bec23b2ecc88fc3180f44aff2`: [Backend 46863198371](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198371), [Browser 46863198302](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302), artifact [15594043968](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46863198302/artifacts/15594043968). Python HMI Edge tests 33/33 PASS; 21-case generic ES3/runtime matrix PASS; frontend build and Chromium acceptance PASS.
 - Mac `.75` and Haiwell `.139` WebView rendering verified by owner; no authenticated HMI sample accepted.
 - Owner-side native compile evidence, production variable map and first authenticated real sample remain pending; cyclic push remains disabled.
