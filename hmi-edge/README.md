@@ -61,6 +61,8 @@ The installer creates inbound Firewall allow rules for TCP 8081 and 8082 from 19
 
 The deployed application is in HMI Push mode and waits for the first real HMI payload. The production token is stored only in protected Windows Data files. Never put the token in Git, documentation, screenshots or service logs. Owner screenshots show zero historian samples / waiting state; WebView reachability is not proof of ingestion.
 
+The HMI AIO project baseline in Drive (2026-12-01) showed Haiwell warning `LAN access password is empty`. The current setting has not been re-verified. The owner must set/verify a non-empty Haiwell LAN access password before relying on remote/LAN access. This is separate from the HMI Edge ingest token; do not put either credential in this repository.
+
 ## Haiwell integration
 
 Template: [web/HAIWELL_AJAX_INTEGRATION.js](web/HAIWELL_AJAX_INTEGRATION.js)  
@@ -123,6 +125,7 @@ The live Windows installation was verified on 2026-12-01. On 2026-12-02, the own
 - Do not migrate the previous Pi database without inspecting its contents and receiving owner approval.
 - Do not write synthetic/demo readings to the production historian.
 - Never commit or log the HMI API token.
+- Never commit or share the Haiwell LAN access password; verify it is non-empty locally before remote/LAN access.
 
 
 HMI AIO generic integration v1.0 and the callback hardening are committed on `orange-pi/sqlite` at exact-head `a587b113559f21203ada0f8ae01328ff1e2969c8`. Exact-head self-hosted Mac backend CI [46856114044](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114044) and Chromium browser acceptance [46856114018](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46856114018) both PASS. The automated runtime matrix covers payload shape, callback status strings, missing/partial values, explicit zero, UTF-8 framing, retry bounds, duplicate acknowledgements and byte-identical downloadable script. This is software acceptance only: native project compile confirmation, production variable binding and first authenticated real sample remain field gates.
