@@ -242,3 +242,11 @@ Owner-provided Haiwell Script Editor log `2026-12-02 12-41-33.txt` confirms the 
 - No token or measurements were sent; payload values were empty. No historian sample was accepted.
 
 This closes only the one-shot Common.Ajax transport/body-format diagnostic on the previously used Haiwell runtime. It does NOT prove the blank HMI AIO project compiles, that its native variable map is correct, or that authenticated production ingestion works. For HMI AIO, import the new generic script, bind only actual HMI AIO variables in HMI_AIO_NATIVE_ADAPTER.readSnapshot(), compile locally, configure the token locally and verify one real sample. Keep EDGE_PUSH_ENABLED and EDGE_MAPPING_CONFIRMED false until those checks pass; do not enable cyclic production push before owner approval.
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
