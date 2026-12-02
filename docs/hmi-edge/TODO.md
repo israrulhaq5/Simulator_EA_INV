@@ -64,7 +64,8 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Add runtime tests for one/two analyzer modes, inverter aggregation, partial quality and no-zero substitution.
 - [x] Confirm dashboard rendering from the actual HMI 192.168.100.139; screenshot received 2026-12-02.
 - [x] Add one-shot no-token diagnostic `hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js` (expected 401, no sample write).
-- [ ] Run the one-shot diagnostic once and verify JSON.stringify, Common.Ajax callbacks and expected HTTP 401 in Haiwell logs.
+- [x] Remove all native tag references from the connectivity probe because the new Haiwell project has not imported its variable table yet.
+- [ ] Run the tag-independent diagnostic once and verify JSON.stringify, Common.Ajax callbacks and expected HTTP 401 in Haiwell logs.
 - [ ] Verify _commStatus semantics and live EM500 tag values/units on installed Haiwell firmware.
 - [ ] Confirm live EM500 values and units; only then set HMI_MAPPING_CONFIRMED=true with owner approval.
 - [ ] Confirm inverter model-specific scales; only then set INVERTER_MAPPING_CONFIRMED=true with owner approval.
