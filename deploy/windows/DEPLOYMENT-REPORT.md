@@ -36,7 +36,7 @@ The owner-provided PowerShell output confirms:
 Next acceptance after installing the pinned diagnostics release: run `deploy/windows/diagnose-rtu.ps1` with Modbus Poll continuously polling COM4, first FC04 address 2999 quantity 3, then FC03. RX=0 isolates the physical transmit/link path; RX>0 with CRC errors isolates serial framing/signal quality; valid frames and replies move the remaining check to COM4 receive/direction.
 
 
-PR #33 completed the RTU configuration backup/recovery work and was merged. The immutable Windows release branch `release/windows-simulator-20261201` now points to the exact tested merge commit `4f1ba7c36c667aad931676672f619519bcb14947`. The deployment script on `deploy/simulator-page-20261130` pins both this branch and the full SHA, so a moved ref cannot silently change the installed application.
+PR #33 completed the RTU configuration backup/recovery work and established the original immutable Windows release branch `release/windows-simulator-20261201` at `4f1ba7c36c667aad931676672f619519bcb14947`. That historical release was superseded on 2026-12-02 by the diagnostics-enabled release `release/windows-simulator-20261202` at `8e467e6d427cc39b52868e6bf299aea1ab45b3c3`, which is the current pin recorded at the top of this report and in the upgrade script.
 
 - PR #33 exact-head CI: [run 46621240429 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46621240429)
 - Post-merge exact-commit CI: [run 46624083808 — SUCCESS](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46624083808)
