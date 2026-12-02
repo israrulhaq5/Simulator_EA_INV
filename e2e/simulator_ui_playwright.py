@@ -396,7 +396,7 @@ def main() -> None:
             solis_card.get_by_role("button", name="RTU setup / live").click()
             parity_select = page.get_by_label("Parity")
             assert parity_select.input_value() == "none"
-            page.get_by_text("VID:PID 0403:6001").wait_for(state="visible", timeout=10000)
+            page.locator('[data-testid="rtu-detected-ports-solis"]').get_by_text("VID:PID 0403:6001").wait_for(state="visible", timeout=10000)
             page.keyboard.press("Escape")
 
             # Rehydrate a previously saved, stopped Solis RTU profile for the
