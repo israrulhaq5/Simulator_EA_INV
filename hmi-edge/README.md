@@ -79,6 +79,7 @@ Requirements: Python 3.9+; the application uses the Python standard library.
     cd hmi-edge
     bash test.sh
     node --check web/HAIWELL_AJAX_INTEGRATION.js
+    node --check web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js
     node tests/haiwell_integration.test.cjs
     bash run_local.sh
 
