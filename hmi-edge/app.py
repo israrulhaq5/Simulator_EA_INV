@@ -723,10 +723,70 @@ class RequestHandler(BaseHTTPRequestHandler):
         return self._send(status, json.dumps(obj, ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
     def _read_json(self):
-        length = int(self.headers.get("Content-Length", "0"))
-        if length < 1 or length > 65536:
-            raise ValueError("Request body must be between 1 and 65536 bytes.")
-        return json.loads(self.rfile.read(length).decode("utf-8"))
+        transfer_encoding = self.headers.get("Transfer-Encoding", "").strip().lower()
+        content_length = self.headers.get("Content-Length")
+
+        # BaseHTTPRequestHandler does not decode chunked request bodies.
+        # Haiwell's native requestUtil may stream POST bodies with chunked
+        # transfer encoding, so decode it explicitly with the same hard limit.
+        if transfer_encoding:
+            if transfer_encoding != "chunked":
+                raise ValueError("Unsupported request Transfer-Encoding.")
+            if content_length is not None:
+                raise ValueError("Ambiguous request framing: do not combine Content-Length and Transfer-Encoding.")
+
+            body = bytearray()
+            trailer_bytes = 0
+            while True:
+                size_line = self.rfile.readline(128)
+                if not size_line or not size_line.endswith(b"\\r\\n"):
+                    raise ValueError("Invalid or incomplete chunk size line.")
+                size_text = size_line[:-2].split(b";", 1)[0].strip()
+                if not size_text:
+                    raise ValueError("Missing chunk size.")
+                try:
+                    chunk_size = int(size_text, 16)
+                except ValueError:
+                    raise ValueError("Invalid chunk size.")
+                if chunk_size < 0:
+                    raise ValueError("Invalid negative chunk size.")
+
+                if chunk_size == 0:
+                    while True:
+                        trailer = self.rfile.readline(8193)
+                        if not trailer:
+                            raise ValueError("Incomplete chunked request trailers.")
+                        if trailer in (b"\\r\\n", b"\\n"):
+                            break
+                        trailer_bytes += len(trailer)
+                        if trailer_bytes > 8192:
+                            raise ValueError("Chunked request trailers exceed the size limit.")
+                    break
+
+                if len(body) + chunk_size > 65536:
+                    raise ValueError("Request body must be between 1 and 65536 bytes.")
+                chunk = self.rfile.read(chunk_size)
+                if len(chunk) != chunk_size:
+                    raise ValueError("Incomplete chunk data.")
+                if self.rfile.read(2) != b"\\r\\n":
+                    raise ValueError("Invalid chunk terminator.")
+                body.extend(chunk)
+
+            if not body:
+                raise ValueError("Request body must be between 1 and 65536 bytes.")
+            raw = bytes(body)
+        else:
+            try:
+                length = int(content_length or "0")
+            except ValueError:
+                raise ValueError("Invalid Content-Length.")
+            if length < 1 or length > 65536:
+                raise ValueError("Request body must be between 1 and 65536 bytes.")
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("Incomplete request body.")
+
+        return json.loads(raw.decode("utf-8"))
 
     def do_OPTIONS(self):
         parsed = urllib.parse.urlparse(self.path)
