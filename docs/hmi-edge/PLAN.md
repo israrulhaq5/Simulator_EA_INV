@@ -5,6 +5,32 @@ Branch: orange-pi/sqlite
 Source: hmi-edge/  
 Last reconciled: 2026-12-02
 
+## Owner-approved project scope and phase order — 2026-12-02
+
+**New target:** the blank native `HMI AIO.hwdev` project. The old `DG-Haiwell-HMI-only` / PV-DG project is reference material only.
+
+**Execution split**
+- Owner: native Haiwell project editing, device/variable creation, Script Tasks, compile and panel acceptance locally.
+- Separate coding worker: HMI Edge code, adapter/template, automated tests and implementation docs in this repository.
+- PMO: scope control, task sequencing, PR/CI checks, integration acceptance and durable status updates.
+
+**Phase order**
+1. **Edge now:** complete the deployed Edge product and a clean HMI AIO integration contract. Remove old-project tag assumptions from the active HMI AIO script path. No native Historian work in this phase.
+2. **Historian later:** start only after HMI AIO Edge transport and real payload acceptance are complete. Existing Edge SQLite/history code is preserved; do not expand it during this phase.
+
+The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retained as **legacy PV-DG reference only**. Their tags must not be treated as variables in the new blank HMI AIO project.
+
+## Active Phase — HMI AIO Edge integration
+
+- [ ] Define and document a stable, project-neutral Edge JSON payload contract (site, source, timestamp, event ID, quality and named metrics with value/unit).
+- [ ] Produce a clean HMI AIO Script Task template that uses only the verified `Common.Ajax(options)` transport and contains no references to PV-DG-only tags.
+- [ ] Keep native tag binding isolated in a clearly marked adapter section; do not reference variables until the owner supplies/creates the HMI AIO variable map.
+- [ ] Preserve token, payload-size, UTF-8 Content-Length, duplicate/retry and partial/stale-data safeguards.
+- [ ] Add ES3 syntax/runtime tests proving the generic transport has no unresolved legacy variable references and cannot turn missing sources into false zero values.
+- [ ] Run exact-head self-hosted Mac tests and browser acceptance; publish the updated script and one-click/local import instructions.
+- [ ] Owner imports the delivered script into HMI AIO, binds only the actual local variable names, compiles and supplies the compile/runtime result.
+- [ ] Verify one authenticated real HMI AIO sample reaches Edge and appears on the live dashboard. Keep cyclic production push disabled until this passes.
+
 ## Phase 0 — source and project documentation
 - [x] Keep HMI Edge in the existing Simulator_EA_INV repository and orange-pi/sqlite branch.
 - [x] Preserve separation from the Node.js Simulator and native Haiwell project.
@@ -63,7 +89,7 @@ Last reconciled: 2026-12-02
 - [ ] Review current SYSTEM Scheduled Task and implement/qualify a least-privilege runtime identity.
 - [ ] Verify task recovery behavior without reboot; reboot requires explicit owner approval.
 
-## Phase 5 — native Haiwell integration and field acceptance
+## Legacy PV-DG native integration work — reference only (not HMI AIO acceptance)
 - [x] Reconcile native source groups against project exports: CONFIG, Wapda, Gen, GRID, GEN, INV1–INV6 and INV_DATA.
 - [x] Implement one-analyzer tariff routing and two-analyzer GRID/GEN routing in the Edge transport template.
 - [x] Implement six-inverter collection from INV_DATA with external communication and Data_Valid gates.
@@ -84,7 +110,7 @@ Last reconciled: 2026-12-02
 - [ ] Verify real samples appear in overview, trends, analytics and CSV export.
 - [ ] Capture evidence and record owner acceptance.
 
-## Phase 6 — optional future edge-board commissioning
+## Deferred Phase — optional future edge-board commissioning
 - [ ] Revisit Orange Pi/Pi deployment only if still required after Windows host acceptance.
 - [ ] Confirm exact board revision, CPU architecture, RAM, storage and Ethernet.
 - [ ] Select the OS image for the exact board; verify network/static-IP details.
