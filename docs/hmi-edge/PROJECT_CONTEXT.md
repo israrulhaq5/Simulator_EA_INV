@@ -53,6 +53,10 @@ Production mode is hmi_push. Demo and Modbus TCP modes remain useful for isolate
 
 **HMI URL:** http://192.168.100.189:8082/
 
+## Browser client access diagnosis — 2026-12-02
+
+The self-hosted Mac runner reached .189:8082 from source IP **192.168.100.75** and received HTTP 403. This reproduces the user's Chrome failure and confirms the server is reachable. The helper hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 adds 192.168.100.75 only to the read-only WebView allowlist and TCP/8082 firewall rule, backs up the supervisor, restarts only the HMI Edge scheduled task and verifies local HTTP 200. It does not change the HMI ingest allowlist, API token, Windows Firewall profile, Simulator ports or historian data. The helper still needs to be run on the Windows host; until then the Mac browser remains denied. Do not widen the allowlist to the full LAN.
+
 Browser access is currently limited to the Windows host loopback (http://127.0.0.1:8082/) and the Haiwell HMI peer at 192.168.100.139. The HMI WebView listener's explicit allowlist is `127.0.0.1,192.168.100.139`; another laptop/desktop must be added by exact IP before it can browse the dashboard. Do not widen this to the entire LAN.
 
 ### Windows paths and startup
