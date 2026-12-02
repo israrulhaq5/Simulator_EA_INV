@@ -27,8 +27,11 @@ The PR #46 native adapter and `hmi-edge/docs/HAIWELL-TAG-MAPPING.md` are retaine
 - [x] Isolate native binding in HMI_AIO_NATIVE_ADAPTER.readSnapshot(); default adapter returns null and references no undefined native variables.
 - [x] Preserve private token handling, 64 KiB payload cap, UTF-8 byte Content-Length, event dedupe/retry and partial/no-zero safeguards.
 - [x] Add deterministic ES3/runtime tests for payload shape, callbacks, missing/partial values, explicit zero, retry bounds, duplicate acknowledgement, request framing and legacy-tag absence.
+- [x] Correct HTTP status extraction for Haiwell error-string callbacks so 401 authentication failures are not retried and 503 responses remain retryable.
+- [x] Synchronize the downloadable docs script with the active web script and add a byte-for-byte regression assertion.
 - [x] Run exact-head self-hosted Mac tests and Chromium browser acceptance; publish the updated script and local import/compile instructions. Backend CI [46844027433](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027433) and browser acceptance [46844027430](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46844027430) PASS on commit f8f13f70e338746df03f3e8a45644e678a8d559c.
-- [ ] Owner imports the delivered script into HMI AIO, binds only the actual local variable names, compiles and supplies the compile/runtime result.
+- [x] Owner-side test binding `EDGE_TEST.TestValue` was read on the Haiwell runtime; manual value changes were reflected in adapter logs and JSON payload generation.
+- [ ] Confirm full native HMI AIO project compile and bind the actual production variable map; `EDGE_TEST.TestValue` is only a test probe.
 - [ ] Verify one authenticated real HMI AIO sample reaches Edge and appears on the live dashboard. Keep cyclic production push disabled until this passes.
 
 ## Phase 0 — source and project documentation
