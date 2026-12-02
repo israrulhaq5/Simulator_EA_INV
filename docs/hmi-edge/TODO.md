@@ -13,6 +13,7 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Token authentication, source-IP allowlists, read-only WebView and browser security headers.
 - [x] HMI integration template uses Common.Ajax(options) and keeps HMI_MAPPING_CONFIRMED=false.
 - [x] Exact-head self-hosted Mac HMI Edge browser acceptance PASS: [run 46654241798](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241798).
+- [x] Current PR browser acceptance PASS on [run 46813305140](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46813305140); the run also identified Mac browser source IP 192.168.100.75 and reproduced the expected 403 allowlist denial.
 - [x] Exact-head Simulator Backend CI PASS: [run 46654241930](https://github.com/israrulhaq5/Simulator_EA_INV/actions/runs/46654241930).
 - [x] PR #44 merged to orange-pi/sqlite at 74acca65f8a9b306acbb5cbb1a3d4559ec047201.
 
@@ -32,6 +33,13 @@ Repository: israrulhaq5/Simulator_EA_INV / orange-pi/sqlite
 - [x] Config/token/database preservation and restart persistence checked.
 - [x] Existing Simulator .189:8080 and Modbus .189:502 remained available and untouched.
 - [x] Removed only disposable acceptance samples IDs 1 and 2 and their ten measurement rows using guarded checks.
+
+## P0 — browser access from the MacBook
+
+- [x] Identify the MacBook browser source IP as 192.168.100.75 using the self-hosted Mac runner's routed connection to 192.168.100.189:8082.
+- [x] Add an exact-IP authorization helper that changes only the read-only WebView allowlist and TCP/8082 firewall rule, preserving the HMI .139 and loopback.
+- [ ] Run hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75 on the Windows host and verify HTTP 200 from the Mac Chrome browser.
+- [ ] Confirm dashboard navigation, trends, analytics and CSV export from the user's Chrome session.
 
 ## P0 — security gates before relying on the LAN listeners
 
