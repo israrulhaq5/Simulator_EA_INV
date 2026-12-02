@@ -54,7 +54,8 @@ Last reconciled: 2026-12-02
 - [x] Configure automatic startup and restart task.
 - [x] Verify /api/health, WebView GET and rejected write/configuration operations.
 - [x] Diagnose Mac browser access from the self-hosted runner: source IP 192.168.100.75 receives HTTP 403 because it is not yet in the deployed WebView allowlist.
-- [ ] Apply the exact-IP WebView authorization helper for 192.168.100.75 and verify HTTP 200 from the Mac browser; do not broaden to the LAN subnet.
+- [x] Apply the exact-IP WebView authorization helper for 192.168.100.75; Windows output `HMI EDGE WEBVIEW ACCESS: PASS` and owner screenshots confirm Mac Chrome dashboard rendering.
+- [x] Verify actual Haiwell HMI WebView rendering from .139; owner screenshot confirms dashboard rendering.
 - [x] Verify ingest token rejection and protected configuration.
 - [x] Verify SQLite PRAGMA quick_check and persistence.
 - [x] Confirm Simulator HTTP 8080 and Modbus TCP 502 remained available.
@@ -74,9 +75,11 @@ Last reconciled: 2026-12-02
 - [ ] Confirm each inverter model and scale factor; keep INVERTER_MAPPING_CONFIRMED=false until verified and owner-approved.
 - [ ] Correct Energy64Bit export counters and one-analyzer Wapda-to-GEN routing; verify 64-bit word order and kWh scale before enabling ENERGY_MAPPING_CONFIRMED.
 - [ ] Configure the private HMI Push token in the native HMI environment; never commit it.
-- [ ] Confirm the actual HMI can reach http://192.168.100.189:8082/.
-- [ ] Run the native HMI Push task at the agreed 5-second cadence.
-- [ ] Confirm the first real payload and expected metric count.
+- [x] Confirm the actual HMI can reach http://192.168.100.189:8082/; owner screenshot shows the dashboard rendering on the Haiwell WebView.
+- [x] Add a one-shot unauthenticated HMI-to-Edge diagnostic that checks JSON.stringify/Common.Ajax and expects HTTP 401 without storing a sample.
+- [ ] Run the one-shot diagnostic on Haiwell and verify callback/status logs; do not schedule it cyclically.
+- [ ] Run the native HMI Push task at the agreed 5-second cadence only after live tag units/values are verified and HMI_MAPPING_CONFIRMED is approved.
+- [ ] Confirm the first real payload and expected metric count; both screenshots still show waiting / 0 samples.
 - [ ] Verify timestamps, units, partial quality, stale behavior, duplicate retries and no-zero substitution.
 - [ ] Verify real samples appear in overview, trends, analytics and CSV export.
 - [ ] Capture evidence and record owner acceptance.
