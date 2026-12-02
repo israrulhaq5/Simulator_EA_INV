@@ -160,3 +160,10 @@ Owner-provided Haiwell logs confirm two successful body-free GET requests from H
 The next isolated check is a one-shot valid-JSON POST to the ingest-only listener 192.168.100.189:8081/api/ingest. The diagnostic intentionally sends no API token and an empty values object; the server must reject it before POLLER.ingest, so it cannot create a historian sample. Expected HTTP 401 means the JSON body parsed and the configured HMI Push token gate rejected the missing token. HTTP 403 means no ingest token is configured; HTTP 409 means the server is not in HMI Push mode; HTTP 400 means the body is still empty/invalid. Never interpret HTTP 200 as acceptable for this probe.
 
 Diagnostic source: [HAIWELL_INGEST_AUTH_DIAGNOSTIC.js](../../hmi-edge/web/HAIWELL_INGEST_AUTH_DIAGNOSTIC.js). Keep production HMI push disabled and all mapping confirmation gates false until live tag units/scales are independently verified.
+
+
+### POST serialization finding and consolidated diagnostic
+
+The owner ran the initial unauthenticated POST probe twice. Both attempts returned HTTP 400; the GET health endpoint remains HTTP 200. The captured Haiwell runtime source shows `Common.Ajax(options)` forwards `options.data` to its internal `requestUtil` as the `data` property. The first probe passed a pre-serialized JSON string. The consolidated diagnostic therefore passes the plain JavaScript payload object as `options.data`, retains the JSON content-type header, and runs only after the health GET succeeds.
+
+Use only [HAIWELL_CONNECTIVITY_DIAGNOSTIC.js](../../hmi-edge/web/HAIWELL_CONNECTIVITY_DIAGNOSTIC.js). It performs GET health followed by one tokenless POST with empty values. Expected POST HTTP 401 proves the JSON body reached parsing and the token gate rejected it. HTTP 403/409 identify server configuration; HTTP 400 means requestUtil still did not serialize the object as JSON. The separate HAIWELL_INGEST_AUTH_DIAGNOSTIC.js has been retired. No real tags, token, or measurements are included.
