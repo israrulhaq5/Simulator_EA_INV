@@ -1,5 +1,17 @@
 # Automatrix HMI Edge — Project Context and Source of Truth
 
+## OWNER SCOPE LOCK — 2026-12-02 (authoritative)
+
+- **New native target:** `HMI AIO.hwdev` — a fresh blank Haiwell project in [Google Drive — HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf). All new native screens, device groups, variables and Script Tasks are built in this project.
+- **Old reference only:** `DG-Haiwell-HMI-only` / prior PV-DG HMI project. Use it only to inspect proven patterns and old mappings. Do not paste its scripts into HMI AIO or assume its tags exist.
+- **Owner/local lane:** the owner performs native Haiwell project editing, variable/device setup, compile and panel operations locally.
+- **Coding lane:** a separate coding worker owns HMI Edge application/integration code in this repository. PMO coordinates scope, tests, documentation, branch/CI and handoff.
+- **Release order:** HMI AIO Edge integration first. Native Historian work is deferred until Edge is accepted.
+- **Current PR #46 adapter is legacy-specific:** its `CONFIG`, `Wapda`, `Gen`, `GRID`, `GEN`, `INV1–INV6` and `INV_DATA` references describe the old PV-DG project only. They are not a valid script for the new blank HMI AIO project. Do not ask the owner to create these legacy variables just to satisfy that script.
+- The deployed Edge application already provides the HTTP ingest endpoint and read-only WebView. Do not disturb the Windows installation, existing configuration/token, SQLite data, Simulator listeners or native project while refactoring the HMI AIO adapter.
+- The existing Edge application contains SQLite/history capabilities. Do not expand or start a separate Historian implementation in this phase; preserve the existing deployed data path while Edge integration is completed.
+
+
 **Last reconciled:** 2026-12-02  
 **Status:** Windows deployment installed and host-side acceptance verified; actual Haiwell panel ingestion and firewall enforcement remain pending.
 
@@ -113,7 +125,10 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 - The current Task Scheduler task runs as SYSTEM; assess a dedicated least-privilege identity/service model.
 - Do not reboot the PC without explicit owner approval.
 
-## Haiwell tag context
+## Legacy PV-DG tag context — reference only
+
+The following mapping documents the old PV-DG native project. It is retained for reference and regression history only; it is not the variable schema of the new blank HMI AIO project.
+
 
 The native project exports were reconciled against the integration template. Actual groups are CONFIG, external Wapda and Gen, internal GRID and GEN, external INV1–INV6, and internal INV_DATA. One-analyzer routing uses Wapda.TARIFF_STATUS to select GRID or GEN; two-analyzer routing maps Wapda to GRID and Gen to GEN. The native TotalLoadCalculation sums GRID.PT + GEN.PT + INV_DATA.INV1_P…INV6_P.
 
@@ -121,11 +136,12 @@ The template now follows those group names and does not use the obsolete GEN1/GE
 
 The full source table, routing logic, metric mapping and unit cautions are in [hmi-edge/docs/HAIWELL-TAG-MAPPING.md](../../hmi-edge/docs/HAIWELL-TAG-MAPPING.md).
 
-## Native Haiwell work is a separate lane
+## Native project ownership and current target
 
-- Native HMI repository: [PV-DG-Haiwell-HMI-only](https://github.com/israrulhaq5/PV-DG-Haiwell-HMI-only), branch feat/universal-sqlite-historian-integration.
-- Native project and WebDisplay deliverables: [Google Drive — HMI ONLY UNIVERSAL](https://drive.google.com/drive/folders/1r-CvPqwyAu1KYj6YlwCEVwRRkK98sZ2n).
-- Native HMI AIO.hwdev, its Runtime, TempRuntime and runtime databases must be preserved. This HMI Edge repository must not modify or replace them.
+- Current native target: [Google Drive — HMI AIO](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf), containing the new blank `HMI AIO.hwdev` project and its Runtime/TempRuntime working folders.
+- Old reference workspace: [Google Drive — HMI ONLY UNIVERSAL](https://drive.google.com/drive/folders/1r-CvPqwyAu1KYj6YlwCEVwRRkK98sZ2n); the prior DG/PV-DG project is reference only.
+- The owner edits and compiles `HMI AIO.hwdev` locally. This repository's coding worker must not modify, replace or regenerate the native `.hwdev` binary.
+- Do not use the old PV-DG native repository's Historian branch as the target for this new HMI AIO build. Historian implementation is deferred until the Edge phase is accepted.
 
 ## Hard constraints
 
