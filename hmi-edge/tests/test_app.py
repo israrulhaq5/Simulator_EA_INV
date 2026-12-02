@@ -232,13 +232,13 @@ class EdgeTests(unittest.TestCase):
                     "values": {}
                 }).encode("utf-8")
                 chunked_request = (
-                    b"POST /api/ingest HTTP/1.1\\r\\n"
-                    b"Host: 127.0.0.1\\r\\n"
-                    b"Content-Type: application/json\\r\\n"
-                    b"Transfer-Encoding: chunked\\r\\n"
-                    b"Connection: close\\r\\n\\r\\n"
-                    + ("%X\\r\\n" % len(chunked_payload)).encode("ascii")
-                    + chunked_payload + b"\\r\\n0\\r\\n\\r\\n"
+                    b"POST /api/ingest HTTP/1.1\r\n"
+                    b"Host: 127.0.0.1\r\n"
+                    b"Content-Type: application/json\r\n"
+                    b"Transfer-Encoding: chunked\r\n"
+                    b"Connection: close\r\n\r\n"
+                    + ("%X\r\n" % len(chunked_payload)).encode("ascii")
+                    + chunked_payload + b"\r\n0\r\n\r\n"
                 )
                 probe_socket = socket.create_connection(("127.0.0.1", server.server_port), timeout=3)
                 try:
@@ -251,7 +251,7 @@ class EdgeTests(unittest.TestCase):
                         probe_response.extend(part)
                 finally:
                     probe_socket.close()
-                self.assertIn(b" 401 ", bytes(probe_response).split(b"\\r\\n", 1)[0])
+                self.assertIn(b" 401 ", bytes(probe_response).split(b"\r\n", 1)[0])
                 self.assertIn(b"Invalid HMI API token.", bytes(probe_response))
                 self.assertEqual(len(app.HISTORY.history(10)), 0)
 
