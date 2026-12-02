@@ -171,24 +171,50 @@ function edgeBuildPayload(snapshot) {
     return payload;
 }
 
-function edgeResponseStatus(response) {
-    if (!response || typeof response !== "object") {
-        return 0;
+function edgeResponseStatus(error, response, result) {
+    var candidates = [response, result];
+    var candidate;
+    var status;
+    var index;
+    var message = "";
+
+    for (index = 0; index < candidates.length; index = index + 1) {
+        candidate = candidates[index];
+        if (!candidate || typeof candidate !== "object") {
+            continue;
+        }
+        status = candidate.status;
+        if (typeof status === "undefined" || status === null) {
+            status = candidate.statusCode;
+        }
+        if (typeof status === "undefined" || status === null) {
+            status = candidate.responseCode;
+        }
+        if (typeof status === "string" && /^\\d{3}$/.test(status)) {
+            status = Number(status);
+        }
+        if (edgeIsFiniteNumber(status) && status >= 100 && status <= 599) {
+            return status;
+        }
     }
-    if (edgeIsFiniteNumber(response.status)) {
-        return response.status;
-    }
-    if (edgeIsFiniteNumber(response.statusCode)) {
-        return response.statusCode;
-    }
-    if (edgeIsFiniteNumber(response.responseCode)) {
-        return response.responseCode;
+
+    // Haiwell may report HTTP failures in the first callback argument
+    // (for example, "Status Code: 401") without a response object.
+    if (error) {
+        message = String(error);
+        var match = message.match(/Status Code:\\s*(\\d{3})/i);
+        if (!match) {
+            match = message.match(/HTTP(?:\\s+status)?[\\s:=]+(\\d{3})/i);
+        }
+        if (match) {
+            return Number(match[1]);
+        }
     }
     return 0;
 }
 
 function edgeRetryable(error, response, result) {
-    var status = edgeResponseStatus(response);
+    var status = edgeResponseStatus(error, response, result);
     if (status === 408 || status === 429) {
         return true;
     }
