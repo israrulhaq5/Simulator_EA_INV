@@ -123,3 +123,15 @@ The files were inspected only as opaque binary artifacts; their internal project
 ## Latest PMO handoff — five-device simulator commissioning (2026-12-02)
 
 [Current commissioning evidence, device map, lessons and acceptance gates](HMI-AIO-MODBUS-COMMISSIONING.md) supersedes earlier pending test-transport status: authenticated test POSTs returned HTTP 200 for two values, Safari UI showed two samples, and EM500 V1.1 decoded 33 metrics on Haiwell. These are simulator/test results, not production meter acceptance. Owner is manually testing Universal Modbus Reader V2.0 (five devices, 149 selected metrics, 17 sequential requests). Keep cyclic multi-device polling and production Edge push disabled; prioritize saved log reconciliation, exact register validation, timeout/overlap protection and driver source/tests. SQLite row-level verification, host hardening and Historian remain deferred. No runtime changes in this documentation pass.
+
+## Architecture analysis update — 2026-12-03
+
+New design source of truth: [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md).
+
+**Finalized:** role-neutral pre-engineered D1...Dn slots; Pi-side role/instance/model selection; separate bus and model profiles; static HMI adapters (no $D[i].P); current AJAX transport; HMI retentive memory as intended active configuration store subject to proof; future HMI-as-Modbus-slave deferred; inverter failsafe target zero with a requested 10-minute periodic interval.
+
+**Documentation audit:** official Haiwell D-Series manual confirms engineering-time Ethernet/Serial device setup, TCP address/port/station properties, communication timeout/retry fields, applicable COM2/COM3 RS485 ports, and byte-order configuration. The reviewed documentation does not establish a JavaScript API for runtime mutation of the active communication driver. Owner-shared _comm* / SOLAR_comm* tags are candidate controls and require isolated testing.
+
+**P0 open:** exact HMI model/firmware; runtime IP/port/station/COM/framing/enable tests; candidate _comm* semantics; retentive memory power-cycle/download proof; Pi-to-HMI config delivery and acknowledgement; internal slot/resource limit; supported meter/inverter profile catalogue; bus/poll budget; source/TLL/phase rules; failsafe-zero activation/arbitration/recovery; alarm semantics.
+
+No native HMI binary, production Windows service/configuration/token, SQLite database, simulator listener or live inverter control was changed in this documentation update.
