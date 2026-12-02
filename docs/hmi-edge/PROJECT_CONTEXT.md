@@ -88,9 +88,7 @@ Active script: hmi-edge/web/HAIWELL_AJAX_INTEGRATION.js. Its dashboard download 
 
 ## Browser client access diagnosis — 2026-12-02
 
-The self-hosted Mac runner reached .189:8082 from source IP **192.168.100.75** and received HTTP 403. This reproduces the user's Chrome failure and confirms the server is reachable. The helper hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 adds 192.168.100.75 only to the read-only WebView allowlist and TCP/8082 firewall rule, backs up the supervisor, restarts only the HMI Edge scheduled task and verifies local HTTP 200. It does not change the HMI ingest allowlist, API token, Windows Firewall profile, Simulator ports or historian data. The helper still needs to be run on the Windows host; until then the Mac browser remains denied. Do not widen the allowlist to the full LAN.
-
-Browser access is currently limited to the Windows host loopback (http://127.0.0.1:8082/) and the Haiwell HMI peer at 192.168.100.139. The HMI WebView listener's explicit allowlist is `127.0.0.1,192.168.100.139`; another laptop/desktop must be added by exact IP before it can browse the dashboard. Do not widen this to the entire LAN.
+The self-hosted Mac runner reached .189:8082 from source IP **192.168.100.75** and initially received HTTP 403. The owner then ran `hmi-edge/deploy/Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75`; Windows reported `HMI EDGE WEBVIEW ACCESS: PASS`, and owner screenshots confirm Mac Chrome dashboard rendering. The helper changed only the read-only WebView allowlist and TCP/8082 rule, preserved the HMI `.139` and loopback, and did not change the HMI ingest allowlist, API token or Windows Firewall profile. Current WebView allowlist is loopback + HMI `.139` + Mac `.75`; ingest remains loopback + HMI `.139`. If the Mac IP changes, re-authorize its exact observed IP only. Do not widen to the whole LAN.
 
 ### Windows paths and startup
 
@@ -146,9 +144,10 @@ The PR #44 merge-baseline commit 74acca65f8a9b306acbb5cbb1a3d4559ec047201 also p
 ### Remaining field/security gates
 
 - Windows Firewall is currently reported disabled; this was not re-queried on the Windows host in this continuation. The installer creates inbound rules for 192.168.100.139 on TCP 8081/8082, and the WebView helper adds the Mac IP only to the TCP/8082 rule. Rules are not effective while the relevant firewall profile is disabled. Enable only with owner approval and verify effective policy before relying on the host firewall.
+- The Drive project baseline from 2026-12-01 records Haiwell warning `LAN access password is empty`. The current setting has not been re-verified. Owner must set/verify a non-empty Haiwell LAN access password before relying on remote/LAN access. This is separate from the HMI Edge ingest API token and must not be stored in Git, chat or screenshots.
 - **WebView field access verified 2026-12-02:** the Windows authorization helper completed with `HMI EDGE WEBVIEW ACCESS: PASS`, authorizing MacBook browser IP `192.168.100.75` for read-only WebView while preserving Haiwell `.139` and loopback. Owner screenshots show the dashboard in Mac Chrome and in the Haiwell HMI WebView.
 - Both screenshots show HMI PUSH status `waiting`, zero historian samples, and “Waiting for the first Haiwell HMI payload.” This proves dashboard reachability/rendering, **not** successful ingestion.
-- The current Haiwell project is a fresh project and its native variable table has not yet been imported. The first diagnostic revision attempted to inspect project-specific native tags; this was inappropriate before import and has been removed.
+- The Drive project baseline from 2026-12-01 described a clean shell with `1:Main_display`, a Web Display object and a temporary variable table; no permanent production variable map was documented. The owner later verified the test variable `EDGE_TEST.TestValue`, but this is not the production map.
 - The earlier diagnostic reached the Edge ingest listener but received HTTP 400 before token validation. Backend order is `_read_json()` first, then token validation; the empty-values normalizer is later and cannot explain that 400. This issue is now resolved for the one-shot probe: see the 2026-12-02 actual Haiwell POST acceptance below.
 - The latest Haiwell screenshot showed HTTP 404 for `GET /api/health` on TCP/8081. This is expected by architecture: port 8081 is deliberately an ingest-only listener whose GET handler always returns 404; the health route is served on the read-only WebView listener TCP/8082, where `.139` is already allowlisted.
 - The corrected diagnostic now sends body-free `GET http://192.168.100.189:8082/api/health`, uses only the `Common.Ajax` success callback, parses the status code from Haiwell's error string, and references no native HMI variables. Expected HTTP 200 confirms the health JSON without writing a sample or requiring a token.
@@ -185,6 +184,7 @@ The full source table, routing logic, metric mapping and unit cautions are in [h
 - Do not enable guessed register maps or claim physical acceptance without direct evidence.
 - Keep admin bound to loopback; keep HMI Push and WebView allowlists narrow.
 - Never commit or log the HMI API token.
+- Never commit or share the Haiwell LAN access password; verify that it is non-empty locally before enabling remote/LAN access.
 
 ## Documentation map
 
