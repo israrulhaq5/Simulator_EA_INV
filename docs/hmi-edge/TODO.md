@@ -142,3 +142,44 @@ The completed native test-variable probe, tokenless HTTP 401 transport diagnosti
 ## Latest PMO handoff — five-device simulator commissioning (2026-12-02)
 
 [Current commissioning evidence, device map, lessons and acceptance gates](HMI-AIO-MODBUS-COMMISSIONING.md) supersedes earlier pending test-transport status: authenticated test POSTs returned HTTP 200 for two values, Safari UI showed two samples, and EM500 V1.1 decoded 33 metrics on Haiwell. These are simulator/test results, not production meter acceptance. Owner is manually testing Universal Modbus Reader V2.0 (five devices, 149 selected metrics, 17 sequential requests). Keep cyclic multi-device polling and production Edge push disabled; prioritize saved log reconciliation, exact register validation, timeout/overlap protection and driver source/tests. SQLite row-level verification, host hardening and Historian remain deferred. No runtime changes in this documentation pass.
+
+## P0 — Native HMI AIO universal commissioning architecture (design recorded 2026-12-03)
+
+Detailed source of truth: [NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md](NATIVE-HMI-AIO-UNIVERSAL-COMMISSIONING.md).
+
+### Finalized design decisions
+- [x] Generic pre-engineered D1...Dn slots have no fixed logical role.
+- [x] Pi commissioning UI assigns Grid / Generator N / Inverter N and selects the matching meter/inverter model profile.
+- [x] Customer UI does not display the HMI's internal maximum slot count.
+- [x] Transport/bus settings are separate from model-specific register, telemetry and control profiles.
+- [x] Use explicit static HMI adapters; do not use $D[i].P or dynamic HMI tag names.
+- [x] Keep HMI-originated AJAX as the current HMI/Pi integration; HMI-as-Modbus-slave remains future-only.
+- [x] Record inverter failsafe target as a model-correct zero-power Modbus command with requested 10-minute periodic interval; activation/arbitration remain open.
+
+### P0 — experiments / owner evidence required
+- [ ] Confirm exact HMI product model, firmware, Cloud SCADA runtime build and available Ethernet/COM ports.
+- [ ] On an isolated spare slot, test runtime IP change and prove the new endpoint is polled.
+- [ ] Test runtime TCP port and Unit/Station ID changes independently.
+- [ ] Test runtime COM2/COM3 selection and baud/data/parity/stop-bit changes independently.
+- [ ] Verify communication enable/disable and reconnect semantics.
+- [ ] Identify exact semantics/ownership/valid values of _commBaudRate, _commDatabit, _commParityCheck, _commStopbit, _commPort, _commAddress, _commType, _commIP1..4, _commModify, _commOperation, _commStatus and SOLAR_comm* variables.
+- [ ] Verify whether runtime changes require driver reconnect, script/runtime restart, HMI reboot or engineering download.
+- [ ] Verify retentive memory commit, power-cycle retention, project-download retention, write atomicity and storage capacity.
+- [ ] Prove Pi-to-HMI config delivery/acknowledgement using a supported mechanism; current HMI-originated AJAX POST does not itself prove the reverse direction.
+- [ ] Establish the internal slot capacity using resource, poll-load and script-time tests; keep the number hidden from customer UI.
+- [ ] Verify RS485 bus framing is shared by every device on that COM bus; establish slave-ID uniqueness and bus poll budget.
+- [ ] Build model-profile catalog with exact register maps, telemetry, byte/word order, scale, control-enable and write-sequence evidence.
+- [ ] Build static D1...Dn adapters and deterministic tests for missing/stale/invalid reads and callback timeouts.
+- [ ] Validate source on-load threshold, deadband, hysteresis, power sign convention and stale-data handling.
+- [ ] Finalize Grid export setpoint semantics and Generator minimum-load/TLL contribution.
+- [ ] Finalize inverter exclusion and recovery delays for available solar capacity.
+- [ ] Finalize Average/Minimum phase formulas and maximum-phase export limiting.
+- [ ] Define failsafe-zero trigger, priority over normal control, model-specific enable/write sequence, readback and recovery.
+- [ ] Prove zero-power behaviour on an isolated inverter bench; do not run unverified writes on a live inverter.
+- [ ] Define alarm thresholds, controller boot marker, last-good/first-failure/recovery timestamps and outage classification.
+- [ ] Verify configuration revision/checksum, staged/active state, last-known-good rollback and startup validation.
+
+### Acceptance boundary
+- [ ] No live inverter control until the selected model profile, zero command, write ordering, readback and failsafe arbitration pass isolated bench acceptance.
+- [ ] No claim of runtime device reconfiguration until every tested parameter has an evidence-backed result.
+- [ ] No native .hwdev/.hwrun edits from the HMI Edge coding lane.
