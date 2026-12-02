@@ -103,3 +103,11 @@ No authenticated production POST has been accepted. Keep both production gates f
 7. Only after the first real sample appears on Edge and the owner approves, set both gates true and schedule the cyclic task. Do not enable unattended cyclic push before acceptance.
 
 **Local compile and first authenticated real-sample acceptance are owner-side checks.** Automated Mac tests cannot compile the proprietary .hwdev project or prove that the panel's native variable names exist.
+
+
+## PMO continuation — local authentication handoff (2026-12-02)
+
+- [Verified local credential handoff and field acceptance](../../docs/hmi-edge/LOCAL-AUTH-HANDOFF.md). Existing token location confirmed from installer and server source; no credential retrieved, printed or rotated by PMO.
+- Native test-variable runtime and JSON generation are accepted as probe evidence only. Full current native compile, real production tag map and authenticated genuine sample remain pending.
+- Manual authenticated acceptance with scheduler OFF is distinct from approval of unattended cyclic push. Do not save a plaintext credential in shared/synced project artifacts.
+- Windows installer currently prints the credential; source hardening remains open. No Windows configuration, database, native project or Simulator service changed.
