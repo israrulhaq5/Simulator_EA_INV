@@ -69,6 +69,10 @@ The owner ran `Authorize-HMI-WebView-Client.ps1 -ClientIP 192.168.100.75`; Windo
 
 The HMI WebView allowlist includes Mac browser IP `.75` only for read-only port 8082. The ingest allowlist remains HMI-only at `.139`. If the Mac DHCP address changes, re-authorize its exact new IP; do not widen to the whole LAN.
 
+## Native project baseline (separate from Edge software)
+
+The owner-controlled [PROJECT-BASELINE.md](https://docs.google.com/document/d/1DrNccOpt2kixPPoDnjGbs_HKvv63E137b/edit) records the 2026-12-01 starting snapshot: Haiwell Cloud Scada 3.51.0.15, 1024×600 canvas, one `1:Main_display` with a Web Display object and a temporary InternalVariable table. It explicitly says the permanent variable map, native Script Tasks, additional screens, compile/download and target runtime acceptance were not yet completed at that snapshot. It also records `Warning LAN access password is empty`; the current setting is not re-verified and must be checked locally before relying on LAN/remote access. The HMI AIO WebDisplay/URLDisplay deliverable is a separate component package, not a replacement `.hwdev` and not proof of HMI Edge ingestion.
+
 ## Native Drive artifact snapshot
 
 The current [HMI AIO Drive folder](https://drive.google.com/drive/folders/1i1Ehn33x26MEYwXpIVMeeyYkoqbwBuIf) contains:
