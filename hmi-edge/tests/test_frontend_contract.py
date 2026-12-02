@@ -192,6 +192,21 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("HMI AIO.hwdev", drive_assets)
 
 
+    def test_webview_browser_authorization_helper_is_scoped_and_reversible(self):
+        helper = (ROOT / "deploy" / "Authorize-HMI-WebView-Client.ps1").read_text(encoding="utf-8")
+        self.assertIn("192.168.100.1-254", helper)
+        self.assertIn("192.168.100.139", helper)
+        self.assertIn("192.168.100.189", helper)
+        self.assertIn("AUTOMATRIX_HMI_VIEW_ALLOWED_IPS", helper)
+        self.assertIn("Automatrix HMI Edge Read-only WebView 8082", helper)
+        self.assertIn("Set-NetFirewallAddressFilter -RemoteAddress", helper)
+        self.assertIn("Start-ScheduledTask -TaskName $TaskName", helper)
+        self.assertIn("http://127.0.0.1:8082/", helper)
+        self.assertIn("Supervisor backup:", helper)
+        self.assertIn("Ingest allowlist and HMI API token were not changed.", helper)
+        self.assertNotIn("AUTOMATRIX_HMI_INGEST_ALLOWED_IPS =", helper)
+        self.assertNotIn("Enable-NetFirewallProfile", helper)
+
     def test_haiwell_push_template_matches_native_pv_dg_tag_contract(self):
         script = (ROOT / "web" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
         documented = (ROOT / "docs" / "HAIWELL_AJAX_INTEGRATION.js").read_text(encoding="utf-8")
