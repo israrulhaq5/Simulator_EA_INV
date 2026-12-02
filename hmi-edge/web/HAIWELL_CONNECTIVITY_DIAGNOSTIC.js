@@ -42,7 +42,7 @@ function diagnosticHealthCallback(err, res, data) {
     if (err) {
         diagnosticLog("Common.Ajax callback error: " + String(err));
         raw = raw || String(err);
-        var statusMatch = raw.match(/Status Code:\\s*(\\d{3})/i);
+        var statusMatch = raw.match(/Status Code:\s*(\d{3})/i);
         if (statusMatch) {
             status = statusMatch[1];
         }
